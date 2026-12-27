@@ -198,7 +198,8 @@ describe("createGeminiExtractor", () => {
     const body = JSON.parse(String(seenInit?.body));
     expect(body.generationConfig).not.toHaveProperty("temperature");
     expect(body.generationConfig.responseMimeType).toBe("application/json");
-    expect(body.generationConfig.responseSchema.type).toBe("ARRAY");
+    expect(body.generationConfig.responseSchema.type).toBe("OBJECT");
+    expect(body.generationConfig.responseSchema.properties.points.type).toBe("ARRAY");
     expect(body.contents[0].parts[0].text).toContain("<untrusted_client_message>");
   });
 

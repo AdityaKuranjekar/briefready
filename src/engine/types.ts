@@ -14,7 +14,27 @@ export interface ExtractedPoint {
   quote: string;
   /** Decisions the request already answers, each with the words that answer it. */
   settles: { decisionId: string; quote: string }[];
+  /** A model-proposed item can only stay open until the client answers. */
+  advisory?: true;
 }
+
+export const READING_REASONS = {
+  request: ["work-request"],
+  "too-vague": ["unspecified-work"],
+  "not-a-request": ["no-client-request", "link-only", "gibberish", "copied-prompt", "code", "prompt-injection", "informational"],
+  abusive: ["abuse", "sexual", "threat"],
+} as const;
+export type Reading = { [K in keyof typeof READING_REASONS]: { kind: K; reason: typeof READING_REASONS[K][number] } }[keyof typeof READING_REASONS];
+export type WorkProposal = { type: ItemType; quote: string };
+export type QuestionProposal = { decisionId: string; question: string };
+export type ExtraQuestion = { question: string; quote: string };
+export interface ReadingDetails {
+  work?: WorkProposal[];
+  reading?: Reading;
+  questions?: QuestionProposal[];
+  also?: ExtraQuestion | null;
+}
+export interface ExtractionProposal extends ReadingDetails { points: ExtractedPoint[] }
 
 export interface Decision {
   id: string;
@@ -65,4 +85,8 @@ export interface Brief {
   rejected: RejectedPoint[];
   /** What the user proposes for a decision the client has not made. It never settles anything. */
   suggestions?: Record<string, string>;
+  reading?: Reading;
+  work?: WorkProposal[];
+  questionWording?: QuestionProposal[];
+  also?: ExtraQuestion | null;
 }

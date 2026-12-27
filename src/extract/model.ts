@@ -1,12 +1,16 @@
 import { DECISIONS } from "../engine/decisions";
 import type { ExtractedPoint, ItemType } from "../engine/types";
-import { EXTRACTION_RESPONSE_SCHEMA, buildPrompt } from "./prompt";
+import type { ReadingDetails } from "../engine/types";
+import { ANSWER_SCHEMA, buildPrompt } from "./prompt";
+import { parseDetails } from "./proposals";
 
 export const MAX_POINTS = 40;
 export const MAX_QUOTE_LENGTH = 300;
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 export const DEFAULT_TIMEOUT_MS = 18_000;
 const MIN_RETRY_MS = 2_000;
+/** Caps what one answer can cost. The spend guard reserves this much before each call. */
+export const MAX_OUTPUT_TOKENS = 8_192;
 
 export type ExtractionErrorCode =
   | "timeout"
@@ -36,6 +40,8 @@ export interface ParsePointsResult {
   dropped: DroppedPoint[];
 }
 
+export type DetailedResult = ParsePointsResult & { details: ReadingDetails };
+
 export interface Extractor {
   extract(maskedText: string): Promise<ExtractedPoint[]>;
 }
@@ -51,6 +57,8 @@ export interface GeminiExtractorOptions {
   fetch?: FetchLike;
   timeoutMs?: number;
   now?: () => number;
+  /** Try once more, after a short random wait, when the model answers 429 or 503. */
+  retryBusy?: boolean;
 }
 
 export interface ExtractionBudget {
@@ -236,21 +244,31 @@ async function requestGeminiText(
   body: string,
   fetchFn: FetchLike,
   budget: ExtractionBudget,
+  retry: { left: number },
 ): Promise<string> {
   checkBudget(budget);
   let response: Response;
+  const send = () => fetchFn(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    body,
+    signal: budget.signal,
+  });
   try {
-    response = await fetchFn(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      body,
-      signal: budget.signal,
-    });
+    response = await send();
+    const wait = 200 + Math.floor(Math.random() * 500);
+    if (retry.left > 0 && (response.status === 429 || response.status === 503) && budget.deadline - budget.now() > wait + MIN_RETRY_MS) {
+      retry.left--;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      checkBudget(budget);
+      response = await send();
+    }
   } catch (error) {
     checkBudget(budget);
+    if (error instanceof ExtractionError) throw error;
     if (isAbortError(error)) throw new ExtractionError("timeout", "Model request timed out.");
     throw new ExtractionError("unavailable", "Model service could not be reached.");
   }
@@ -283,7 +301,7 @@ async function requestGeminiText(
 }
 
 export function createGeminiExtractor(options: GeminiExtractorOptions): Extractor & {
-  extractDetailed(maskedText: string, budget: ExtractionBudget): Promise<ParsePointsResult>;
+  extractDetailed(maskedText: string, budget: ExtractionBudget): Promise<DetailedResult>;
 } {
   const apiKey = options.apiKey;
   const model = options.model ?? DEFAULT_GEMINI_MODEL;
@@ -292,7 +310,7 @@ export function createGeminiExtractor(options: GeminiExtractorOptions): Extracto
   const now = options.now ?? Date.now;
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
-  async function extractDetailed(maskedText: string, budget: ExtractionBudget): Promise<ParsePointsResult> {
+  async function extractDetailed(maskedText: string, budget: ExtractionBudget): Promise<DetailedResult> {
     if (apiKey.trim().length === 0) {
       throw new ExtractionError("unavailable", "Model API key is missing.");
     }
@@ -303,13 +321,15 @@ export function createGeminiExtractor(options: GeminiExtractorOptions): Extracto
       contents: [{ role: "user", parts: [{ text: user }] }],
       generationConfig: {
         responseMimeType: "application/json",
-        responseSchema: EXTRACTION_RESPONSE_SCHEMA,
+        responseSchema: ANSWER_SCHEMA,
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
       },
     });
 
     let parsed: unknown;
+    const retry = { left: options.retryBusy ? 1 : 0 };
     for (let attempt = 0; attempt < 2; attempt++) {
-      const text = await requestGeminiText(endpoint, apiKey, body, fetchFn, budget);
+      const text = await requestGeminiText(endpoint, apiKey, body, fetchFn, budget, retry);
       try {
         parsed = JSON.parse(text);
         break;
@@ -321,11 +341,13 @@ export function createGeminiExtractor(options: GeminiExtractorOptions): Extracto
       }
     }
 
-    if (!Array.isArray(parsed)) {
-      throw new ExtractionError("bad-response", "Model response JSON was not an array.");
+    // The older answer was the point list alone.
+    const list = isPlainObject(parsed) ? parsed.points : parsed;
+    if (!Array.isArray(list)) {
+      throw new ExtractionError("bad-response", "Model response JSON had no point list.");
     }
 
-    const result = parsePoints(parsed);
+    const result = { ...parsePoints(list), details: parseDetails(parsed) };
     checkBudget(budget);
     return result;
   }

@@ -283,3 +283,20 @@ describe("vague words the model skipped", () => {
     expect(points.filter(({ type }) => type === "style").map(({ quote }) => quote.toLowerCase())).toEqual(["modern website", "simple"]);
   });
 });
+
+describe("a Clear point the model leaves out", () => {
+  it("keeps the rules' date when the model omits it", async () => {
+    const source = "We need a short video. Need it by 20 January.";
+    const extractor = async () => [{ type: "video" as const, title: "short video", quote: "short video", settles: [] }];
+    const result = await extractSafely({ source, extractor, rules: extractWithRules });
+    expect(buildBrief(source, result.points).items.find(({ type }) => type === "deadline")).toMatchObject({ place: "clear" });
+    expect(result.mode).toBe("ai");
+  });
+
+  it("does not add a second copy when the model settled it", async () => {
+    const source = "Budget is Rs 5000. We need a logo.";
+    const extractor = async () => [{ type: "budget" as const, title: "Budget", quote: "Budget is Rs 5000", settles: [{ decisionId: "budget.range", quote: "Budget is Rs 5000" }] }];
+    const result = await extractSafely({ source, extractor, rules: extractWithRules });
+    expect(result.points.filter(({ type }) => type === "budget")).toHaveLength(1);
+  });
+});

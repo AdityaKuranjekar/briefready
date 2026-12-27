@@ -115,6 +115,8 @@ function pendingTitle({ title, type }: Item): string {
 }
 
 function renderReply(brief: Brief, format: Format): string {
+  // Not a client request: there is nothing to reply to.
+  if (brief.reading && brief.reading.kind !== "request") return "";
   const text = format === "markdown" ? markdown : plain;
   const theirs = new Set<string>();
   const promised = new Set<string>();

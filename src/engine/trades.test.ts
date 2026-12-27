@@ -214,7 +214,7 @@ describe("Reported trade mistakes", () => {
     ["Please edit some videos. clips hum denge", "video", "video.length video.channel", "video.footage"],
     ["Hi! We need a short video for our gym's opening. We'll send the clips and the logo. Something catchy. Need it by 20 January.", "video", "video.length video.channel", "video.footage logo.use logo.exists"],
     ["Need a landing page. We'll provide the text, photos and logo.", "pages", "pages.list", "logo.use app.features"],
-    ["We'll send the clips and need a logo too. Please edit a reel.", "logo video", "logo.use video.length", "photo.count"],
+    ["We'll send the clips and need a logo too. Please edit a reel.", "logo video", "logo.use video.length", "photo.count video.footage"],
     ["I will share the photos and please design a logo", "logo", "logo.use", "photo.count"],
     ["Edit some reels. We will send the clips", "video", "video.length video.channel", "video.footage"],
   ];

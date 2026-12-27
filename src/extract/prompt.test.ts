@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DECISIONS } from "../engine/decisions";
 import {
   DECISION_IDS,
+  ANSWER_SCHEMA,
   EXTRACTION_RESPONSE_SCHEMA,
   ITEM_TYPES,
   PROMPT_VERSION,
@@ -70,7 +71,7 @@ describe("prompt", () => {
     expect(PROMPT_VERSION).toMatch(/^[a-f0-9]{8}$/);
     const { system } = buildPrompt("Need a website.");
     let hash = 0x811c9dc5;
-    for (const byte of new TextEncoder().encode(JSON.stringify([system, EXTRACTION_RESPONSE_SCHEMA]))) {
+    for (const byte of new TextEncoder().encode(JSON.stringify([system, ANSWER_SCHEMA]))) {
       hash = Math.imul(hash ^ byte, 0x01000193);
     }
     expect(PROMPT_VERSION).toBe((hash >>> 0).toString(16).padStart(8, "0"));

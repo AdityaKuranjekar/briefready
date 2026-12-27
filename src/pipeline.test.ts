@@ -110,11 +110,7 @@ const scenarios: Scenario[] = [
     name: "greeting only",
     message: "Hi",
     items: [],
-    reply: [
-      clarify, "", threeQuestions,
-      "1. " + contentQuestion, "2. " + deadlineQuestion, "3. " + approvalQuestion,
-      "", notSure,
-    ],
+    reply: [""],
   },
   {
     name: "contradictory deadlines",

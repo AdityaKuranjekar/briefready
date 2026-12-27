@@ -10,7 +10,11 @@ export function overlaps(a: Span, b: Span): boolean {
   return a.start < b.end && b.start < a.end;
 }
 
+/** The engine splits the same message for every point, so the last few splits are kept. Callers must not change them. */
+const splits = new Map<string, Span[]>();
 export function sentences(source: string): Span[] {
+  const known = splits.get(source);
+  if (known) return known;
   const result: Span[] = [];
   const boundaries = /[.!?।]+["'”’)]*(?=\s|$)|\r?\n[^\S\r\n]*\r?\n/gu;
   let start = 0;
@@ -20,6 +24,8 @@ export function sentences(source: string): Span[] {
     start = end;
   }
   add(source.length);
+  if (splits.size >= 8) splits.delete(splits.keys().next().value!);
+  splits.set(source, result);
   return result;
 
   function add(end: number) {

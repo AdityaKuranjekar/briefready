@@ -39,8 +39,19 @@ function indexOf(source: string): Index {
   return index;
 }
 
+const needles = new Map<string, string>();
+function needleOf(quote: string): string {
+  let needle = needles.get(quote);
+  if (needle === undefined) {
+    needle = Array.from(pieces(quote), ({ value }) => value).join("").replace(/ +/g, " ").trim();
+    if (needles.size >= 256) needles.delete(needles.keys().next().value!);
+    needles.set(quote, needle);
+  }
+  return needle;
+}
+
 function* matches(source: string, quote: string): Generator<Span> {
-  const needle = Array.from(pieces(quote), ({ value }) => value).join("").replace(/ +/g, " ").trim();
+  const needle = needleOf(quote);
   if ((quote.normalize("NFC").match(/\p{L}/gu)?.length ?? 0) < 2 || !needle) return;
 
   const { normalized, starts, ends } = indexOf(source);

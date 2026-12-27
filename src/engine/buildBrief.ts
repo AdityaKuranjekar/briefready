@@ -1,7 +1,10 @@
+import { classifyReading, messageView } from "../extract/guard";
+import { checkDetails } from "../extract/proposals";
+import { readableSource } from "../privacy/readable";
 import { ALWAYS_NEEDED, ANSWERS, DECISIONS, DECISION_PARTS, ONE_ITEM, PER_ITEM, SCOPE_ANSWERS, SINGLE_VALUE, decisionsFor, designFile, languageAnswer, platformAnswer, recurrence } from "./decisions";
 import { locateAll } from "./quote";
 import { checkSupport, clientDoesIt, overlaps, sentences } from "./support";
-import type { Brief, ExtractedPoint, Item, ItemType, RejectedPoint, Span } from "./types";
+import type { Brief, ExtractedPoint, Item, ItemType, ReadingDetails, RejectedPoint, Span } from "./types";
 import { deadlinePressure, isSubjectPoint, relativeDeadline, requestedWork, workMentions } from "./work";
 
 const vague = ["modern", "simple", "clean", "asap", "quickly", "soon", "reasonable", "nice", "professional",
@@ -56,6 +59,8 @@ function answersTheWork(source: string, decisionId: string, evidence: Span): boo
     return /\b(?:photo\w*|tasveer\w*|shoot\w*|capture|click|kheench\w*|khich\w*)\b/iu.test(sentence) ||
       /^[\s:;,.-]*(?:products?\s*:\s*)?(?:\d+|\w+)\s+(?:different\s+)?(?:products?|items?|SKUs?|people|models?|subjects?|log|cheezein)(?:\s+(?:in total|total))?[\s.,!]*$/iu.test(sentence);
   }
+  if (Object.hasOwn(belongs, decisionId) &&
+      !belongs[decisionId]!(evidence.quote, sentences(source).find((part) => overlaps(part, evidence))!.quote)) return false;
   // “Send photos on WhatsApp” names a channel, not how to order.
   if (decisionId !== "ordering.how" || /\b(?:form|cart|checkout)\b/iu.test(evidence.quote)) return true;
   const ordering = /\b(?:order\w*|buy\w*|purchas\w*|shop\w*|mangwa\w*)\b/iu;
@@ -77,6 +82,25 @@ function coversContent(group: Candidate[]): boolean {
   const has = (kind: string) => given.includes(kind) || given.includes("content");
   return kinds(group.flatMap(({ evidence }) => evidence)).every((kind) => kind === "content" ? has("text") : has(kind));
 }
+
+/** A true quote can sit beside the wrong decision: "I will send the advance" says nothing about content. */
+const belongs: Record<string, (evidence: string, sentence: string) => boolean> = {
+  "budget.range": (evidence, sentence) => !/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/iu.test(evidence) &&
+    (/[₹$£€]|\b(?:rs|inr|usd|rupees|lakh|lac|crore|budget|spend|price)\b|\d\s*k\b/iu.test(evidence) || /\b(?:budget|price range|spend)\b/iu.test(sentence)),
+  "payments.how": (_, sentence) => /\b(?:pay\w*|paid|upi|razorpay|stripe|paypal|cod|cash|g\s?pay|paytm|checkout|bhugtan)\b/iu.test(sentence),
+  "booking.how": (_, sentence) => /\b(?:book\w*|appointments?|reservations?|slots?|calendar|calendly|confirm\w*)\b/iu.test(sentence),
+  "form.fields": (_, sentence) => /\b(?:forms?|fields?|enquir\w*|inquir\w*|ask\w*|collect\w*)\b/iu.test(sentence),
+  "content.who": (_, sentence) => /\b(?:text|photos?|pictures?|images?|content|copy|matn|tasveer\w*|writ\w*|likh\w*|them|those|everything)\b/iu.test(sentence),
+  "style.reference": (_, sentence) => /\b(?:like|look|style|design\w*|inspired|reference|similar|theme|jaisa)\b/iu.test(sentence),
+  "logo.use": (_, sentence) => /\b(?:logos?|design\w*|brand\w*|posters?|flyers?|brochures?|labels?|banners?|packag\w*|use[ds]?|print\w*|sign\s?boards?|svg|png|pdf)\b/iu.test(sentence),
+  "approval.who": (_, sentence) => /\b(?:approv\w*|sign[- ]?off|final\w*|manzoori)\b/iu.test(sentence) ||
+    /\b(?:decid\w*|confirm\w*)\b/iu.test(sentence) && !/\b(?:book\w*|appointments?|orders?|reservations?)\b/iu.test(sentence),
+  // "A schedule page" or "a menu card" does not say which pages there are: a count, or at least two names, does.
+  "pages.list": (evidence) => /\b(?:one|single|1|(?:bas|sirf)\s+ek)[- ]page\b|\bone[- ]pager\b|\blanding page\b/iu.test(evidence) ||
+    (evidence.match(/\b(?:home|about|contact|menu|gallery|services|products|portfolio|faq|pricing|testimonials|blog)\b/giu)?.length ?? 0) > 1,
+  "ordering.how": (_, sentence) => /\b(?:order\w*|buy\w*|purchas\w*|shop\w*|mangwa\w*|cart|checkout)\b/iu.test(sentence),
+  "app.platform": (evidence, sentence) => /\b(?:android|ios|iphone|ipad|play\s?store|app\s?store|browser)\b/iu.test(evidence) || /\bapps?\b/iu.test(sentence),
+};
 
 /** A date that needs a question first: one not on the calendar, or the date of their event rather than of our work. */
 function dateDoubt(source: string, span: Span): string | undefined {
@@ -177,17 +201,19 @@ function scopedMatches(
 ): Span[] {
   const type = group[0]!.point.type;
   const sameTrade = groups.filter(([candidate]) => candidate!.point.type === type);
+  /** Footage is only ever video work and captions only posts, so another job in the sentence cannot claim them. */
+  const ownWords = (text: string) => type === "video" && /\b(?:footage|clips?)\b/iu.test(text) || type === "social" && /\bcaptions?\b/iu.test(text);
   return sentences(source).flatMap((part) => {
     const competing = groups.filter((job) => job !== group && work.has(job[0]!.point.type) &&
       job.some(({ span }) => overlaps(span, part)));
     const local = group.filter(({ span }) => overlaps(span, part));
-    if (!local.length && (sameTrade.length !== 1 || competing.length)) return [];
+    if (!local.length && (sameTrade.length !== 1 || competing.length && !ownWords(part.quote))) return [];
     return [...part.quote.matchAll(new RegExp(pattern.source, pattern.flags + "g"))].flatMap((answer) => {
       const start = part.start + answer.index;
       const span = { start, end: start + answer[0].length, quote: answer[0] };
       const distance = (job: Candidate[]) => Math.min(...job.filter((entry) => overlaps(entry.span, part))
         .map((entry) => Math.max(entry.span.start - span.end, span.start - entry.span.end, 0)));
-      if (competing.some((job) => distance(job) <= distance(group))) return [];
+      if (!(sameTrade.length === 1 && ownWords(span.quote)) && competing.some((job) => distance(job) <= distance(group))) return [];
       return checkSupport(source, span) === "ok" && accepts(span) ? [span] : [];
     });
   });
@@ -291,12 +317,15 @@ function finalize(brief: Brief, inputItems: Item[]): Brief {
     const narrower = needed && pending.some((item) => item.questionParts?.[decision.id])
       ? needed.map((part) => parts[part]).join(" ") : undefined;
     const ask = decision.id === "deadline.date" ? dateQuestion : narrower;
+    // The model words only what the client reads, and only while the standard question is still the whole one.
+    const worded = ask ? undefined : brief.questionWording?.find(({ decisionId }) => decisionId === decision.id)?.question;
     return {
       ...decision,
       ...(decision.id === "style.reference" && !website ? { question: "What look do you like?", ask: "Is there a design whose look you like? A name or a link is enough." } : {}),
       ...(decision.id === "logo.use" && !logo ? { question: "Where will the design be used?", ask: "Where will you use the design: online, in print, or somewhere else?" } : {}),
       ...(decision.id === "logo.reference" && !logo ? { question: "Which designs or brands do you like?", ask: "Are there any designs or brands you like? A name or a link is enough." } : {}),
       ...(ask ? { question: ask, ask } : {}),
+      ...(worded ? { ask: worded } : {}),
       options: [...decision.options],
       itemIds: pending.map(({ id }) => id),
     };
@@ -307,7 +336,31 @@ function finalize(brief: Brief, inputItems: Item[]): Brief {
   return { ...brief, items, questions: questions.slice(0, 3), laterQuestions: questions.slice(3), unused };
 }
 
-export function buildBrief(source: string, points: readonly ExtractedPoint[]): Brief {
+const nothing = (source: string): Brief => ({ source, items: [], questions: [], laterQuestions: [], unused: [], rejected: [] });
+
+/** `details` is what a model proposed besides its points; every part is checked again here. */
+export function buildBrief(source: string, points: readonly ExtractedPoint[], details?: ReadingDetails): Brief {
+  const view = messageView(source);
+  const judged = view.blocked ?? (details?.reading || !points.length ? classifyReading(view, points, details?.reading) : undefined);
+  // Without a model's view, an empty point list alone only stops what is plainly vague or rude.
+  const reading = !view.blocked && !details?.reading && judged?.kind === "not-a-request" ? undefined : judged;
+  // An empty box is not a client message to judge.
+  if (reading && reading.kind !== "request" && source.trim()) return { ...nothing(source), reading };
+
+  const checked = details ? checkDetails(source, details) : {};
+  const brief = assemble(view.text, points, checked);
+  const readable = readableSource(source);
+  // Hidden characters were removed before reading, so positions are put back onto the original message.
+  const restore = readable.text.length === source.length ? (span: Span) => ({ ...span, quote: source.slice(span.start, span.end) }) : readable.original;
+  return {
+    ...brief,
+    source,
+    items: brief.items.map((item) => ({ ...item, evidence: item.evidence.map(restore), vagueWords: item.vagueWords.map(restore) })),
+    unused: brief.unused.map(restore),
+  };
+}
+
+function assemble(source: string, points: readonly ExtractedPoint[], details: ReadingDetails): Brief {
   const rejected: RejectedPoint[] = [];
   const candidates: Candidate[] = [];
   const mentions = workMentions(source);
@@ -326,6 +379,15 @@ export function buildBrief(source: string, points: readonly ExtractedPoint[]): B
       const result = assess(source, { type, title, quote, settles: [] }, mentions);
       if (!("reason" in result) && !candidates.some(({ point }) => point.type === type && point.quote === quote)) candidates.push(result);
     }
+  }
+
+  // A job the word list does not know, accepted only with the client's own words.
+  for (const { type, quote } of details.work ?? []) {
+    if (candidates.some(({ point }) => point.type === type)) continue;
+    const result = assess(source, { type, title: quote.charAt(0).toUpperCase() + quote.slice(1), quote, settles: [] }, mentions);
+    if ("reason" in result) continue;
+    candidates.push(result);
+    work.add(type);
   }
 
   const groups = merge(candidates);
@@ -390,7 +452,12 @@ export function buildBrief(source: string, points: readonly ExtractedPoint[]): B
       openDecisions: decisionIds(type), reason: "The client request provides no evidence for this item.",
     });
   }
-  return finalize({ source, items: [], questions: [], laterQuestions: [], unused: [], rejected }, items);
+  return finalize({
+    ...nothing(source), rejected,
+    ...(details.work ? { work: details.work } : {}),
+    ...(details.questions ? { questionWording: details.questions } : {}),
+    ...(details.also ? { also: details.also } : {}),
+  }, items);
 }
 
 type ItemChanges = Partial<Pick<Item, "title" | "type" | "openDecisions">> & { condition?: string | null };
