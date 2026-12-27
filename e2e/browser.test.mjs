@@ -5,16 +5,17 @@ import { auditContrast, auditLayout, auditReducedMotion } from "./accessibility.
 import { startChrome, until } from "./chrome.mjs";
 import { by, withPage } from "./page.mjs";
 
-const message = by("textbox", "Paste their message");
+const message = by("textbox", "Paste what your client sent");
 const reply = by("textbox", "Your reply, editable");
-const example = by("button", "Try the bakery example");
+const example = by("button", "A bakery");
 const read = by("button", "Read the message");
 const undo = by("button", "Undo");
-const letter = by("region", "What they wrote");
-const waiting = by("region", "Wait for their answer");
-const ready = by("region", "Ready to include in your reply");
+const letter = by("region", "They wrote");
+const waiting = by("list", "Ask first");
+const ready = by("list", "Clear, so it goes in your reply");
 const ordering = by("listitem", "Online orders");
-const orderQuestion = by("listitem", "How should customers order?");
+const orderQuestion = by("group", /How should customers order\?$/);
+const changeOrdering = by("button", "Change Online orders");
 const handReply = "Thanks! I'll send a quote after we confirm the details.";
 const draftKey = "briefready.draft.v1";
 
@@ -47,11 +48,11 @@ async function expectNotice(page, value) {
 async function copyReply(page, expected, activate = (locator) => page.click(locator)) {
   await page.evaluate(() => navigator.clipboard.writeText("Clipboard sentinel"));
   await activate(by("button", "Copy reply"));
-  await expectText(page, by("status", "", by("region", "Your reply and notes")), "Reply copied.");
+  await expectText(page, by("status", "", by("region", "You reply")), "Reply copied.");
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected);
 }
 
-test("BriefReady in Chrome", { timeout: 48_000 }, async (suite) => {
+test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
   const server = await preview({ envDir: false, preview: { host: "127.0.0.1", port: 0, strictPort: true } });
   suite.after(() => server.close());
   const origin = "http://127.0.0.1:" + server.httpServer.address().port;
@@ -83,7 +84,7 @@ test("BriefReady in Chrome", { timeout: 48_000 }, async (suite) => {
     assert.equal(page.apiRequests().length, 0);
     await page.click(read);
     await expectText(page, letter, source);
-    await expectNotice(page, "read by our own rules");
+    await expectText(page, letter, "Read by our own rules");
     assert.deepEqual(page.apiRequests().map(({ result }) => result), [404]);
     await expectItem(page, "Online orders", waiting);
     await page.locate(by("tab", "Reply"));
@@ -113,21 +114,23 @@ test("BriefReady in Chrome", { timeout: 48_000 }, async (suite) => {
   await scenario("a vague answer and Not sure both leave ordering waiting", async (page) => {
     await readExample(page);
     await answerOrder(page, "You decide");
-    await expectText(page, orderQuestion, "Too open to settle this");
+    await expectText(page, orderQuestion, "is still too open to settle this");
     await expectItem(page, "Online orders", waiting);
     await page.click(by("button", "Not sure", orderQuestion));
-    await expectText(page, orderQuestion, "Not sure, so it keeps waiting");
+    await expectText(page, orderQuestion, "Not sure, so it stays open");
     await expectItem(page, "Online orders", waiting);
     assert.doesNotMatch(await page.text(orderQuestion), /You decide/);
   });
 
   await scenario("rename and remove an item, then undo its removal", async (page) => {
     await readExample(page);
+    await page.click(changeOrdering);
     await page.click(by("button", "Rename", ordering));
     await page.fill(by("textbox", "Item name"), "Bakery ordering");
     await page.click(by("button", "Save", ordering));
     await expectItem(page, "Bakery ordering", waiting);
     assert.equal(await page.exists(ordering), false);
+    await page.click(by("button", "Change Bakery ordering"));
     await page.click(by("button", "Remove", by("listitem", "Bakery ordering")));
     assert.equal(await page.exists(by("listitem", "Bakery ordering")), false);
     await page.click(undo);
@@ -136,13 +139,15 @@ test("BriefReady in Chrome", { timeout: 48_000 }, async (suite) => {
 
   await scenario("include an item with a condition, then clear the condition", async (page) => {
     await readExample(page);
-    await page.click(by("button", "Include it if…", ordering));
-    const field = by("textbox", "Include it if…");
+    await page.click(changeOrdering);
+    await page.click(by("button", "Include only if…", ordering));
+    const field = by("textbox", "Include it only if…");
     await page.fill(field, "a simple order form only");
     await page.click(by("button", "Save", ordering));
-    await expectText(page, by("listitem", "Online orders", ready), "Clear with your condition");
+    await expectText(page, by("listitem", "Online orders", ready), "Included only if a simple order form only");
     assert.match(await page.value(reply), /a simple order form only/);
-    await page.click(by("button", "Include it if…", ordering));
+    await page.click(changeOrdering);
+    await page.click(by("button", "Include only if…", ordering));
     await page.click(field);
     await page.key("a", process.platform === "darwin" ? 4 : 2);
     await page.type(" ");
@@ -155,8 +160,9 @@ test("BriefReady in Chrome", { timeout: 48_000 }, async (suite) => {
     await readExample(page);
     await page.click(by("button", "Add an item"));
     await page.type("Allergen labels");
+    assert.equal(await page.value(by("textbox", "New item name")), "Allergen labels");
     await page.click(by("button", "Add item"));
-    await expectText(page, by("listitem", "Allergen labels", waiting), "Added by you, still waiting");
+    await expectText(page, by("listitem", "Allergen labels", waiting), "You added this.");
     await page.click(by("tab", "Brief"));
     assert.match(await page.value(by("textbox", "Brief")), /Allergen labels \(Added by you\)/);
   });
@@ -167,7 +173,7 @@ test("BriefReady in Chrome", { timeout: 48_000 }, async (suite) => {
     await page.click(by("button", "Order form", orderQuestion));
     await expectItem(page, "Online orders", ready);
     await page.click(by("tab", "Checklist"));
-    assert.match(await page.value(by("textbox", "Checklist")), /Online orders: Order form/);
+    assert.match(await page.value(by("textbox", "Checklist")), /Online orders: an order form/);
     await page.click(by("tab", "Reply"));
     assert.equal(await page.value(reply), handReply);
     await page.click(by("button", "Use the suggested reply"));
@@ -211,7 +217,7 @@ test("BriefReady in Chrome", { timeout: 48_000 }, async (suite) => {
   await scenario("new message clears the editor and Undo restores the previous draft", async (page) => {
     await readExample(page);
     await page.fill(reply, handReply);
-    await page.click(by("button", "Start with a new message"));
+    await page.click(by("button", "New message"));
     assert.equal(await page.value(message), "");
     await page.fill(message, "New client message");
     await page.click(undo);
@@ -249,7 +255,7 @@ test("BriefReady in Chrome", { timeout: 48_000 }, async (suite) => {
     await page.offlineExtraction();
     await page.click(read);
     await expectText(page, letter, "small bakery in Pune");
-    await expectNotice(page, "read by our own rules");
+    await expectText(page, letter, "Read by our own rules");
     await expectItem(page, "Online orders", waiting);
     assert.deepEqual(page.apiRequests().map(({ result }) => result), ["net::ERR_CONNECTION_REFUSED"]);
   });
@@ -275,13 +281,97 @@ test("BriefReady in Chrome", { timeout: 48_000 }, async (suite) => {
       return document.activeElement === this && this.getAttribute("aria-selected") === "true";
     }), true);
     await page.key("End");
-    assert.match(await page.value(by("textbox", "Checklist")), /Online orders: Order form/);
+    assert.match(await page.value(by("textbox", "Checklist")), /Online orders: an order form/);
     await page.key("Home");
     await page.tabTo(reply);
     await page.key("a", process.platform === "darwin" ? 4 : 2);
     await page.type(handReply);
     assert.equal(await page.value(reply), handReply);
     await copyReply(page, handReply, activate);
+  });
+
+  await scenario("the Not used list shows a refused point", async (page) => {
+    await page.fill(message, "We need a home page and a contact page. No blog please.");
+    // Local rules drop refusals outright, so stand in for an AI reading that proposes the refused page.
+    await page.serveExtraction([
+      { type: "pages", title: "Home and contact page", quote: "home page and a contact page", settles: [] },
+      { type: "pages", title: "Blog", quote: "blog", settles: [] },
+    ]);
+    await page.click(read);
+    await page.click(by("DisclosureTriangle", /^Not used \(\d+\)/));
+    await until(() => page.evaluate(() => [...document.querySelectorAll(".unused li")]
+      .some((row) => row.checkVisibility() && row.textContent.includes("Blog") && row.textContent.includes("“blog”") &&
+        row.textContent.includes("They said no to this"))), "the refused point");
+  });
+
+  await scenario("a hand-edited reply is flagged as out of date after an answer", async (page) => {
+    await readExample(page);
+    await page.fill(reply, handReply);
+    const output = by("region", "You reply");
+    assert.doesNotMatch(await page.text(output), /Your brief changed/);
+    await page.click(by("button", "Order form", orderQuestion));
+    await expectText(page, output, "Your brief changed after you edited this reply.");
+    assert.equal(await page.value(reply), handReply);
+  });
+
+  await scenario("a hand-edited reply with a price the client never wrote is flagged", async (page) => {
+    await readExample(page);
+    await page.fill(reply, "I can do this for ₹45,000.");
+    await expectText(page, by("region", "You reply"), "Check before you send: ₹45,000 is not in their message or answers.");
+  });
+
+  await scenario("a 60-character unbroken word causes no sideways scroll at 360px", async (page) => {
+    const word = "w".repeat(60);
+    const fits = async () => {
+      const { width, scrollWidth, clientWidth } = await page.evaluate(auditLayout);
+      assert.equal(width, 360);
+      assert.ok(scrollWidth <= clientWidth, `${scrollWidth} > ${clientWidth}`);
+    };
+    await page.viewport(360);
+    await page.fill(message, "We need a website with " + word + ". No " + word + " please.");
+    await fits();
+    await page.click(read);
+    await expectText(page, letter, word);
+    await page.click(by("button", "Add an item"));
+    await page.type(word);
+    await page.click(by("button", "Add item"));
+    await expectText(page, by("listitem", word), "You added this.");
+    await page.evaluate(() => document.querySelectorAll("details").forEach((details) => { details.open = true; }));
+    await page.fill(reply, word);
+    await fits();
+  });
+
+  await scenario("reading with the keyboard moves focus to the client message heading", async (page) => {
+    await page.click(example);
+    await page.tabTo(read);
+    await page.key("Enter");
+    await page.locate(letter);
+    await until(() => page.evaluate(() => document.activeElement?.id === "letter-title"), "focus on They wrote");
+  });
+
+  await scenario("every button at 360px is at least 44px tall, evidence quotes included", async (page) => {
+    await page.viewport(360);
+    const audit = async () => {
+      const { count, short } = await page.evaluate(() => {
+        const buttons = [...document.querySelectorAll("button, summary, a.jump")]
+          .filter((element) => element.checkVisibility({ visibilityProperty: true }));
+        return { count: buttons.length, short: buttons.filter((element) => element.getBoundingClientRect().height < 44)
+          .map((element) => element.textContent) };
+      });
+      assert.ok(count > 0);
+      assert.deepEqual(short, []);
+    };
+    await audit();
+    await readExample(page);
+    assert.ok(await page.evaluate(() => document.querySelectorAll("button.evidence").length > 0));
+    await page.click(changeOrdering);
+    await page.click(by("button", "Something else", orderQuestion));
+    await page.fill(reply, handReply);
+    await page.click(by("button", "Use the suggested reply"));
+    await audit();
+    await page.click(by("button", "Rename", ordering));
+    await page.click(by("button", "Add an item"));
+    await audit();
   });
 
   for (const width of [360, 768, 1440]) {
@@ -303,6 +393,7 @@ test("BriefReady in Chrome", { timeout: 48_000 }, async (suite) => {
       const intro = await audit();
       await readExample(page);
       await page.click(by("button", "Something else", orderQuestion));
+      await page.click(changeOrdering);
       await page.click(by("button", "Rename", ordering));
       await page.click(by("button", "Add an item"));
       await page.fill(reply, handReply);

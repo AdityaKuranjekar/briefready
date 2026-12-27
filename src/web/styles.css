@@ -108,7 +108,7 @@ label { display: block; }
 .item-head .quiet { margin: -.6rem -.5rem -.6rem auto; font-size: .94rem; color: var(--muted); }
 .label { font-size: .94rem; font-weight: 600; color: var(--thread); }
 .settled .label { color: var(--leaf); }
-.evidence { display: block; min-height: 0; padding: .2rem 0; border: 0; background: none; text-align: left; color: var(--muted); white-space: pre-wrap; }
+.evidence { display: block; padding: .2rem 0; border: 0; background: none; text-align: left; color: var(--muted); white-space: pre-wrap; }
 .evidence:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
 .selected .evidence { color: var(--ink); background: var(--mark); }
 .item-body > .actions { margin-top: .5rem; }

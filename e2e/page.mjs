@@ -15,6 +15,7 @@ export async function withPage(chrome, origin, run) {
   const requests = new Map();
   const api = origin + "/api/extract";
   let extractionOffline = false;
+  let served;
   const stopListening = chrome.on(({ method, params, sessionId: source }) => {
     if (source !== sessionId) return;
     if (method === "Network.requestWillBeSent") requests.set(params.requestId, params.request);
@@ -25,7 +26,11 @@ export async function withPage(chrome, origin, run) {
       }
     }
     if (method === "Fetch.requestPaused") {
-      send("Fetch.failRequest", { requestId: params.requestId, errorReason: "ConnectionRefused" })
+      (served ? send("Fetch.fulfillRequest", {
+        requestId: params.requestId, responseCode: 200,
+        responseHeaders: [{ name: "Content-Type", value: "application/json" }],
+        body: Buffer.from(JSON.stringify({ points: served })).toString("base64"),
+      }) : send("Fetch.failRequest", { requestId: params.requestId, errorReason: "ConnectionRefused" }))
         .catch((error) => errors.push(error.message));
     }
     if (method === "Runtime.exceptionThrown") {
@@ -162,6 +167,10 @@ export async function withPage(chrome, origin, run) {
       apiRequests: () => [...requests.values()].filter(({ url, method }) => url === api && method === "POST"),
       offlineExtraction: async () => {
         extractionOffline = true;
+        await send("Fetch.enable", { patterns: [{ urlPattern: api }] });
+      },
+      serveExtraction: async (points) => {
+        served = points;
         await send("Fetch.enable", { patterns: [{ urlPattern: api }] });
       },
       assertCleanConsole: async () => {

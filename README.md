@@ -14,9 +14,17 @@ npm run dev
 
 ## How it works
 
-Paste a message or try the bakery example. Read it, check the quoted evidence, then answer questions or edit the items. You can add conditions and copy the reply, brief, or checklist. Your draft and hand-edited reply are saved in this browser.
+Nothing is online yet. Paste a message, or pick an example (A bakery, In Hinglish, Almost nothing), and press **Read the message**.
 
-The browser masks recognised sensitive text before sending an extraction request. The deployed Worker can call Google Gemini. The browser checks the returned quotes against your message and uses local rules if the API is unavailable, including in local Vite.
+- **They wrote** shows the client's message with the quoted words underlined.
+- **Ask first** lists what is still open, with its questions. Answer with a choice, **Something else** or **Not sure**. **Clear, so it goes in your reply** lists the rest.
+- **Change** on an item renames it, adds an **Include only if** condition or removes it. You can also add an item, and undo changes.
+- **Not used** lists points an AI reading proposed that were refused, because the words are not in the message or the client said no to them.
+- **You reply** holds the reply, brief and checklist, each with a copy button. A reply you edited is kept, and you are warned if the brief has changed since or if it holds a price, date or number that is not in the message or answers.
+
+Your draft and edited reply are saved in this browser.
+
+The browser masks recognised sensitive text before sending an extraction request. A deployed Worker would call Google Gemini. The browser checks the returned quotes against your message and uses its own local rules if the API is unavailable, including in local Vite. If reading takes more than six seconds, you can choose the quick local reading.
 
 ## Tests
 
@@ -29,7 +37,7 @@ If an isolated test environment prevents Chrome's own sandbox from starting, set
 
 ## Limits
 
-The editor accepts up to 6,000 JavaScript string units per message. The deployed API admits up to 10 requests per connecting IP per UTC minute and 500 across the Worker per UTC day. Masking and extraction use heuristics. Review the result before sending it. Price, effort, and delivery commitments are yours to decide.
+The editor accepts up to 6,000 JavaScript string units per message. The API allows each visitor 10 reads a minute and 30 a day, and 500 reads a day in total. Days and minutes are counted in UTC. Masking and extraction use heuristics. Review the result before sending it. Price, effort, and delivery commitments are yours to decide.
 
 ## AI assistance
 
