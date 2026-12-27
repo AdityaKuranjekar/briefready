@@ -5,24 +5,43 @@ import { auditContrast, auditLayout, auditReducedMotion } from "./accessibility.
 import { startChrome, until } from "./chrome.mjs";
 import { by, withPage } from "./page.mjs";
 
-const message = by("textbox", "Paste what your client sent");
+const message = by("textbox", "Your client's message");
+const hero = by("region", "Ask the right question before you quote.");
 const reply = by("textbox", "Your reply, editable");
-const example = by("button", "A bakery");
-const read = by("button", "Read the message");
+const example = by("button", "A website for a bakery");
+const read = by("button", "Check message");
 const undo = by("button", "Undo");
-const letter = by("region", "They wrote");
+const letter = by("DisclosureTriangle", "Their whole message");
+const clientMessage = by("region", "Client message");
 const waiting = by("list", "Ask first");
-const ready = by("list", "Clear, so it goes in your reply");
+const ready = by("list", "Clear points");
+const otherWaiting = by("list", "Other open points");
 const ordering = by("listitem", "Online orders");
 const orderQuestion = by("group", /How should customers order\?$/);
 const changeOrdering = by("button", "Change Online orders");
 const handReply = "Thanks! I'll send a quote after we confirm the details.";
 const draftKey = "briefready.draft.v1";
 
+async function chooseExample(page, choice = example) {
+  await page.click(by("button", "Try an example", hero));
+  await page.click(choice);
+}
+
+async function chooseOrderingQuestion(page) {
+  const tab = by("tab", /How should customers order\?$/);
+  if (await page.exists(tab)) await page.click(tab);
+}
+
+async function openPhoneReply(page) {
+  const open = by("button", "Open reply");
+  if (await page.exists(open)) await page.click(open);
+}
+
 async function readExample(page) {
-  await page.click(example);
+  await chooseExample(page);
   await page.click(read);
   await page.locate(letter);
+  await chooseOrderingQuestion(page);
 }
 
 async function expectItem(page, title, region) {
@@ -37,6 +56,10 @@ async function answerOrder(page, value) {
 }
 
 async function expectText(page, locator, value) {
+  if (locator === letter) {
+    if (await page.inspect(letter, function () { return !this.parentElement.open; })) await page.click(letter);
+    locator = clientMessage;
+  }
   await until(async () => (await page.text(locator)).includes(value), JSON.stringify(value));
 }
 
@@ -77,15 +100,34 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
     assert.equal(page.apiRequests().length, 0);
   });
 
+  await scenario("trade tabs stay put until selected and keyboard focus reveals a client phrase", async (page) => {
+    const comparison = by("region", "Same words. Different jobs.");
+    const website = by("tab", "Website", comparison);
+    const logo = by("tab", "Logo", comparison);
+    assert.equal(await page.inspect(website, function () { return this.getAttribute("aria-selected"); }), "true");
+    await page.tabTo(website);
+    await page.key("ArrowRight");
+    assert.equal(await page.inspect(logo, function () {
+      return this === document.activeElement && this.getAttribute("aria-selected") === "true";
+    }), true);
+    await expectText(page, by("tabpanel", "Logo", comparison), "A full brand kit");
+    const line = by("region", "Their words, next to every point.");
+    await page.tabTo(by("button", "Something catchy.", line));
+    await expectText(page, line, "Missing");
+    await expectText(page, line, "A reference for the style");
+    assert.equal(await page.inspect(logo, function () { return this.getAttribute("aria-selected"); }), "true");
+  });
+
   await scenario("example fills the input and Read shows the source and outputs", async (page) => {
-    await page.click(example);
+    await chooseExample(page);
     const source = await page.value(message);
     assert.match(source, /small bakery in Pune/);
     assert.equal(page.apiRequests().length, 0);
     await page.click(read);
     await expectText(page, letter, source);
-    await expectText(page, letter, "Read by our own rules");
+    await expectText(page, by("main", ""), "Read by our own rules");
     assert.deepEqual(page.apiRequests().map(({ result }) => result), [404]);
+    await chooseOrderingQuestion(page);
     await expectItem(page, "Online orders", waiting);
     await page.locate(by("tab", "Reply"));
     await page.locate(by("tab", "Brief"));
@@ -94,11 +136,12 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
 
   await scenario("tap an answer to move ordering above the line, then undo", async (page) => {
     await readExample(page);
-    await page.tap(by("button", "Order form", orderQuestion));
+    await page.tap(by("button", "“An order form”", orderQuestion));
     await expectItem(page, "Online orders", ready);
     assert.match(await page.text(by("listitem", "Online orders", ready)), /Their answer: Order form/);
     assert.doesNotMatch(await page.value(reply), /Not included yet: [^\n]*online orders/i);
     await page.click(undo);
+    await chooseOrderingQuestion(page);
     await expectItem(page, "Online orders", waiting);
     await page.locate(orderQuestion);
     await expectNotice(page, "Last change undone.");
@@ -134,6 +177,7 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
     await page.click(by("button", "Remove", by("listitem", "Bakery ordering")));
     assert.equal(await page.exists(by("listitem", "Bakery ordering")), false);
     await page.click(undo);
+    await chooseOrderingQuestion(page);
     await expectItem(page, "Bakery ordering", waiting);
   });
 
@@ -152,6 +196,7 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
     await page.key("a", process.platform === "darwin" ? 4 : 2);
     await page.type(" ");
     await page.click(by("button", "Save", ordering));
+    await chooseOrderingQuestion(page);
     await expectItem(page, "Online orders", waiting);
     assert.doesNotMatch(await page.value(reply), /a simple order form only/);
   });
@@ -162,7 +207,7 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
     await page.type("Allergen labels");
     assert.equal(await page.value(by("textbox", "New item name")), "Allergen labels");
     await page.click(by("button", "Add item"));
-    await expectText(page, by("listitem", "Allergen labels", waiting), "You added this.");
+    await expectText(page, by("listitem", "Allergen labels", by("list", "Other open points")), "You added this.");
     await page.click(by("tab", "Brief"));
     assert.match(await page.value(by("textbox", "Brief")), /Allergen labels \(Added by you\)/);
   });
@@ -170,7 +215,7 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
   await scenario("recalculating and switching tabs preserve a hand-edited reply", async (page) => {
     await readExample(page);
     await page.fill(reply, handReply);
-    await page.click(by("button", "Order form", orderQuestion));
+    await page.click(by("button", "“An order form”", orderQuestion));
     await expectItem(page, "Online orders", ready);
     await page.click(by("tab", "Checklist"));
     assert.match(await page.value(by("textbox", "Checklist")), /Online orders: an order form/);
@@ -188,13 +233,14 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
   });
 
   await scenario("reload restores plain input, then the brief, edits and reply", async (page) => {
-    await page.click(example);
+    await chooseExample(page);
     const source = await page.value(message);
     await page.reload();
     assert.equal(await page.value(message), source);
     await page.click(read);
     await page.locate(letter);
-    await page.click(by("button", "Order form", orderQuestion));
+    await chooseOrderingQuestion(page);
+    await page.click(by("button", "“An order form”", orderQuestion));
     await page.fill(reply, handReply);
     await page.reload();
     await expectText(page, letter, source);
@@ -251,14 +297,133 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
   });
 
   await scenario("an unreachable extraction server falls back to browser rules", async (page) => {
-    await page.click(example);
+    await chooseExample(page);
     await page.offlineExtraction();
     await page.click(read);
     await expectText(page, letter, "small bakery in Pune");
-    await expectText(page, letter, "Read by our own rules");
+    await expectText(page, by("main", ""), "Read by our own rules");
+    await chooseOrderingQuestion(page);
     await expectItem(page, "Online orders", waiting);
     assert.deepEqual(page.apiRequests().map(({ result }) => result), ["net::ERR_CONNECTION_REFUSED"]);
   });
+
+  await scenario("answering another question keeps the requested date a wish", async (page) => {
+    await readExample(page);
+    const date = by("listitem", /Wants it.*15 February/i, ready);
+    await expectText(page, date, "Their wish, not your promise");
+    assert.match(await page.value(reply), /You’d like it before 15 February/);
+    await page.click(by("button", "“An order form”", orderQuestion));
+    await expectItem(page, "Online orders", ready);
+    await expectText(page, date, "Their wish, not your promise");
+    const updatedReply = await page.value(reply);
+    assert.match(updatedReply, /You’d like it before 15 February[^\n]*I’ll confirm the date along with the price\./);
+    assert.doesNotMatch(updatedReply, /I(?:’ll| will) (?:finish|deliver|have it ready)[^\n]*15 February/i);
+  });
+
+  await scenario("a suggested answer stays open until the client agrees", async (page) => {
+    await readExample(page);
+    await page.locate(by("heading", "What did they say?", orderQuestion));
+    await page.click(by("switch", "They haven't said. This is my suggestion.", orderQuestion));
+    await page.click(by("button", "An order form", orderQuestion));
+    await expectItem(page, "Online orders", waiting);
+    assert.match(await page.value(reply), /My suggestion: an order form\./);
+    await page.reload();
+    await chooseOrderingQuestion(page);
+    await expectItem(page, "Online orders", waiting);
+    await page.click(by("button", "They agreed", orderQuestion));
+    await expectItem(page, "Online orders", ready);
+  });
+
+  await scenario("a short message asks for more words without a request", async (page) => {
+    await page.fill(message, "Hi, can you help?");
+    await page.click(read);
+    await expectText(page, by("alert"), "Add a little more of their message.");
+    await expectNotice(page, "That's short. Got the full message?");
+    assert.equal(page.apiRequests().length, 0);
+  });
+
+  await scenario("server quota announces that the browser used its own rules", async (page) => {
+    await page.serveProblem(429, "visitor-daily-limit");
+    await readExample(page);
+    await expectText(page, by("main", ""), "Read by our own rules, because today's AI readings for you are used up.");
+    assert.equal(page.apiRequests()[0].result, 429);
+  });
+
+  await scenario("Skip finishes a pending server reading with local rules", async (page) => {
+    await chooseExample(page);
+    await page.holdExtraction();
+    await page.click(read);
+    await page.locate(by("button", "Looking for what they asked for…"));
+    await page.click(by("button", "Skip"));
+    await page.locate(letter);
+    await expectText(page, by("main", ""), "Read by our own rules, because you skipped ahead.");
+  });
+
+  await scenario("file selection imports text, restores the previous message on removal and preserves it on failure", async (page) => {
+    const before = "Existing message about the client's next job.";
+    const imported = "Please write three articles for our travel company.";
+    async function chooseFile(name, contents) {
+      await page.evaluate((filename, text) => {
+        const input = document.querySelector('input[type="file"]');
+        const data = new DataTransfer();
+        data.items.add(new File([text], filename));
+        input.files = data.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }, name, contents);
+    }
+    await page.fill(message, before);
+    await chooseFile("client brief.txt", imported);
+    await page.locate(by("button", "Remove file"));
+    assert.equal(await page.value(message), imported);
+    await page.click(by("button", "Remove file"));
+    assert.equal(await page.value(message), before);
+    await chooseFile("empty.pdf", "");
+    await expectText(page, by("alert"), "This file is empty.");
+    await page.locate(by("button", "Try again"));
+    assert.equal(await page.value(message), before);
+  });
+
+  for (const [name, cue] of [
+    ["A logo for a gym", "independent gym"],
+    ["A video for a clinic", "second branch"],
+    ["A website for a bakery", "small bakery in Pune"],
+    ["Monthly posts for a clothes shop", "monthly social media posts"],
+    ["Articles for a travel company", "walking trips"],
+    ["An app for tuition classes", "tuition classes ke liye"],
+  ]) {
+    await scenario(name + " fits at 390px and the reply opens with one tap", async (page) => {
+      await page.viewport(390, 700);
+      assert.equal(await page.inspect(message, function () { return this.getBoundingClientRect().bottom < innerHeight; }), true);
+      assert.equal(await page.inspect(read, function () { return this.getBoundingClientRect().bottom < innerHeight; }), true);
+      await page.click(by("button", "Try an example", hero));
+      assert.equal(await page.evaluate(() => document.querySelector("#examples button").textContent), "A logo for a gym");
+      await page.click(by("button", name));
+      const source = await page.value(message);
+      assert.ok(source.includes(cue));
+      await page.click(read);
+      await expectText(page, letter, source);
+      const dock = by("button", "Open reply");
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      assert.equal(await page.inspect(dock, function () {
+        const box = this.getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= innerHeight && box.height >= 44;
+      }), true);
+      for (const stage of ["work", "reply"]) {
+        if (stage === "reply") {
+          await page.tap(dock);
+          assert.ok((await page.value(reply)).trim());
+        }
+        const layout = await page.evaluate(auditLayout);
+        assert.ok(layout.scrollWidth <= layout.clientWidth, JSON.stringify(layout));
+        assert.equal(await page.evaluate(() => !document.querySelector(".reply-dialog[open]") ||
+          document.querySelector(".reply-dialog").scrollWidth <= document.querySelector(".reply-dialog").clientWidth), true);
+      }
+      await page.click(by("tab", "Checklist"));
+      await page.click(by("button", "Close reply"));
+      await page.tap(dock);
+      await page.locate(reply);
+    });
+  }
 
   await scenario("keyboard-only run has visible focus, answers, edits, navigates tabs and copies", async (page) => {
     const activate = async (locator) => {
@@ -270,10 +435,23 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
       assert.equal(focus, true, `Visible keyboard focus on ${locator.name}`);
       await page.key("Enter");
     };
+    await activate(by("button", "Try an example", hero));
     await activate(example);
     await activate(read);
+    await activate(letter);
     await expectText(page, letter, "small bakery in Pune");
-    await activate(by("button", "Order form", orderQuestion));
+    const orderingTab = by("tab", /How should customers order\?$/);
+    if (await page.exists(orderingTab)) {
+      const activeTab = Array.from({ length: 3 }, (_, index) => by("tab", new RegExp("^Question " + (index + 1) + ":")));
+      for (const tab of activeTab) {
+        if (await page.exists(tab) && await page.inspect(tab, function () { return this.getAttribute("aria-selected") === "true"; })) {
+          await page.tabTo(tab);
+          break;
+        }
+      }
+      for (let count = 0; count < 3 && !await page.exists(orderQuestion); count++) await page.key("ArrowRight");
+    }
+    await activate(by("button", "“An order form”", orderQuestion));
     await expectItem(page, "Online orders", ready);
     await page.tabTo(by("tab", "Reply"));
     await page.key("ArrowRight");
@@ -309,7 +487,7 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
     await page.fill(reply, handReply);
     const output = by("region", "You reply");
     assert.doesNotMatch(await page.text(output), /Your brief changed/);
-    await page.click(by("button", "Order form", orderQuestion));
+    await page.click(by("button", "“An order form”", orderQuestion));
     await expectText(page, output, "Your brief changed after you edited this reply.");
     assert.equal(await page.value(reply), handReply);
   });
@@ -335,18 +513,19 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
     await page.click(by("button", "Add an item"));
     await page.type(word);
     await page.click(by("button", "Add item"));
-    await expectText(page, by("listitem", word), "You added this.");
+    await expectText(page, by("listitem", word, otherWaiting), "You added this.");
     await page.evaluate(() => document.querySelectorAll("details").forEach((details) => { details.open = true; }));
+    await openPhoneReply(page);
     await page.fill(reply, word);
     await fits();
   });
 
   await scenario("reading with the keyboard moves focus to the client message heading", async (page) => {
-    await page.click(example);
+    await chooseExample(page);
     await page.tabTo(read);
     await page.key("Enter");
     await page.locate(letter);
-    await until(() => page.evaluate(() => document.activeElement?.id === "letter-title"), "focus on They wrote");
+    await until(() => page.evaluate(() => document.activeElement?.id === "letter-title"), "focus on Their whole message");
   });
 
   await scenario("every button at 360px is at least 44px tall, evidence quotes included", async (page) => {
@@ -366,9 +545,11 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
     assert.ok(await page.evaluate(() => document.querySelectorAll("button.evidence").length > 0));
     await page.click(changeOrdering);
     await page.click(by("button", "Something else", orderQuestion));
+    await openPhoneReply(page);
     await page.fill(reply, handReply);
     await page.click(by("button", "Use the suggested reply"));
     await audit();
+    await page.click(by("button", "Close reply"));
     await page.click(by("button", "Rename", ordering));
     await page.click(by("button", "Add an item"));
     await audit();
@@ -378,7 +559,12 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
     await scenario(`${width}px has no sideways scroll, 44px targets and 4.5:1 text contrast`, async (page) => {
       await page.viewport(width);
       async function audit() {
-        await page.evaluate(() => document.fonts.ready.then(() => true));
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
+          await new Promise(requestAnimationFrame);
+          return true;
+        });
         const layout = await page.evaluate(auditLayout);
         assert.equal(layout.width, width);
         assert.ok(layout.scrollWidth <= layout.clientWidth, JSON.stringify(layout));
@@ -396,9 +582,11 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
       await page.click(changeOrdering);
       await page.click(by("button", "Rename", ordering));
       await page.click(by("button", "Add an item"));
-      await page.fill(reply, handReply);
       const result = await audit();
-      suite.diagnostic(`${width}px minimum text contrast ${Math.min(intro, result).toFixed(2)}:1`);
+      await openPhoneReply(page);
+      await page.fill(reply, handReply);
+      const sheet = await audit();
+      suite.diagnostic(`${width}px minimum text contrast ${Math.min(intro, result, sheet).toFixed(2)}:1`);
     });
   }
 

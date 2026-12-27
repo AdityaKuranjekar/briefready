@@ -16,6 +16,8 @@ export async function withPage(chrome, origin, run) {
   const api = origin + "/api/extract";
   let extractionOffline = false;
   let served;
+  let problem;
+  let held = false;
   const stopListening = chrome.on(({ method, params, sessionId: source }) => {
     if (source !== sessionId) return;
     if (method === "Network.requestWillBeSent") requests.set(params.requestId, params.request);
@@ -26,10 +28,11 @@ export async function withPage(chrome, origin, run) {
       }
     }
     if (method === "Fetch.requestPaused") {
-      (served ? send("Fetch.fulfillRequest", {
-        requestId: params.requestId, responseCode: 200,
+      if (held) return;
+      (served || problem ? send("Fetch.fulfillRequest", {
+        requestId: params.requestId, responseCode: problem?.status ?? 200,
         responseHeaders: [{ name: "Content-Type", value: "application/json" }],
-        body: Buffer.from(JSON.stringify({ points: served })).toString("base64"),
+        body: Buffer.from(JSON.stringify(problem ? { error: problem.error } : { points: served })).toString("base64"),
       }) : send("Fetch.failRequest", { requestId: params.requestId, errorReason: "ConnectionRefused" }))
         .catch((error) => errors.push(error.message));
     }
@@ -42,7 +45,8 @@ export async function withPage(chrome, origin, run) {
     if (method === "Log.entryAdded" && params.entry.level === "error") {
       const { source: category, url, text } = params.entry;
       if (category === "network" && url === api &&
-        (/\b404\b/.test(text) || (extractionOffline && text.includes("net::ERR_CONNECTION_REFUSED")))) return;
+        (/\b404\b/.test(text) || (problem && text.includes(String(problem.status))) ||
+          (extractionOffline && text.includes("net::ERR_CONNECTION_REFUSED")))) return;
       errors.push(text + (url ? " (" + url + ")" : ""));
     }
   });
@@ -136,12 +140,13 @@ export async function withPage(chrome, origin, run) {
       assert.equal(result.errorText, undefined);
     }
     await until(() => evaluate((old) => performance.timeOrigin !== old && document.readyState === "complete", previous), "page load");
-    await locate(by("heading", "BriefReady"));
+    await locate(by("heading", /^(Ask the right question before you quote\.|Check the work\.)$/));
   }
 
   let failed = false;
   try {
     await Promise.all(["Page", "Runtime", "Log", "Network", "Accessibility"].map((domain) => send(domain + ".enable")));
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
     await send("Storage.clearDataForOrigin", { origin, storageTypes: "local_storage" });
     await load();
     await run({
@@ -161,8 +166,8 @@ export async function withPage(chrome, origin, run) {
         await send("Input.insertText", { text });
       },
       reload: () => load(true),
-      viewport: (width) => send("Emulation.setDeviceMetricsOverride", {
-        width, height: 900, deviceScaleFactor: 1, mobile: false,
+      viewport: (width, height = 900) => send("Emulation.setDeviceMetricsOverride", {
+        width, height, deviceScaleFactor: 1, mobile: false,
       }),
       apiRequests: () => [...requests.values()].filter(({ url, method }) => url === api && method === "POST"),
       offlineExtraction: async () => {
@@ -173,10 +178,21 @@ export async function withPage(chrome, origin, run) {
         served = points;
         await send("Fetch.enable", { patterns: [{ urlPattern: api }] });
       },
+      serveProblem: async (status, error) => {
+        problem = { status, error };
+        await send("Fetch.enable", { patterns: [{ urlPattern: api }] });
+      },
+      holdExtraction: async () => {
+        held = true;
+        await send("Fetch.enable", { patterns: [{ urlPattern: api }] });
+      },
       assertCleanConsole: async () => {
         await evaluate(async () => {
           await document.fonts.ready;
-          await Promise.allSettled([...document.images].map((image) => image.decode()));
+          await Promise.allSettled([...document.images].map((image) => {
+            image.loading = "eager";
+            return image.decode();
+          }));
           await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
           return true;
         });
