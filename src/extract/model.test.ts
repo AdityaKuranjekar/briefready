@@ -459,3 +459,8 @@ describe("createGeminiExtractor", () => {
     }
   });
 });
+
+it("times out when a reply starts but its body never finishes", async () => {
+  const extractor = createGeminiExtractor({ apiKey: "FAKE", timeoutMs: 30, fetch: async () => new Response(new ReadableStream({ start() {} })) });
+  await expect(extractor.extract("Need a logo")).rejects.toMatchObject({ code: "timeout" });
+});

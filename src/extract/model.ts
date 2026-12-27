@@ -190,53 +190,65 @@ async function requestGeminiText(
 ): Promise<string> {
   const controller = new AbortController();
   let timedOut = false;
+  let stall = () => {};
+  const stalled = new Promise<never>((_, reject) => { stall = () => reject(new Error("stalled")); });
+  stalled.catch(() => {});
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();
+    stall();
   }, timeoutMs);
 
-  let response: Response;
+  // The timer covers the body too: a reply can start and then stall.
   try {
-    response = await fetchFn(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      body,
-      signal: controller.signal,
-    });
-  } catch (error) {
-    if (timedOut || isAbortError(error)) {
-      throw new ExtractionError("timeout", "Model request timed out.");
-    }
-    throw new ExtractionError("unavailable", "Model service could not be reached.");
+    return await readReply();
   } finally {
     clearTimeout(timer);
   }
 
-  if (response.status === 429) {
-    throw new ExtractionError("rate-limited", "Model rate limit reached.");
-  }
-  if (response.status === 401 || response.status === 403 || response.status >= 500) {
-    throw new ExtractionError("unavailable", "Model service is unavailable.");
-  }
-  if (!response.ok) {
-    throw new ExtractionError("bad-response", "Model rejected the request.");
-  }
+  async function readReply(): Promise<string> {
+    let response: Response;
+    try {
+      response = await fetchFn(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body,
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (timedOut || isAbortError(error)) {
+        throw new ExtractionError("timeout", "Model request timed out.");
+      }
+      throw new ExtractionError("unavailable", "Model service could not be reached.");
+    }
 
-  let envelope: unknown;
-  try {
-    envelope = await response.json();
-  } catch {
-    throw new ExtractionError("bad-response", "Model returned unreadable response data.");
-  }
+    if (response.status === 429) {
+      throw new ExtractionError("rate-limited", "Model rate limit reached.");
+    }
+    if (response.status === 401 || response.status === 403 || response.status >= 500) {
+      throw new ExtractionError("unavailable", "Model service is unavailable.");
+    }
+    if (!response.ok) {
+      throw new ExtractionError("bad-response", "Model rejected the request.");
+    }
 
-  const text = extractGeminiText(envelope);
-  if (text === null) {
-    throw new ExtractionError("bad-response", "Model response did not include generated text.");
+    let envelope: unknown;
+    try {
+      envelope = await Promise.race([response.json(), stalled]);
+    } catch {
+      if (timedOut) throw new ExtractionError("timeout", "Model request timed out.");
+      throw new ExtractionError("bad-response", "Model returned unreadable response data.");
+    }
+
+    const text = extractGeminiText(envelope);
+    if (text === null) {
+      throw new ExtractionError("bad-response", "Model response did not include generated text.");
+    }
+    return text;
   }
-  return text;
 }
 
 export function createGeminiExtractor(options: GeminiExtractorOptions): Extractor {
