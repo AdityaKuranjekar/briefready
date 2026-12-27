@@ -27,6 +27,7 @@ async function request(deps, visitor) {
     fetch: async (_path, init) => {
       const headers = new Headers(init.headers);
       headers.set("x-bench-visitor", visitor);
+      headers.set("Origin", new URL(url).origin);
       const response = await handle(new Request(url, { ...init, headers }), env, deps);
       status = response.status;
       return response;

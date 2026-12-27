@@ -197,12 +197,12 @@ describe("what the reply may not promise", () => {
   it("repeats a clear date as a wish and never as included work", () => {
     const text = reply("Need home and contact pages. I will send photos and text. Orders on WhatsApp. Finish before 15 February.");
     expect(text).toContain("You’d like it before 15 February. I’ll confirm the date along with the price.");
-    expect(text).not.toMatch(/^- .*15 February/m);
+    expect(text).not.toMatch(/^- .*15 February|understand it:.*15 February/m);
   });
   it("puts the client's photos on the client's side", () => {
     const text = reply("Need home and contact pages. I will send photos and menu text.");
     expect(text).toContain("You’ll send the photos and menu text.");
-    expect(text).not.toMatch(/^- .*photos/im);
+    expect(text).not.toMatch(/^- .*photos|understand it:.*photos/im);
   });
   it("treats a model's own titles the same way as ours", () => {
     const source = "Home and menu page, plus online orders. We'll send the photos and the menu text. Need it before 15 February for the wedding season.";
@@ -213,12 +213,18 @@ describe("what the reply may not promise", () => {
       point("deadline", "Need it before 15 February for the wedding season", "Need it before 15 February for the wedding season.", "deadline.date", "before 15 February"),
     ]));
     expect(text).toContain("You’ll send the photos and menu text.");
-    expect(text).toContain("You’d like it before 15 February.");
-    expect(text).not.toMatch(/^- .*photos/im);
+    expect(text).toContain("You’d like it before 15 February for the wedding season.");
+    expect(text).not.toMatch(/^- .*photos|understand it:.*photos/im);
     expect(text).not.toContain("settle");
   });
   it("asks about two different dates instead of choosing one", () => {
     const text = reply("Need home and contact pages. Finish before 15 February. Must be live by 1 February.");
     expect(text).not.toContain("You’d like it");
+  });
+  it("keeps the wished-for date off the tick boxes", () => {
+    const message = "Need home and contact pages. Orders on WhatsApp. I will send photos and text. Finish before 15 February.";
+    const list = checklistText(buildBrief(message, extractWithRules(message)));
+    expect(list).toContain("Date, to agree with the price\n- Client wants it before 15 February");
+    expect(list).not.toMatch(/\[ \].*15 February/);
   });
 });

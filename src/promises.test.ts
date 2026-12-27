@@ -5,7 +5,7 @@ import { replyText } from "./reply";
 
 /** Each message comes from a review that tried to make the reply promise something it should not. */
 const reply = (message: string) => replyText(buildBrief(message, extractWithRules(message)));
-const promised = (message: string) => reply(message).split("\n").filter((line) => line.startsWith("- ")).join("\n");
+const promised = (message: string) => reply(message).split("\n").filter((line) => line.startsWith("- ") || line.includes("as I understand it")).join("\n");
 
 describe("the reply never takes on work the client keeps, refuses or postpones", () => {
   it.each([

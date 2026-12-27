@@ -83,14 +83,17 @@ function wantedDate(brief: Brief): string | undefined {
   if ((said.match(new RegExp(statedDate.source, "giu")) ?? []).length > 1) return undefined;
   const answer = item!.answers?.[0]?.text;
   if (answer) return /^(?:by|before|on|in|within|after)\b/i.test(answer) ? lowerFirst(answer) : "by " + answer;
-  return /^Finish /.test(item!.title) ? item!.title.replace(/^Finish /, "") : lowerFirst(statedDate.exec(item!.evidence[0]?.quote ?? "")?.[0] ?? "") || undefined;
+  const date = /^Finish /.test(item!.title) ? item!.title.replace(/^Finish /, "") : lowerFirst(statedDate.exec(item!.evidence[0]?.quote ?? "")?.[0] ?? "");
+  if (!date) return undefined;
+  const reason = new RegExp(date.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(\\s+for\\s+(?:the|our|my)\\s+[\\p{L} ]{3,28}?)(?=[.,;!\\n]|$)", "iu").exec(said)?.[1] ?? "";
+  return date + reason.replace(/\b(?:our|my)\b/i, "your");
 }
 
 const oneWordStyle = /^(?:modern|simple|clean|professional|minimal|sleek|elegant|basic)$/i;
 
 /** "Modern" alone is not a readable heading. */
 export function rowTitle({ title, type }: Item): string {
-  if (type === "deadline") return title.replace(/^Finish\b/, "Needed");
+  if (type === "deadline") return title.replace(/^Finish\b/, "Wants it");
   return type === "style" && oneWordStyle.test(title) ? title + " look" : title;
 }
 
@@ -141,7 +144,9 @@ function renderReply(brief: Brief, format: Format): string {
     item.label !== "missing" && (!notWork.has(item.type) || (item.type === "deadline" && !date)) && !superseded.has(item.id) &&
     !promisedTitles.has(titleKey(item)));
 
-  const lines = promised.size
+  const lines = promised.size === 1 && !/[:.\n]/.test([...promised][0]!)
+    ? ["Thanks for your message! What you need, as I understand it: " + lowerFirst([...promised][0]!) + "."]
+    : promised.size
     ? ["Thanks for your message! Here’s what I’ve understood so far:", ...[...promised.values()].map((item) => "- " + item)]
     : ["Thanks for your message! I’d like to understand it properly before I give you a price."];
   const sides: string[] = [];
@@ -182,7 +187,7 @@ function renderBrief(brief: Brief, format: Format): string {
     if (!items.length) lines.push("None.");
     for (const item of items) {
       const origin = item.origin === "user" ? " (Added by you)" : "";
-      lines.push("- " + text(item.title) + origin);
+      lines.push("- " + text(item.type === "deadline" ? item.title.replace(/^Finish\b/, "Client wants it") : item.title) + origin);
       if (!item.evidence.length) lines.push("  - No client quote.");
       for (const span of item.evidence) lines.push("  - “" + text(span.quote) + "”");
       for (const answer of item.answers ?? []) lines.push("  - Client's answer: " + text(answer.text));
@@ -201,8 +206,14 @@ function renderChecklist(brief: Brief, format: Format): string {
   const text = format === "markdown" ? markdown : plain;
   const lines: string[] = [];
   const pending: string[] = [];
+  const dates: string[] = [];
   for (const item of brief.items) {
     if (item.type === "budget") continue;
+    // A date the client wants is not work to tick off, and nobody has agreed to it yet.
+    if (item.type === "deadline" && item.label === "confirmed" && /^Finish\b/.test(item.title)) {
+      dates.push("- " + text(item.title.replace(/^Finish\b/, "Client wants it")));
+      continue;
+    }
     const work = included(item, text);
     if (work === undefined) pending.push("- " + text(item.title));
     else lines.push((format === "markdown" ? "- [ ] " : "[ ] ") + work);
@@ -210,6 +221,10 @@ function renderChecklist(brief: Brief, format: Format): string {
   if (pending.length) {
     if (lines.length) lines.push("");
     lines.push(section("Not started until answered", format), ...pending);
+  }
+  if (dates.length) {
+    if (lines.length) lines.push("");
+    lines.push(section("Date, to agree with the price", format), ...dates);
   }
   return lines.join("\n");
 }

@@ -7,12 +7,13 @@ import { replyText } from "./reply";
 type ExpectedItem = [type: ItemType, title: string, place: Place, quotes: string[]];
 
 const include = "Thanks for your message! Here’s what I’ve understood so far:";
+const understood = (work: string) => `Thanks for your message! What you need, as I understand it: ${work}.`;
 const clarify = "Thanks for your message! I’d like to understand it properly before I give you a price.";
 const twoThings = "Before I price it, could you help me with two things?";
 const notSure = "Not sure about something? Just say so.";
 const threeQuestions = "Before I price it, could you help me with three things?";
 const contentQuestion = "Will you send the text and photos, or should I make them?";
-const approvalQuestion = "Who will approve the final work: just you, or someone else too?";
+const approvalQuestion = "Will anyone else need to okay the final work, or just you?";
 const deadlineQuestion = "What date do you need it by?";
 const pagesQuestion = "Which pages do you need? For example home, about and contact.";
 const orderingQuestion = "How should your customers order: a message on WhatsApp, an order form, or a cart with online payment?";
@@ -35,8 +36,7 @@ const scenarios: Scenario[] = [
       ["deadline", "Finish before 15 February", "waiting", ["before 15 February"]],
     ],
     reply: [
-      include,
-      "- Home, menu and contact page",
+      understood("home, menu and contact page"),
       "",
       "You’ll send the photos and menu text.",
       "You’d like it before 15 February. I’ll confirm the date along with the price.", "",
@@ -98,7 +98,7 @@ const scenarios: Scenario[] = [
       ["payments", "UPI", "clear", ["UPI"]],
     ],
     reply: [
-      include, "- UPI", "", threeQuestions,
+      understood("UPI"), "", threeQuestions,
       "1. What should people be able to do in the app?",
       "2. " + contentQuestion, "3. " + deadlineQuestion,
       "", notSure,
@@ -226,7 +226,7 @@ describe("whole client messages", () => {
       }
     }
     if (reply) expect(text).toBe(reply.join("\n"));
-    else expect(text.startsWith(include) || text.startsWith(clarify)).toBe(true);
+    else expect([include, understood("").slice(0, -1), clarify].some((opening) => text.startsWith(opening))).toBe(true);
   });
 
   it("lets only the later budget settle the decision after an explicit correction", () => {

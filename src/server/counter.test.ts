@@ -88,7 +88,7 @@ it("uses a SHA-256 visitor key that is stable within a UTC day and rotates at mi
   const key = "private-configured-key";
   const request = (ip: string, forwarded: string) => worker.fetch(new Request("https://briefready.test/api/extract", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "CF-Connecting-IP": ip, "X-Forwarded-For": forwarded },
+    headers: { "Content-Type": "application/json", Origin: "https://briefready.test", "CF-Connecting-IP": ip, "X-Forwarded-For": forwarded },
     body: JSON.stringify({ text: "Contact [EMAIL_1]" }),
   }), {
     GEMINI_API_KEY: key,
