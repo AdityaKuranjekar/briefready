@@ -1,0 +1,57 @@
+import { ExtractionError, parsePoints, type Extractor, type FetchLike } from "../extract/model";
+
+interface ServerExtractorOptions {
+  fetch?: FetchLike;
+  timeoutMs?: number;
+}
+
+export function createServerExtractor({ fetch: fetchFn = globalThis.fetch.bind(globalThis), timeoutMs = 20_000 }: ServerExtractorOptions = {}): Extractor {
+  return {
+    async extract(maskedText) {
+      const controller = new AbortController();
+      const timeoutError = new ExtractionError("timeout", "Server extraction timed out.");
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const deadline = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(timeoutError);
+          controller.abort();
+        }, timeoutMs);
+      });
+
+      async function requestPoints() {
+        let response: Response;
+        try {
+          response = await fetchFn("/api/extract", {
+            method: "POST",
+            mode: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: maskedText }),
+            signal: controller.signal,
+          });
+        } catch {
+          throw new ExtractionError("unavailable", "Server extraction is unavailable.");
+        }
+        if (response.status === 429) throw new ExtractionError("rate-limited", "Server extraction limit reached.");
+        if (response.status === 504) throw timeoutError;
+        if (!response.ok) throw new ExtractionError("unavailable", "Server extraction is unavailable.");
+
+        try {
+          const payload: unknown = await response.json();
+          if (payload && typeof payload === "object" && "points" in payload && Array.isArray(payload.points)) {
+            const { points, dropped } = parsePoints(payload.points);
+            if (dropped.length === 0) return points;
+          }
+        } catch {
+          // Keep response contents out of errors shown by extractSafely.
+        }
+        throw new ExtractionError("bad-response", "Server returned invalid extraction data.");
+      }
+
+      try {
+        return await Promise.race([deadline, requestPoints()]);
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+  };
+}
