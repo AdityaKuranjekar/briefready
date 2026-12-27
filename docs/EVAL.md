@@ -6,13 +6,13 @@ The worst mistake BriefReady can make is a **wrong Clear**: telling the freelanc
 
 40 messages we made with AI, 307 points in the answer key: 276 not settled, 31 settled.
 
-| Reading | Wrong Clears, of 276 | Still asked although settled, of 31 | Quotes not in the message |
+| Reading | Wrong Clears, of 276 | Still held back although settled, of 31 | Quotes not in the message |
 |---|---|---|---|
 | Gemini Hydrogen (Low) alone | 67 | 2 | not compared |
-| Gemini Hydrogen (Low) with our checks | 16 | 16 | 0 |
+| Gemini Hydrogen (Low) with our checks | 16 | 12 | 0 |
 | Gemini Neon (Low) alone | 63 | 3 | not compared |
-| Gemini Neon (Low) with our checks | 13 | 18 | 0 |
-| Our rules, no AI | 5 | 27 | 0 |
+| Gemini Neon (Low) with our checks | 13 | 14 | 0 |
+| Our rules, no AI | 5 | 24 | 0 |
 
 On the 10 messages held back until the end, the first run gave 18 to 10 and 17 to 10 wrong Clears of 73.
 
