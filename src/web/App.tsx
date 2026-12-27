@@ -90,7 +90,7 @@ function ItemRow({ item, selected, select, dispatch, requestFocus, children }: {
     <div className="item-body">
       <div className="item-head">
         <h3 id={headingId} tabIndex={-1}>{rowTitle(item)}</h3>
-        <span className="label">{label === "confirmed" ? "Confirmed" : label === "missing" ? "Missing" : "Unclear"}</span>
+        <span className={`label ${label}`}>{label === "confirmed" ? "Confirmed" : label === "missing" ? "Missing" : "Unclear"}</span>
         <button className="quiet" type="button" aria-expanded={menu} aria-label={`Change ${item.title}`} onClick={() => setMenu(!menu)}>Change</button>
       </div>
       {item.evidence.length > 0 ? <button className="evidence" type="button" aria-pressed={selected} aria-label={`Show in their message: ${item.evidence.map(({ quote }) => quote).join(", ")}`}
