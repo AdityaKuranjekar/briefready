@@ -5,7 +5,7 @@ import { Dot, type DotMoment } from "./Dot";
 import { startReading } from "./extract";
 import { Home } from "./Home";
 import { readMessageFile } from "./readFile";
-import { captureReadingWords, flyReadingWords, readingEvidence, type Flight } from "./Reading";
+import { captureSheet, landSheet, readingEvidence, type SheetFlight } from "./Reading";
 import { Result } from "./Result";
 import { DRAFT_KEY, MESSAGE_LIMIT, initialState, reducer, restoreDraft, type Action } from "./state";
 import "./styles.css";
@@ -24,7 +24,7 @@ function focus(id: string) {
   requestAnimationFrame(() => {
     const selected = id === "selected-quote" && document.querySelector<HTMLElement>('.source .quote[aria-pressed="true"]');
     const target = selected || document.getElementById(id);
-    (target ?? document.getElementById("letter-title"))?.focus();
+    (target ?? document.getElementById("work-title"))?.focus();
   });
 }
 
@@ -45,7 +45,7 @@ export function App() {
   const [fileError, setFileError] = useState("");
   const reading = useRef<ReturnType<typeof startReading> | null>(null);
   const finish = useRef<(() => void) | null>(null);
-  const flights = useRef<Flight[] | null>(null);
+  const flight = useRef<SheetFlight | null | undefined>(undefined);
 
   useEffect(() => {
     try {
@@ -55,15 +55,15 @@ export function App() {
   }, [draft]);
 
   useLayoutEffect(() => {
-    if (!brief || flights.current === null) return;
+    if (!brief || flight.current === undefined) return;
     window.scrollTo(0, 0);
-    document.getElementById("letter-title")?.focus({ preventScroll: true });
-    flyReadingWords(flights.current);
-    flights.current = null;
+    document.getElementById("work-title")?.focus({ preventScroll: true });
+    if (flight.current) landSheet(flight.current);
+    flight.current = undefined;
   }, [brief]);
 
   function commitRead(source: string, result: Reading, animate: boolean) {
-    flights.current = animate && !motionReduced() ? captureReadingWords() : [];
+    flight.current = animate && !motionReduced() ? captureSheet() : null;
     setMoment("result");
     dispatch({ type: "read", source, ...result });
   }
@@ -94,12 +94,16 @@ export function App() {
     try {
       const result = await task.result;
       const found = readingEvidence(source, result.points);
-      const animate = !skipped && !motionReduced() && performance.now() - started < 3150 && found.length > 0;
+      // The fold runs during extraction. Never restart the clock for slow responses.
+      const elapsed = performance.now() - started;
+      const animate = !skipped && !motionReduced() && elapsed < 1250;
       if (animate) {
         setEvidence(found);
         setMoment("checking");
+        const unfold = Math.max(0, 690 - elapsed);
+        const duration = unfold + found.length * 165 + 240;
         await new Promise<void>((resolve) => {
-          const timer = setTimeout(resolve, 540);
+          const timer = setTimeout(resolve, duration);
           finish.current = () => {
             skipped = true;
             clearTimeout(timer);
@@ -144,7 +148,7 @@ export function App() {
   }
 
   function undo() {
-    const target = state.previousDraft ? state.previousDraft.points ? "letter-title" : "message" : "letter-title";
+    const target = state.previousDraft && !state.previousDraft.points ? "message" : "work-title";
     setError(null);
     setFileError("");
     setMoment(null);
@@ -158,7 +162,7 @@ export function App() {
   }
 
   if (!brief) return <Home message={draft.message} error={error} pending={pending} evidence={evidence} file={file?.name ?? ""}
-    fileBusy={fileBusy} fileError={fileError} notice={state.notice} dot={<Dot moment={moment === "answer-recorded" ? null : moment} home />}
+    fileBusy={fileBusy} fileError={fileError} notice={state.notice} dot={<Dot moment={moment === "answer-recorded" ? null : moment ?? (draft.message.trim() ? null : "empty")} home />}
     undo={state.previousDraft ? undo : undefined} onRead={read} onSkip={() => finish.current?.()}
     onChange={changeMessage} onExample={(value) => { setFile(null); changeMessage(value); }}
     onEmptyFocus={() => setMoment("empty")}

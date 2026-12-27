@@ -101,6 +101,14 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
   });
 
   await scenario("trade tabs stay put until selected and keyboard focus reveals a client phrase", async (page) => {
+    await page.viewport(390, 844);
+    const strip = await page.evaluate(() => {
+      const tabs = document.querySelector(".comparison .tabs");
+      return [tabs.scrollWidth > tabs.clientWidth, new Set([...tabs.children].map(tab => tab.offsetTop)).size];
+    });
+    assert.deepEqual(strip, [true, 1]);
+    assert.equal(await page.evaluate(() => document.querySelector("#launch-point strong").textContent), "Length and number of videos");
+    await page.viewport(1280, 900);
     const comparison = by("region", "Same words. Different jobs.");
     const website = by("tab", "Website", comparison);
     const logo = by("tab", "Logo", comparison);
@@ -315,6 +323,7 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
     await page.click(by("button", "“An order form”", orderQuestion));
     await expectItem(page, "Online orders", ready);
     await expectText(page, date, "Their wish, not your promise");
+    assert.equal(await page.evaluate(() => document.querySelectorAll(".date-wish").length), 1);
     const updatedReply = await page.value(reply);
     assert.match(updatedReply, /You’d like it before 15 February[^\n]*I’ll confirm the date along with the price\./);
     assert.doesNotMatch(updatedReply, /I(?:’ll| will) (?:finish|deliver|have it ready)[^\n]*15 February/i);
@@ -347,6 +356,33 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
     await readExample(page);
     await expectText(page, by("main", ""), "Read by our own rules, because today's AI readings for you are used up.");
     assert.equal(page.apiRequests()[0].result, 429);
+  });
+
+  await scenario("reading lifts the actual message, marks returned phrases in order and skips into that same result", async (page) => {
+    const source = "We need a home page and a contact page for the new clinic.";
+    await page.fill(message, source);
+    await page.serveExtraction([
+      { type: "pages", title: "Contact", quote: "contact page", settles: [] },
+      { type: "pages", title: "Home", quote: "home page", settles: [] },
+    ]);
+    await page.click(read);
+    await page.locate(by("button", "Checking their words…"));
+    const paper = await page.evaluate(() => {
+      const sheet = document.querySelector(".reading-paper");
+      const marks = [...sheet.querySelectorAll("mark")];
+      return {
+        text: sheet.textContent,
+        marks: marks.map((mark) => mark.textContent),
+        delays: marks.map((mark) => parseFloat(getComputedStyle(mark).animationDelay)),
+      };
+    });
+    assert.equal(paper.text, source);
+    assert.deepEqual(paper.marks, ["home page", "contact page"]);
+    assert.ok(paper.delays[0] < paper.delays[1]);
+    await page.click(by("button", "Skip"));
+    await page.locate(letter);
+    await expectText(page, by("main", ""), "Read by AI.");
+    assert.equal(await page.evaluate(() => document.querySelector(".reading-paper") === null), true);
   });
 
   await scenario("Skip finishes a pending server reading with local rules", async (page) => {
@@ -425,6 +461,32 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
     });
   }
 
+  await scenario("at 1440px every example shows its first question and all choices above the fold", async (page) => {
+    await page.viewport(1440, 900);
+    await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    const labels = await page.evaluate(() => [...document.querySelectorAll("#examples button")].map(b => b.textContent));
+    assert.equal(labels.length, 6);
+    for (const label of labels) {
+      await chooseExample(page, by("button", label));
+      await page.click(read);
+      await page.locate(letter);
+      const layout = await page.evaluate(() => {
+        const ask = document.querySelector(".ask");
+        return {
+          top: ask.getBoundingClientRect().top,
+          bottom: ask.querySelector(".mine").getBoundingClientRect().bottom,
+          scroll: scrollY,
+          tabs: [...document.querySelectorAll(".question-area [role=tab]")].map(tab => tab.textContent),
+          sticky: getComputedStyle(document.querySelector(".output")).position,
+        };
+      });
+      assert.ok(layout.scroll === 0 && layout.top > 0 && layout.bottom <= 900, label + JSON.stringify(layout));
+      assert.ok(layout.tabs.every(name => name && !/^Question \d/.test(name)));
+      assert.equal(layout.sticky, "sticky");
+      await page.click(by("button", "New message"));
+    }
+  });
+
   await scenario("keyboard-only run has visible focus, answers, edits, navigates tabs and copies", async (page) => {
     const activate = async (locator) => {
       await page.tabTo(locator);
@@ -442,13 +504,9 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
     await expectText(page, letter, "small bakery in Pune");
     const orderingTab = by("tab", /How should customers order\?$/);
     if (await page.exists(orderingTab)) {
-      const activeTab = Array.from({ length: 3 }, (_, index) => by("tab", new RegExp("^Question " + (index + 1) + ":")));
-      for (const tab of activeTab) {
-        if (await page.exists(tab) && await page.inspect(tab, function () { return this.getAttribute("aria-selected") === "true"; })) {
-          await page.tabTo(tab);
-          break;
-        }
-      }
+      const activeName = await page.evaluate(() => document.querySelector('.question-area [aria-selected="true"]').ariaLabel);
+      assert.doesNotMatch(activeName, /^Question \d/);
+      await page.tabTo(by("tab", activeName));
       for (let count = 0; count < 3 && !await page.exists(orderQuestion); count++) await page.key("ArrowRight");
     }
     await activate(by("button", "“An order form”", orderQuestion));
@@ -520,12 +578,12 @@ test("BriefReady in Chrome", { timeout: 120_000 }, async (suite) => {
     await fits();
   });
 
-  await scenario("reading with the keyboard moves focus to the client message heading", async (page) => {
+  await scenario("reading with the keyboard moves focus to the result count", async (page) => {
     await chooseExample(page);
     await page.tabTo(read);
     await page.key("Enter");
     await page.locate(letter);
-    await until(() => page.evaluate(() => document.activeElement?.id === "letter-title"), "focus on Their whole message");
+    await until(() => page.evaluate(() => document.activeElement?.matches("h1#work-title") && /^\d+ things? to ask\.$/.test(document.activeElement.textContent)), "focus on the result count");
   });
 
   await scenario("every button at 360px is at least 44px tall, evidence quotes included", async (page) => {

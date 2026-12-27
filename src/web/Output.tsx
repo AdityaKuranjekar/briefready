@@ -172,9 +172,6 @@ export function Output({ brief, draft, stale, answers, dispatch, onCopy, onCopyE
           value={value} onScroll={syncScroll} onChange={(event) => edit(event.target.value)} />
       </div>
     </div>
-    {brief.items.some((item) => item.type === "deadline" && item.origin === "client" &&
-      (item.evidence.length || item.answers?.length)) &&
-      <p className="fine date-wish">Their wish, not your promise</p>}
     <div className="copy-status" role="status">{status === "copied" ? tab + " copied." : status === "manual"
       ? "Couldn't copy automatically. The text is selected for your device’s copy command." : ""}</div>
     {status === "manual" && <Button onClick={copyText}>Try again</Button>}

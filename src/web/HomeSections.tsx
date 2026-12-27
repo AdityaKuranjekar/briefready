@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "./Buttons";
-import { Ribbon, Tear } from "./Dividers";
+import { Tear } from "./Dividers";
 import { Tabs } from "./Tabs";
 import chat from "./art/order-chat.webp";
 import form from "./art/order-form.webp";
@@ -55,7 +55,7 @@ function JobComparison() {
       <Tabs id="trades" label="Kinds of work" values={trades} value={trade} onChange={setTrade} />
       <div id="trades-panel" role="tabpanel" aria-labelledby={"trades-tab-" + trade}>
         <p className="sample-quote"><mark>“{quote}”</mark></p>
-        <div className="job-cards">
+        <div className="job-cards" key={trade}>
           {cards.map(([src, label]) => <figure key={src}>
             <img src={src} alt="" width="1024" height="1024" loading="lazy" />
             <figcaption>{label}</figcaption>
@@ -63,6 +63,13 @@ function JobComparison() {
         </div>
       </div>
       <div className="survey">
+        <div className="prices" aria-hidden="true">
+          <span>₹7,000</span>
+          <svg viewBox="0 0 200 20" preserveAspectRatio="none">
+            <path d="M3 11 Q85 5 196 10 M182 2 L197 10 182 18" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span>₹1,00,000</span>
+        </div>
         <p>We sent one website message to five freelancers. Their prices ran from ₹7,000 to ₹1,00,000.</p>
         <p className="fine">Our survey, 27 December 2026. Five answers.</p>
       </div>
@@ -103,23 +110,37 @@ function EvidenceDemo() {
   const [picked, setPicked] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
-  const active = hover ?? focused ?? picked;
-  const point = active === null ? undefined : phrases[active];
+  const paper = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(0);
+  useEffect(() => {
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    function update() {
+      if (!paper.current || media.matches) return;
+      const { top, height } = paper.current.getBoundingClientRect();
+      const progress = (innerHeight * .55 - top) / height;
+      setInView(Math.max(0, Math.min(phrases.length - 1, Math.floor(progress * phrases.length))));
+    }
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+  const active = hover ?? focused ?? picked ?? inView;
+  const point = phrases[active]!;
   return <section className="evidence-demo" aria-labelledby="evidence-title">
     <Tear index={2} />
     <div className="wrap section-pad evidence-layout">
       <h2 id="evidence-title">Their words, next to every point.</h2>
-      <div className="launch-paper">
+      <div className="launch-paper" ref={paper}>
         <p>{phrases.map(({ quote }, index) => <span key={quote}>{messageParts[index]}
           <button type="button" className="quote launch-quote" aria-pressed={active === index}
             aria-controls="launch-point" onPointerEnter={(event) => { if (event.pointerType === "mouse") setHover(index); }}
             onPointerLeave={() => setHover(null)} onFocus={() => setFocused(index)} onBlur={() => setFocused(null)}
             onClick={() => setPicked(index)}>{quote}</button>
         </span>)}{messageParts.at(-1)}</p>
-        <div id="launch-point" className="launch-point" aria-live="polite">{point && <>
+        <div id="launch-point" className="launch-point" aria-live={picked !== null || focused !== null ? "polite" : "off"}>
           <span className={"label " + (point.state === "Clear" ? "confirmed" : point.state.toLowerCase())}>{point.state}</span>
           <strong>{point.point}</strong>
-        </>}</div>
+        </div>
       </div>
     </div>
   </section>;
@@ -130,8 +151,8 @@ export function HomeSections({ openExamples, focusMessage }: { openExamples: () 
     <JobComparison />
     <Steps />
     <EvidenceDemo />
-    <div className="ribbon-track"><Ribbon /></div>
     <section className="desk-photo" aria-labelledby="desk-title">
+      <Tear index={5} />
       <img src={desk} width="1536" height="1024" alt="" loading="lazy" />
       <div className="wrap desk-photo-inner"><div>
         <h2 id="desk-title">Got a message waiting?</h2>

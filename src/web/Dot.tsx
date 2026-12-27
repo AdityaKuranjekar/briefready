@@ -55,14 +55,14 @@ export function Dot({ moment, home = false }: { moment: DotMoment | null; home?:
 
   if (hidden) return null;
   return <aside className={`dot ${home ? "dot-home" : ""}`} aria-label="Dot">
-    <div className="dot-figure" ref={figure}>
+    <div className="dot-figure" ref={figure} tabIndex={0} role="img" aria-label="Dot">
       <img src={src} alt="" width={moment ? 640 : 900} height={moment ? 640 : 900} loading={home ? "eager" : "lazy"} />
       {home && <span className="dot-eyes" aria-hidden="true">
         <span className="dot-eye" style={{ left: lx, top: ly }} />
         <span className="dot-eye" style={{ left: rx, top: ry }} />
       </span>}
     </div>
-    <div className="dot-content">
+    <div className={"dot-content" + (!line ? " silent" : "")}>
       <div className="dot-line" role={moment === "reading" || moment === "checking" ? undefined : "status"}>{line && <p>{line}</p>}</div>
       <div className="dot-controls">
         {line && typeof window !== "undefined" && "speechSynthesis" in window &&

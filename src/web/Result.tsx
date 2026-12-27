@@ -9,6 +9,23 @@ import { Question } from "./Question";
 import { replyNeedsReview, type Action, type State } from "./state";
 import { Tabs } from "./Tabs";
 
+const topics: Record<string, string> = {
+  "logo.use": "Logo use", "logo.deliverables": "Files needed", "style.reference": "Style",
+  "video.length": "Length", "video.footage": "Footage", "video.platform": "Where it's shown",
+  "video.use": "Where it's shown", "video.where": "Where it's shown", "video.format": "Format",
+  "deadline.date": "Date", "approval.who": "Approval", "ordering.how": "Ordering",
+  "pages.list": "Pages", "content.who": "Text & photos", "payments.how": "Payment",
+  "social.count": "Post schedule", "social.captions": "Captions", "social.platform": "Platforms",
+  "writing.length": "Length", "writing.reviewer": "Fact check", "app.features": "App features",
+  "app.platform": "Devices",
+};
+
+function topic(id: string) {
+  const [area, detail] = id.split(".");
+  const label = detail && !["what", "who", "how", "where", "when", "which"].includes(detail) ? detail : area!;
+  return topics[id] ?? label.charAt(0).toUpperCase() + label.slice(1).replace(/[-_]/g, " ");
+}
+
 function Source({ brief, selected, onSelect }: {
   brief: Brief; selected: string[]; onSelect: (ids: string[]) => void;
 }) {
@@ -90,7 +107,8 @@ export function Result({ state, brief, dispatch, onNew, onUndo, onCopy, onCopyEr
     </header>
     <main className="wrap workbench">
       <section className="work" aria-labelledby="work-title">
-        <h1 id="work-title">Check the work.</h1>
+        <h1 id="work-title" tabIndex={-1}>{asks.length === 0 ? "Nothing left to ask."
+          : asks.length === 1 ? "1 thing to ask." : asks.length + " things to ask."}</h1>
         {state.notice && <p className="notice fine" role="status">{state.notice}</p>}
         {note && <p className="reading-note fine">{note}</p>}
         {brief.rejected.length > 0 && <p className="fine">Partly read. Some points couldn't be used.</p>}
@@ -106,14 +124,14 @@ export function Result({ state, brief, dispatch, onNew, onUndo, onCopy, onCopyEr
         </details>
         {active ? <div className="question-area">
           {asks.length > 1 && <Tabs id="questions" label="Questions" values={asks.map(({ id }) => id)}
-            value={active.id} onChange={setQuestionId} name={(_, index) => "Question " + (index + 1)}
-            accessibleName={(_, index) => "Question " + (index + 1) + ": " + asks[index]!.question} />}
+            value={active.id} onChange={setQuestionId} name={topic}
+            accessibleName={(id, index) => topic(id) + ": " + asks[index]!.question} />}
           <div id="questions-panel" role={asks.length > 1 ? "tabpanel" : undefined}
             aria-labelledby={asks.length > 1 ? "questions-tab-" + active.id : undefined}>
             {owner ? <ul className="rows" aria-label="Ask first">{row(owner, question)}</ul> : question}
           </div>
         </div> : <div className="nothing-to-ask">
-          <h2>{!waiting.length && addressed ? "All answered" : "Nothing to ask"}</h2>
+          {!waiting.length && addressed && <h2>All answered</h2>}
           {waiting.length > 0 ? <p>These points still need a look before you quote.</p>
             : clear.length === 0 ? <p>No clear points came through. Check their message or add an item.</p>
             : <p>Review the work and the reply before you quote.</p>}

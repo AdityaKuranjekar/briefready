@@ -79,15 +79,15 @@ export function Home({ message, error, pending, evidence, file, fileBusy, fileEr
               }
             }}>
               <label htmlFor="message">Your client's message</label>
-              <div className="message-paper">
+              <div className="message-paper sheet">
                 <textarea id="message" ref={field} rows={4} value={message} readOnly={pending || fileBusy}
                   placeholder="Paste it here, exactly as they wrote it."
                   aria-invalid={Boolean(error || tooLong)} aria-describedby={error ? "message-error" : tooLong ? "message-count" : undefined}
-                  className={pending && evidence !== null ? "reading-field" : undefined}
+                  className={pending ? "reading-field" : undefined}
                   onFocus={() => { if (!message.trim() && !error && !fileError) onEmptyFocus(); }}
                   onPaste={(event) => onPaste(event.clipboardData.getData("text"))}
                   onChange={(event) => onChange(event.target.value)} />
-                {pending && evidence !== null && <ReadingPaper source={message} evidence={evidence} />}
+                {pending && <ReadingPaper source={message} evidence={evidence ?? []} />}
               </div>
               <div className="message-actions">
                 <Button variant="primary" type="submit" disabled={pending || fileBusy} key={error?.attempt ?? "read"}
@@ -96,10 +96,10 @@ export function Home({ message, error, pending, evidence, file, fileBusy, fileEr
                 </Button>
                 {pending ? <Button onClick={onSkip}>Skip</Button> : <>
                   <Button ref={exampleButton} aria-expanded={samples} aria-controls="examples" disabled={fileBusy}
-                    onClick={() => setSamples(!samples)}>Try an example</Button>
+                    onClick={() => setSamples(!samples)}>Try an example<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" /></svg></Button>
                   {file ? <span className="file-chip"><span title={file}>{file}</span>
                     <Button aria-label="Remove file" disabled={fileBusy} onClick={onRemoveFile}>×</Button>
-                  </span> : <Button disabled={fileBusy} onClick={() => picker.current?.click()}>{fileBusy ? "Opening file…" : "Add a file"}</Button>}
+                  </span> : <Button disabled={fileBusy} onClick={() => picker.current?.click()}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m20 11-8 8a6 6 0 0 1-8.5-8.5l8.4-8.4a4 4 0 0 1 5.7 5.7l-8.3 8.3a2 2 0 0 1-2.8-2.8L14 6"/></svg>{fileBusy ? "Opening file…" : "Add a file"}</Button>}
                 </>}
               </div>
               <input type="file" ref={picker} hidden accept=".docx,.doc,.pdf,.txt" onChange={(event) => {
@@ -125,8 +125,8 @@ export function Home({ message, error, pending, evidence, file, fileBusy, fileEr
               {pending && <span className="sr-only" role="status">{evidence === null
                 ? "Looking for what they asked for." : "Checking what their words support."}</span>}
             </form>
-            {dot}
           </div>
+          {dot}
           <div className="hero-photo"><img src={hero} alt="" width="1536" height="1024" fetchPriority="high" /></div>
         </div>
       </section>

@@ -140,7 +140,7 @@ export async function withPage(chrome, origin, run) {
       assert.equal(result.errorText, undefined);
     }
     await until(() => evaluate((old) => performance.timeOrigin !== old && document.readyState === "complete", previous), "page load");
-    await locate(by("heading", /^(Ask the right question before you quote\.|Check the work\.)$/));
+    await locate(by("heading", /^(Ask the right question before you quote\.|1 thing to ask\.|\d+ things to ask\.|Nothing left to ask\.)$/));
   }
 
   let failed = false;

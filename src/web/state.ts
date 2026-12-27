@@ -102,7 +102,7 @@ export function reducer(state: State, action: Action): State {
       return { ...state, draft: { ...draft, message: action.value } };
     case "read":
       if (brief || action.source !== draft.message || !action.source.trim() || action.source.length > MESSAGE_LIMIT) return state;
-      return { ...openDraft({ ...draft, points: action.points, mode: action.mode, reason: action.reason }), notice: "Your brief is ready." };
+      return openDraft({ ...draft, points: action.points, mode: action.mode, reason: action.reason });
     case "reply":
       return { ...state, draft: { ...draft, reply: action.value,
         replyBasis: action.value !== null && brief ? JSON.stringify(brief) : undefined } };
