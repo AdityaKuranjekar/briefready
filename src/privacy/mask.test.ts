@@ -8,6 +8,24 @@ function expectRoundTrip(source: string) {
 }
 
 describe("mask and unmask", () => {
+  it.each([
+    ["Call 98765.43210.", "Call [PHONE_1]."],
+    ["Call 98-76-54-32-10.", "Call [PHONE_1]."],
+    ["\u{1F4DE} Call ९८७६५ ४३२१०.", "\u{1F4DE} Call [PHONE_1]."],
+    ["Aadhaar: २३४५ ६७८९ ०१२३.", "Aadhaar: [AADHAAR_1]."],
+    ["Address: 42 MG Road, Pune 411 005", "Address: [ADDRESS_1]"],
+  ])("masks %s and restores the exact original", (source, expected) => {
+    expect(expectRoundTrip(source).text).toBe(expected);
+  });
+
+  it.each([
+    "15,000", "₹1,20,000", "15/02/2027", "10.02.2027", "2-3 options", "1080x1080",
+    "version 2.10.4", "5-6 pages", "98765.4321", "98-76-54-32", "411 005",
+    "Pune Road budget Rs 411 005", "version 9.87.65.43.21", "₹98765.43210",
+  ])("leaves the near miss %s alone", (source) => {
+    expect(mask(source)).toEqual({ text: source, entries: [] });
+  });
+
   it("handles empty string", () => {
     const result = expectRoundTrip("");
     expect(result.text).toBe("");

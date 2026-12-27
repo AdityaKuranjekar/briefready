@@ -22,6 +22,7 @@ export interface Dependencies {
 }
 
 const MAX_BODY_BYTES = 32 * 1024;
+const MAX_TEXT_UNITS = 9_000;
 const VISITOR_MINUTE_CAP = 10;
 const VISITOR_DAILY_CAP = 30;
 const DAILY_CAP = 500;
@@ -85,6 +86,31 @@ function error(log: RequestLog, code: ErrorCode, headers?: HeadersInit): Respons
   return json({ error: code }, errorStatuses[code], headers);
 }
 
+function visitorNetwork(address: string): string {
+  if (!address.includes(":") || !/^[0-9a-f:.]+$/i.test(address)) return address;
+
+  let ipv6: string;
+  try {
+    // The URL parser validates IPv6 and canonicalizes any embedded IPv4 address.
+    ipv6 = new URL(`http://[${address}]`).hostname.slice(1, -1);
+  } catch {
+    return address;
+  }
+
+  const [head = "", tail] = ipv6.split("::");
+  const leading = head ? head.split(":") : [];
+  const trailing = tail ? tail.split(":") : [];
+  const groups = tail === undefined
+    ? leading
+    : [...leading, ...Array<string>(8 - leading.length - trailing.length).fill("0"), ...trailing];
+  if (groups.slice(0, 6).join(":") === "0:0:0:0:0:ffff") {
+    const high = Number.parseInt(groups[6]!, 16);
+    const low = Number.parseInt(groups[7]!, 16);
+    return [high >> 8, high & 255, low >> 8, low & 255].join(".");
+  }
+  return `${groups.slice(0, 4).join(":")}::/64`;
+}
+
 async function readJson(request: Request, signal: AbortSignal): Promise<{ value: unknown } | { error: "body-too-large" | "invalid-json" }> {
   const length = request.headers.get("Content-Length");
   if (length !== null && Number(length) > MAX_BODY_BYTES) {
@@ -141,6 +167,7 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
   const apiKey = env.GEMINI_API_KEY?.trim();
   if (path === "/api/health") return json({ ok: true, ai: Boolean(apiKey) });
 
+  if (origin === null) return error(log, "forbidden-origin");
   const mediaType = request.headers.get("Content-Type")?.split(";", 1)[0]?.trim().toLowerCase();
   if (mediaType !== "application/json") return error(log, "unsupported-media-type");
 
@@ -163,7 +190,7 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
         ? payload.text
         : undefined;
       if (typeof text === "string") log.characters = text.length;
-      if (typeof text !== "string" || !text.trim() || text.length > 6000) return error(log, "invalid-text");
+      if (typeof text !== "string" || !text.trim() || text.length > MAX_TEXT_UNITS) return error(log, "invalid-text");
       source = text;
 
       // Inspect existing placeholders as opaque tokens while checking the rest of the text.
@@ -173,7 +200,7 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
       const current = now();
       const minute = Math.floor(current / MINUTE) * MINUTE;
       const day = Math.floor(current / DAY) * DAY;
-      const visitor = await hashVisitor(deps.visitorKey(request), day, apiKey);
+      const visitor = await hashVisitor(visitorNetwork(deps.visitorKey(request)), day, apiKey);
       checkBudget(budget);
       const minuteAllowed = await deps.counter.take(`visitor-minute:${visitor}`, minute, VISITOR_MINUTE_CAP, minute + MINUTE);
       checkBudget(budget);

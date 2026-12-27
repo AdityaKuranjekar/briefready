@@ -17,6 +17,33 @@ async function run(fetch: FetchLike, timeoutMs = 100) {
 }
 
 describe("browser server extraction", () => {
+  it("restores server rules points without merging or rerunning local rules", async () => {
+    const source = "Modern contact form goes to private@example.in.";
+    const rules = vi.fn(extractWithRules);
+    const point = { type: "form", title: "Contact form", quote: "contact form goes to [EMAIL_1]", settles: [] };
+    const extractor = createServerExtractor({
+      fetch: async () => Response.json({ points: [point], mode: "rules", problem: "timeout" }),
+    });
+    await expect(extractSafely({ source, extractor, rules })).resolves.toEqual({
+      points: [{ ...point, quote: "contact form goes to private@example.in" }],
+      mode: "rules",
+      problem: "timeout",
+    });
+    expect(rules).not.toHaveBeenCalled();
+  });
+
+  it("preserves a rules result with more points than the model limit", async () => {
+    const source = "Contact form. ".repeat(41);
+    const points = extractWithRules(source);
+    expect(points.length).toBeGreaterThan(40);
+    const rules = vi.fn(extractWithRules);
+    const extractor = createServerExtractor({
+      fetch: async () => Response.json({ points, mode: "rules", problem: "timeout" }),
+    });
+    await expect(extractSafely({ source, extractor, rules })).resolves.toEqual({ points, mode: "rules", problem: "timeout" });
+    expect(rules).not.toHaveBeenCalled();
+  });
+
   it("sends masked text to the relative endpoint and restores the result locally", async () => {
     const maskedQuote = "Contact form goes to [EMAIL_1]";
     const fetch = vi.fn<FetchLike>(async () => Response.json({
@@ -27,6 +54,7 @@ describe("browser server extraction", () => {
     expect(url).toBe("/api/extract");
     expect(init?.method).toBe("POST");
     expect(init?.mode).toBe("same-origin");
+    expect(init?.referrerPolicy).toBe("same-origin");
     expect(init?.body).toBe(JSON.stringify({ text: maskedQuote + "." }));
     expect(result.mode).toBe("ai");
     expect(result.points[0]?.quote).toBe("Contact form goes to private@example.in");

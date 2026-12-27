@@ -11,6 +11,26 @@ afterEach(() => {
 
 describe("reading a message", () => {
   it.each([
+    [429, "visitor-minute-limit", "you read several messages quickly; wait a minute for AI"],
+    [429, "visitor-daily-limit", "today's AI readings for you are used up"],
+    [429, "shared-daily-limit", "today's shared AI readings are used up"],
+    [503, "unavailable", "AI isn't set up here"],
+    [502, "timeout", "AI took too long"],
+  ])("uses the error code %s %s for the reason", async (status, error, reason) => {
+    vi.stubGlobal("fetch", async () => Response.json({ error }, { status }));
+    await expect(extractMessage(source)).resolves.toEqual({ mode: "rules", reason, points: extractWithRules(source) });
+  });
+
+  it.each([
+    ["timeout", "AI took too long"],
+    ["privacy-blocked", "the server detected private details"],
+  ])("shows the server rules reason for %s", async (problem, reason) => {
+    const points = extractWithRules(source);
+    vi.stubGlobal("fetch", async () => Response.json({ points, mode: "rules", problem }));
+    await expect(extractMessage(source)).resolves.toEqual({ points, mode: "rules", reason });
+  });
+
+  it.each([
     [404, "AI isn't set up here"],
     [429, "the reading limit was reached"],
     [503, "AI was unavailable"],

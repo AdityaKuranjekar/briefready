@@ -306,6 +306,10 @@ function findPhones(source: string): Candidate[] {
     /(?<![\d+])\(\d{3}\)[\s-]?\d{3}[\s-]\d{4}(?!\d)/g,
     // Indian mobile with optional leading 0, spaces or dashes
     /(?<![\d+])0?[6-9]\d{2}[\s-]?\d{2,3}[\s-]?\d{4,5}(?!\d)/g,
+    // Indian mobile in two five-digit groups separated by a dot
+    /(?<![\d+])(?<!\d\.)[6-9]\d{4}\.\d{5}(?!\d|\.\d)/g,
+    // Indian mobile in five two-digit groups separated by dashes
+    /(?<![\d+])(?<!\d-)[6-9]\d(?:-\d{2}){4}(?!\d|-\d)/g,
     // Indian landline with STD code (requires separator so bare numbers don't match)
     /(?<![\d+])0[1-9]\d{1,3}[\s-]\d{3,4}[\s-]?\d{3,4}(?!\d)/g,
   ];
@@ -374,7 +378,7 @@ function trimAddressStart(prefix: string): number {
 
 function findAddresses(source: string): Candidate[] {
   const results: Candidate[] = [];
-  const pinPattern = /(?<!\d)[1-9]\d{5}(?!\d)/g;
+  const pinPattern = /(?<!\d)[1-9]\d{2}[^\S\r\n]?\d{3}(?!\d)/g;
 
   for (const match of source.matchAll(pinPattern)) {
     const pinStart = match.index;
@@ -500,15 +504,17 @@ export function mask(source: string): MaskResult {
     return { text: "", entries: [] };
   }
 
+  // Devanagari digits and their ASCII equivalents each occupy one UTF-16 unit.
+  const numericSource = source.replace(/[\u0966-\u096f]/g, (digit) => String(digit.charCodeAt(0) - 0x0966));
   const candidates = [
     ...findSensitiveUrls(source),
     ...findEmails(source),
     ...findUpiIds(source),
-    ...findAddresses(source),
+    ...findAddresses(numericSource),
     ...findBankDetails(source),
     ...findPans(source),
-    ...findAadhaar(source),
-    ...findPhones(source),
+    ...findAadhaar(numericSource),
+    ...findPhones(numericSource),
     ...findNames(source),
   ];
 
