@@ -1,36 +1,69 @@
 # Runbook
 
-Run commands from the repository with Node.js 22, Chrome, and the locked npm dependencies. Deploy and secret commands require access to the intended Cloudflare account and Worker.
+Run commands from the repository with Node.js 22, Chrome and the locked npm packages. Deploy and secret commands need access to the right Cloudflare account. `SITE` is the site's address. Nothing has been deployed from this runbook yet.
 
 ## Deploy
 
-1. Run `npm ci`, `npm run typecheck`, `npm test`, and `npm run e2e`. The e2e command also builds `dist/`.
-2. Authenticate with `npx wrangler login`, confirm the account with `npx wrangler whoami`, and run `npx wrangler deploy`. The checked-in `wrangler.jsonc` deploys the assets and Worker and declares the Durable Object migration. [Wrangler Worker commands](https://developers.cloudflare.com/workers/wrangler/commands/workers/)
-3. Record the version ID and site URL. Open the URL and read the bakery example. Check `GET /api/health` for HTTP 200 and `{"ok":true,"ai":false}` if the key has yet to be set. Follow the key procedure to enable AI.
-4. For an AI smoke test, start a new message if a draft is open, read the bakery example, and look for the AI-read notice. Confirm `POST /api/extract` returned 200 and the quoted text matches the example. Health reports key presence only.
+1. `npm ci`, `npm run typecheck`, `npm test`, `npm run e2e` (also builds `dist/`).
+2. `node ops/drills.mjs`, `node ops/load.mjs`, `node ops/secret-scan.mjs`, `npm audit`.
+3. `npx wrangler login`, check the account with `npx wrangler whoami`, then `npx wrangler deploy`.
+4. Note the version ID.
+5. First time: add the key (see Rotate the key) and set a Google budget alert.
+
+## Check
+
+1. `curl SITE/api/health` returns 200 and `{"ok":true,"ai":true}`. `ai:false` means no key or the off switch. Health does not test the key or Google.
+2. `curl -I SITE` shows `content-security-policy` and `x-frame-options`.
+3. Read an example on the site. It should say "Read by AI. Our code checked every quote."
 
 ## Roll back
 
-1. Use `npx wrangler deployments list` or the Cloudflare dashboard to find the last verified version. Run `npx wrangler rollback <VERSION_ID>`.
-2. Recheck health and the example. Rollback changes the deployed code and configuration. Durable Object storage and browser drafts persist across versions. Cloudflare can reject rollback across a Durable Object lifecycle change. If blocked, prepare and deploy a forward fix that works with the current migration. [Cloudflare rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
+1. `npx wrangler deployments list`, then `npx wrangler rollback <VERSION_ID>`.
+2. Repeat Check. Counters and browser drafts are not rolled back. If Cloudflare refuses because of a counter migration, deploy a forward fix. [Rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
 
-## Rotate the Gemini key
+## Rotate the key
 
-1. Create a replacement key for the correct Google project with access to the Gemini API. [Gemini API keys](https://ai.google.dev/gemini-api/docs/api-key)
-2. Run `npx wrangler secret put GEMINI_API_KEY` and enter the key at the prompt. This deploys a new Worker version. [Workers secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
-3. Confirm health says `"ai":true` and run the AI smoke test. Revoke the previous key once the replacement works. For a compromised key, revoke it immediately and let the browser rules serve users while replacing it.
+1. Create a new key in the right Google project.
+2. `npx wrangler secret put GEMINI_API_KEY` and paste it at the prompt. Never put it in a command, file or chat.
+3. Repeat Check, then delete the old key. If a key leaked, delete it first; people get rules meanwhile.
 
-## Model down
+Visitor counts are hashed with the key, so rotation starts every network's count again. The shared and money counts stay.
 
-1. Check `GET /api/health`, then repeat the example with the Network tab open. A 503 can mean a missing key, a counter problem, or upstream unavailability. A 502 means the adapter rejected an upstream response. A 504 or browser timeout means the request ran too long.
-2. Confirm the browser reports that rules read the message and still produces an editable brief. Check the key and model ID if provider access changed. Check the provider status and quota if the key is present.
-3. If deliberately switching the site to rules-only during the incident, remove the Worker secret with `npx wrangler secret delete GEMINI_API_KEY`. Restore it through the rotation procedure and repeat the AI smoke test. [Wrangler secret commands](https://developers.cloudflare.com/workers/wrangler/commands/workers/#secret)
+## Off switch
 
-## Limit hit
+`npx wrangler secret put AI_OFF`, enter `1`. No AI call is made; people get "AI is switched off" and a brief from rules. Turn AI back on with `npx wrangler secret delete AI_OFF`.
 
-- The API uses the same 429 code for the IP cap, daily cap, and Gemini rate limit. Check the Google project's usage and quota to distinguish an upstream limit. An isolated IP bucket can admit requests in the next UTC minute. The daily bucket resets at UTC midnight.
-- Confirm the rules-read notice after a 429. The browser keeps the user working locally. A shared connecting IP can use the minute allowance for several people.
+Change the daily budget the same way with `AI_DAILY_BUDGET_USD` (`0` allows no AI call).
+
+## Spend alarm
+
+There is no automatic alarm in the app.
+- Set a budget alert in Google Cloud Billing for the key's project. An alert warns; it does not stop spending.
+- `curl SITE/api/health` shows `spentShare`, the share of today's budget used, to one decimal. It is absent at zero.
+- If spend looks wrong: off switch first, then check Google's usage page, then rotate the key.
+
+## When something fails
+
+Logs: Cloudflare dashboard, the Worker's Logs tab. Each line has an `outcome`. In every row below the person still gets a brief from rules, unless the last row applies.
+
+| `outcome` | Meaning | Do |
+|---|---|---|
+| `rate-limited` | Google said 429 | Check quota in AI Studio |
+| `unavailable` | Google down or refusing the key, or counter down | Check Google and Cloudflare status, then the key |
+| `bad-response` | Unreadable answer or wrong model name | Check `GEMINI_MODEL`; roll back if it follows a deploy |
+| `timeout` | No answer in 18 s (the page moves to rules at 4 s) | Check Google status |
+| `client-disconnected` | The person left, or the page moved to rules | Look only if it rises sharply |
+| `not-set-up` | No key | Add the key |
+| `spend-ceiling` | Today's budget is held or used | Check spend; raise the budget only on purpose |
+| `spend-unknown` | Money counter unreachable | Check Cloudflare status |
+| `visitor-minute-limit`, `visitor-daily-limit` | One network's limit | None; shared offices can hit it |
+| `shared-daily-limit` | 500 reads today | Resets at midnight UTC; raising it needs a code change |
+| Site shows 429 or error 1027 | Cloudflare free daily limit | Move to Workers Paid |
 
 ## Abuse
 
-Use request rates and status codes from the deployment and Google usage to identify unusual traffic. For containment, remove the Worker key if necessary so requests stop reaching Gemini and the app uses local rules. Rotate the key if exposed. Record the UTC incident window and aggregate counts. Keep client messages and keys out of incident notes. Automated alerts and additional edge controls are planned.
+Watch request counts and outcomes. To contain: off switch. If the key is exposed: rotate it. Record the UTC times and counts. Keep client messages and keys out of notes.
+
+## Practise
+
+`node ops/drills.mjs` runs these failures on your computer with a fake provider. It does not test the deployed site.
