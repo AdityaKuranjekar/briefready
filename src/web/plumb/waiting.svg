@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <g id="body">
+    <!-- Plumb cord & loop (clean suspended plumb-bob silhouette, zero detached foot-blobs!) -->
+    <path d="M92 12 L92 22 M81 36 C76 20, 108 20, 103 36" fill="none" stroke="#221e1a" stroke-width="5.4" stroke-linecap="round"/>
+    <!-- Brass turret collar -->
+    <path d="M70 36 C84 34, 100 34, 113 37 C115 45, 113 52, 110 57 C97 59, 85 59, 73 56 C70 51, 68 44, 70 36 Z" fill="#d99b38" stroke="#221e1a" stroke-width="5.2" stroke-linejoin="round"/>
+    <path d="M112 38 C114 45, 112 52, 110 57" fill="none" stroke="#221e1a" stroke-width="6.8" stroke-linecap="round"/>
+    <!-- Aged-brass dome (right edge at x=153, crisp daylight before question card at x=162) -->
+    <path d="M73 56 C85 58, 97 58, 110 57 C137 65, 152 84, 153 106 C112 109, 69 109, 29 105 C31 83, 47 64, 73 56 Z" fill="#d99b38" stroke="#221e1a" stroke-width="5.4" stroke-linejoin="round"/>
+    <path d="M44 78 C53 69, 64 64, 75 62" fill="none" stroke="#f5efe0" stroke-width="4" stroke-linecap="round"/>
+    <!-- Cream face band -->
+    <path d="M29 105 C69 109, 112 109, 153 106 C152 124, 146 141, 138 155 C107 159, 75 159, 45 154 C36 140, 30 123, 29 105 Z" fill="#f5efe0" stroke="#221e1a" stroke-width="5.4" stroke-linejoin="round"/>
+    <path d="M153 107 C151 125, 145 141, 138 155" fill="none" stroke="#221e1a" stroke-width="7" stroke-linecap="round"/>
+    <!-- Terracotta waist ring -->
+    <path d="M45 154 C75 158, 107 158, 138 155 C134 162, 129 168, 124 173 C103 176, 81 176, 59 172 C54 167, 49 161, 45 154 Z" fill="#c45738" stroke="#221e1a" stroke-width="5.2" stroke-linejoin="round"/>
+    <!-- Prussian-blue conical nib base pointing cleanly to desk datum mark -->
+    <path d="M59 172 C81 176, 103 176, 124 173 C112 190, 102 204, 92 216 C81 204, 70 189, 59 172 Z" fill="#265469" stroke="#221e1a" stroke-width="5.6" stroke-linejoin="round"/>
+    <!-- Subtle chalk datum tick directly beneath the plumb point -->
+    <path d="M74 222 C86 224, 98 224, 110 222" fill="none" stroke="#d99b38" stroke-width="4.6" stroke-linecap="round"/>
+  </g>
+  <g id="eyes">
+    <!-- Spectacles glancing curiously right toward held question chalk-tag -->
+    <path d="M68 114 C78 113, 85 121, 84 131 C83 141, 76 147, 66 146 C56 145, 50 137, 51 127 C52 119, 59 114, 68 114 Z" fill="#f5efe0" stroke="#221e1a" stroke-width="5"/>
+    <path d="M116 113 C126 113, 133 120, 133 130 C132 140, 124 147, 114 146 C105 145, 99 138, 99 128 C100 119, 107 113, 116 113 Z" fill="#f5efe0" stroke="#221e1a" stroke-width="5"/>
+    <path d="M84 128 C89 125, 94 125, 99 128" fill="none" stroke="#221e1a" stroke-width="4.6" stroke-linecap="round"/>
+    <path d="M106 106 C114 101, 124 102, 131 107" fill="none" stroke="#221e1a" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M72 125 C76 125, 79 128, 79 132 C79 136, 76 139, 72 139 C68 139, 65 136, 66 132 C66 128, 69 125, 72 125 Z" fill="#221e1a"/>
+    <path d="M120 124 C124 124, 127 127, 127 131 C127 135, 124 138, 120 138 C116 138, 113 135, 114 131 C114 127, 117 124, 120 124 Z" fill="#221e1a"/>
+  </g>
+  <g id="prop">
+    <!-- Red-chalk terracotta question tag held high on right (x=161..224, y=48..144) -->
+    <path d="M163 48 C183 45, 205 47, 223 51 C226 81, 224 114, 219 143 C199 146, 178 144, 159 140 C158 110, 159 78, 163 48 Z" fill="#c45738" stroke="#221e1a" stroke-width="5.2" stroke-linejoin="round"/>
+    <path d="M223 51 C226 81, 224 114, 219 143" fill="none" stroke="#221e1a" stroke-width="7.2" stroke-linecap="round"/>
+    <path d="M172 60 C186 58, 201 59, 213 62 C215 85, 214 108, 210 131 C197 133, 182 132, 169 129 C168 106, 169 83, 172 60 Z" fill="#f5efe0"/>
+    <!-- Pure path hand-inked question hook & dot -->
+    <path d="M181 79 C182 68, 202 66, 204 80 C205 90, 192 93, 192 104" fill="none" stroke="#221e1a" stroke-width="6.6" stroke-linecap="round"/>
+    <path d="M192 116 C195 116, 198 118, 198 122 C198 125, 195 128, 192 128 C188 128, 186 125, 187 121 C188 118, 190 116, 192 116 Z" fill="#221e1a"/>
+  </g>
+  <g id="arm">
+    <!-- Left hand resting thoughtfully at waist collar -->
+    <path d="M29 126 C14 136, 16 158, 36 164" fill="none" stroke="#221e1a" stroke-width="6.4" stroke-linecap="round"/>
+    <path d="M34 158 C39 158, 43 162, 42 168 C41 173, 35 174, 31 170 C27 167, 29 159, 34 158 Z" fill="#221e1a"/>
+    <!-- Right arm sweeping UNDER the terracotta question tag to hold its bottom edge cleanly! -->
+    <path d="M151 131 C159 152, 178 158, 190 144" fill="none" stroke="#221e1a" stroke-width="6.8" stroke-linecap="round"/>
+    <path d="M187 137 C193 136, 198 141, 197 147 C196 153, 188 155, 183 151 C179 147, 182 138, 187 137 Z" fill="#221e1a"/>
+  </g>
+</svg>

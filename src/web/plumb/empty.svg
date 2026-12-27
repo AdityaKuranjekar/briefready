@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <g id="body">
+    <!-- Plumb suspended cleanly on left (center x~81, zero detached floating foot-blobs!) -->
+    <path d="M81 12 L81 22 M70 36 C65 20, 96 20, 91 36" fill="none" stroke="#221e1a" stroke-width="5.4" stroke-linecap="round"/>
+    <path d="M60 36 C73 34, 88 34, 100 37 C102 45, 100 52, 97 57 C85 59, 74 59, 63 56 C60 51, 58 44, 60 36 Z" fill="#d99b38" stroke="#221e1a" stroke-width="5.2" stroke-linejoin="round"/>
+    <path d="M63 56 C74 58, 85 58, 97 57 C123 65, 137 83, 138 105 C100 108, 60 108, 24 104 C26 82, 40 64, 63 56 Z" fill="#d99b38" stroke="#221e1a" stroke-width="5.4" stroke-linejoin="round"/>
+    <path d="M38 78 C46 69, 56 64, 66 62" fill="none" stroke="#f5efe0" stroke-width="3.8" stroke-linecap="round"/>
+    <!-- Cream face band -->
+    <path d="M24 104 C60 108, 100 108, 138 105 C137 123, 132 140, 124 153 C95 157, 66 157, 39 152 C31 139, 25 122, 24 104 Z" fill="#f5efe0" stroke="#221e1a" stroke-width="5.4" stroke-linejoin="round"/>
+    <path d="M138 106 C137 124, 132 140, 124 153" fill="none" stroke="#221e1a" stroke-width="7" stroke-linecap="round"/>
+    <!-- Terracotta waist ring -->
+    <path d="M39 152 C66 156, 95 156, 124 153 C120 160, 116 166, 111 171 C91 174, 71 174, 52 170 C47 165, 43 159, 39 152 Z" fill="#c45738" stroke="#221e1a" stroke-width="5.2" stroke-linejoin="round"/>
+    <!-- Prussian-blue conical nib base -->
+    <path d="M52 170 C71 174, 91 174, 111 171 C100 188, 90 203, 81 215 C71 203, 62 187, 52 170 Z" fill="#265469" stroke="#221e1a" stroke-width="5.6" stroke-linejoin="round"/>
+    <path d="M64 221 C75 223, 87 223, 98 221" fill="none" stroke="#d99b38" stroke-width="4.4" stroke-linecap="round"/>
+  </g>
+  <g id="eyes">
+    <!-- Open welcoming spectacles facing viewer & clipboard -->
+    <path d="M59 113 C68 112, 75 120, 74 130 C73 139, 66 145, 57 144 C48 143, 42 136, 43 126 C44 118, 50 113, 59 113 Z" fill="#f5efe0" stroke="#221e1a" stroke-width="4.8"/>
+    <path d="M104 113 C113 113, 119 120, 119 130 C118 139, 111 145, 102 144 C93 143, 87 136, 87 127 C88 118, 95 113, 104 113 Z" fill="#f5efe0" stroke="#221e1a" stroke-width="4.8"/>
+    <path d="M74 127 C79 124, 83 124, 87 127" fill="none" stroke="#221e1a" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M61 124 C65 124, 68 127, 68 131 C68 135, 65 137, 61 137 C57 137, 55 134, 55 130 C55 127, 58 124, 61 124 Z" fill="#221e1a"/>
+    <path d="M106 124 C110 124, 113 127, 113 131 C113 135, 110 137, 106 137 C102 137, 100 134, 100 130 C100 127, 103 124, 106 124 Z" fill="#221e1a"/>
+  </g>
+  <g id="prop">
+    <!-- Clean unobstructed blank paste clipboard on right (x=152..225) -->
+    <path d="M154 92 C178 90, 202 91, 224 94 C226 133, 225 172, 221 210 C198 213, 174 212, 151 209 C150 171, 151 131, 154 92 Z" fill="#f5efe0"/>
+    <path d="M174 83 C184 82, 195 82, 204 84 C205 90, 204 96, 202 99 C193 100, 183 100, 175 98 C173 94, 173 89, 174 83 Z" fill="#d99b38" stroke="#221e1a" stroke-width="4.6" stroke-linejoin="round"/>
+    <path d="M154 94 L167 93 M209 93 L224 95 L225 114 M225 131 L224 161 M223 179 L221 210 L206 211 M190 212 L168 211 M156 210 L151 209 L151 190 M151 172 L152 142 M153 124 L154 94" fill="none" stroke="#221e1a" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M188 132 C188 144, 188 155, 188 166 M178 156 L188 168 L198 156" fill="none" stroke="#265469" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M170 182 L206 182" fill="none" stroke="#c45738" stroke-width="4.4" stroke-linecap="round"/>
+  </g>
+  <g id="arm">
+    <!-- Left arm lifted outward in warm welcome; right arm presenting clipboard -->
+    <path d="M24 125 C12 123, 8 110, 15 97" fill="none" stroke="#221e1a" stroke-width="6.4" stroke-linecap="round"/>
+    <path d="M14 91 C19 91, 23 95, 22 101 C21 106, 15 107, 11 103 C7 100, 9 92, 14 91 Z" fill="#221e1a"/>
+    <path d="M138 125 C144 132, 148 140, 153 146" fill="none" stroke="#221e1a" stroke-width="6.6" stroke-linecap="round"/>
+    <path d="M151 141 C157 140, 162 145, 161 151 C160 157, 152 159, 147 155 C143 151, 146 142, 151 141 Z" fill="#221e1a"/>
+  </g>
+</svg>
