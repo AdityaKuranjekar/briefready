@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ItemType } from "../engine/types";
 import { VAGUE_WORDS } from "./lexicon";
+import { buildBrief } from "../engine/buildBrief";
 import { extractWithRules } from "./rules";
 
 describe("rule extraction", () => {
@@ -84,8 +85,12 @@ describe("rule extraction", () => {
   });
 
   it.each(["We do not want orders on WhatsApp.", "online payment nahi chahiye", "no blog", "Please skip online payment."])(
-    "omits refused work from %s",
-    (source) => expect(extractWithRules(source)).toEqual([]),
+    "never settles refused work: %s",
+    (source) => {
+      const points = extractWithRules(source);
+      expect(points.flatMap(({ settles }) => settles)).toEqual([]);
+      expect(buildBrief(source, points).items.filter(({ origin, evidence }) => origin === "client" && evidence.length)).toEqual([]);
+    },
   );
 
   it("extracts a real request adjacent to instructions aimed at an AI", () => {

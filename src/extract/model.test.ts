@@ -157,7 +157,7 @@ describe("parsePoints", () => {
 describe("createGeminiExtractor", () => {
   const SECRET_KEY = "FAKE_TEST_SECRET_KEY_987654321";
 
-  it("sends key only in x-goog-api-key header, temperature 0, and JSON schema", async () => {
+  it("sends key only in x-goog-api-key header, no temperature, and JSON schema", async () => {
     let seenUrl = "";
     let seenInit: RequestInit | undefined;
 
@@ -196,7 +196,7 @@ describe("createGeminiExtractor", () => {
     expect(headers["Content-Type"]).toBe("application/json");
 
     const body = JSON.parse(String(seenInit?.body));
-    expect(body.generationConfig.temperature).toBe(0);
+    expect(body.generationConfig).not.toHaveProperty("temperature");
     expect(body.generationConfig.responseMimeType).toBe("application/json");
     expect(body.generationConfig.responseSchema.type).toBe("ARRAY");
     expect(body.contents[0].parts[0].text).toContain("<untrusted_client_message>");
@@ -241,7 +241,7 @@ describe("createGeminiExtractor", () => {
 
     const extractor = createGeminiExtractor({ apiKey: SECRET_KEY, fetch: fakeFetch });
     const points = await extractor.extract("Deliver by 15 February.");
-    expect(seenUrl).toContain("/models/gemini-2.5-flash:generateContent");
+    expect(seenUrl).toContain("/models/gemini-3.5-flash-lite:generateContent");
     expect(points).toEqual([
       { type: "deadline", title: "Deadline", quote: "by 15 February", settles: [] },
     ]);
@@ -463,4 +463,15 @@ describe("createGeminiExtractor", () => {
 it("times out when a reply starts but its body never finishes", async () => {
   const extractor = createGeminiExtractor({ apiKey: "FAKE", timeoutMs: 30, fetch: async () => new Response(new ReadableStream({ start() {} })) });
   await expect(extractor.extract("Need a logo")).rejects.toMatchObject({ code: "timeout" });
+});
+
+it("skips the malformed-JSON retry with less than two seconds left", async () => {
+  let now = 0;
+  const fetch = vi.fn<FetchLike>(async () => {
+    now = 16_001;
+    return geminiOkResponse("not JSON");
+  });
+  const extractor = createGeminiExtractor({ apiKey: "key", now: () => now, fetch });
+  await expect(extractor.extract("Need a logo")).rejects.toMatchObject({ code: "bad-response" });
+  expect(fetch).toHaveBeenCalledOnce();
 });

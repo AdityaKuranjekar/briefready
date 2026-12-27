@@ -9,7 +9,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "e2e": "npm run build && node --test e2e/browser.test.mjs"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",
@@ -21,8 +22,8 @@
     "wrangler": "^4.177.0"
   },
   "dependencies": {
-    "@fontsource-variable/shantell-sans": "^6.0.1",
-    "@fontsource-variable/source-sans-3": "^6.0.1",
+    "@fontsource-variable/anek-devanagari": "^6.0.0",
+    "@fontsource-variable/anek-latin": "^6.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }

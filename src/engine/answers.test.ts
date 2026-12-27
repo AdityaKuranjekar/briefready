@@ -14,7 +14,7 @@ describe("answers", () => {
     const after = answerDecision(before, "ordering.how", "Message on WhatsApp");
     expect([place(after, "ordering"), place(after, "deadline"), place(after, "style")]).toEqual(["clear", "clear", "waiting"]);
     expect(after.questions.map(({ id }) => id)).not.toContain("ordering.how");
-    expect(replyText(after)).toContain("- Online orders: Message on WhatsApp");
+    expect(replyText(after)).toContain("- Online orders: a message on WhatsApp");
     expect(place(before, "ordering")).toBe("waiting");
   });
 
@@ -23,7 +23,7 @@ describe("answers", () => {
     const after = answerDecision(buildBrief(source, extractWithRules(source)), "content.who", "I will send them");
     expect(after.items.find(({ type }) => type === "content")).toMatchObject({ label: "missing", place: "clear", evidence: [] });
     expect(briefText(after)).toContain("Client's answer: I will send them");
-    expect(replyText(after)).toContain("you will send them");
+    expect(replyText(after)).toContain("You’ll send the text and photos.");
   });
 
   test("an app needs both of its answers", () => {
@@ -52,4 +52,13 @@ describe("answers", () => {
     ["logo.exists", "No, please design one"], ["approval.who", "My wife"], ["pages.list", "Home and gallery"]])("%s is settled by %j", (id, text) => {
     expect(settlesDecision(id, text)).toBe(true);
   });
+});
+
+test.each(["Make it easy", "The usual way", "Whatever is best", "Same as last time"])("a wish is not a choice: %s", (answer) => {
+  const brief = buildBrief("Online orders please", extractWithRules("Online orders please"));
+  expect(answerDecision(brief, "ordering.how", answer)).toBe(brief);
+});
+test("a real choice still settles it, even with a wish beside it", () => {
+  const brief = buildBrief("Online orders please", extractWithRules("Online orders please"));
+  expect(answerDecision(brief, "ordering.how", "WhatsApp, the usual way")).not.toBe(brief);
 });

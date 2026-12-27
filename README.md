@@ -1,15 +1,61 @@
 # BriefReady
 
-Paste a client's project request. Get an editable brief that shows which items are clear enough to promise, which wait for an answer, and the client's own words behind each one.
+A client writes: "a modern website, plus online orders". Is that a WhatsApp button, an order form or a cart with payment? A freelancer who guesses pays for the guess.
 
-Built for CodeOfDuty, 27 Dec 2026 to 6 Jan 2027. **Status: planning. Nothing runs yet.** Run steps and a live link will be added when they work.
+Paste the message into BriefReady. It shows what the client really settled, in their own words, asks at most three questions, and writes a reply that never promises a price or a date for you.
 
+![The result screen: the client's message and the reply on the left, three questions on the right](docs/images/result.jpg)
+
+## Why not just ask an AI?
+
+AI suggests points here, but plain code decides. Every quote must exist in the message, and the words around it are checked: a "no", a "maybe", a later correction, someone else's shop. On our 40 test messages, two Gemini models alone called 67 and 63 of 276 unsettled points clear. With our checks they made that mistake 16 and 13 times, and asked more needless questions in return. The answer key was made by AI, and we tuned on these messages: read [how we test](docs/EVAL.md) before quoting this.
+
+## Run locally
+
+With Node.js 22, run these from the project folder and open the URL Vite prints.
+
+```sh
+npm ci
+npm run typecheck
+npm run dev
+```
+
+## How it works
+
+Nothing is online yet. Paste a message, or pick an example (A bakery, In Hinglish, Almost nothing), and press **Read the message**.
+
+- **They wrote** shows the client's message with the quoted words underlined.
+- **Ask first** lists what is still open, with its questions. Answer with a choice, **Something else** or **Not sure**. **Clear, so it goes in your reply** lists the rest.
+- **Change** on an item renames it, adds an **Include only if** condition or removes it. You can also add an item, and undo changes.
+- **Not used** lists points that were set aside, because the words are not in the message the client said no to them, or will do them on their own.
+- **You reply** holds the reply, brief and checklist, each with a copy button. A reply you edited is kept, and you are warned if the brief has changed since or if it holds a price, date or number that is not in the message or answers.
+
+Your draft and edited reply are saved in this browser.
+
+The browser masks recognised sensitive text before sending an extraction request. A deployed Worker would call Google Gemini. The browser checks the returned quotes against your message and uses its own local rules if the API is unavailable, including in local Vite. If reading takes more than six seconds, you can choose the quick local reading.
+
+## Tests
+
+- `npm run typecheck` checks TypeScript.
+- `npm test` runs the unit tests.
+- `npm run build` builds the production frontend into `dist/`.
+- `npm run e2e` builds and checks it in headless Chrome through DevTools using Node 22. It uses the standard Windows Chrome path or `CHROME_PATH` and starts and stops its own Vite preview.
+
+If an isolated test environment prevents Chrome's own sandbox from starting, set `E2E_CHROME_NO_SANDBOX=1` for the e2e command in that environment only.
+
+## Limits
+
+The editor accepts up to 6,000 JavaScript string units per message. The API allows each visitor 10 reads a minute and 30 a day, and 500 reads a day in total. Days and minutes are counted in UTC. Masking and extraction use heuristics. Review the result before sending it. Price, effort, and delivery commitments are yours to decide.
+
+## AI assistance
+
+AI agents helped research the problem, plan the project, write and review code, and draw Tanka the tailorbird. People chose the scope, reviewed the work, and decided what shipped. See the [project disclosures](docs/DISCLOSURES.md).
+
+## Docs
+
+- [Architecture and data flow](docs/ARCHITECTURE.md)
+- [Deployment and incident runbook](docs/RUNBOOK.md)
+- [Threat model](docs/THREATS.md)
+- [How we test the reading, with results](docs/EVAL.md)
+- [Quality targets and measurements](docs/QUALITY.md)
 - [Problem statement](docs/PROBLEM.md)
-- [Disclosures](docs/DISCLOSURES.md): AI tools, reused material and services
-
-## How we use AI to build this
-
-- People choose the problem, the scope and what ships. AI agents help with research, code and review.
-- Independent research questions went to separate agents in parallel, each with its own file and source links.
-- Planned: a set of client requests labelled by people, to measure how often the product calls something clear when it is not.
-- The agent skills we use are on the [`skills`](../../tree/skills) branch, with their licences.

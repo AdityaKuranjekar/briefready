@@ -6,14 +6,17 @@ import { replyText } from "./reply";
 
 type ExpectedItem = [type: ItemType, title: string, place: Place, quotes: string[]];
 
-const include = "Thanks for your message! From what you wrote, I can include:";
-const clarify = "Thanks for your message! I want to be sure I understand before I give you a price.";
-const threeQuestions = "To give you a price and a date, three quick questions:";
-const contentQuestion = "Who will give the text and photos? (I will send them / Please make them / something else / not sure)";
-const approvalQuestion = "Who gives the final yes? (I do / I decide with others / something else / not sure)";
+const include = "Thanks for your message! Here’s what I’ve understood so far:";
+const understood = (work: string) => `Thanks for your message! What you need, as I understand it: ${work}.`;
+const clarify = "Thanks for your message! I’d like to understand it properly before I give you a price.";
+const twoThings = "Before I price it, could you help me with two things?";
+const notSure = "Not sure about something? Just say so.";
+const threeQuestions = "Before I price it, could you help me with three things?";
+const contentQuestion = "Will you send the text and photos, or should I make them?";
+const approvalQuestion = "Will anyone else need to okay the final work, or just you?";
 const deadlineQuestion = "What date do you need it by?";
-const pagesQuestion = "Which pages do you need? (One page / Home, about, contact / something else / not sure)";
-const orderingQuestion = "How should customers order? (Message on WhatsApp / Order form / Cart with online payment / something else / not sure)";
+const pagesQuestion = "Which pages do you need? For example home, about and contact.";
+const orderingQuestion = "How should your customers order: a message on WhatsApp, an order form, or a cart with online payment?";
 
 interface Scenario {
   name: string;
@@ -33,15 +36,14 @@ const scenarios: Scenario[] = [
       ["deadline", "Finish before 15 February", "waiting", ["before 15 February"]],
     ],
     reply: [
-      include,
-      "- Home, menu and contact page",
-      "- Photos and menu text from the client",
+      understood("home, menu and contact page"),
       "",
-      "Not included yet: online orders and delivery before 15 February.",
-      "",
-      "To give you a price and a date, two quick questions:",
+      "You’ll send the photos and menu text.",
+      "You’d like it before 15 February. I’ll confirm the date along with the price.", "",
+      twoThings,
       "1. " + orderingQuestion,
       "2. " + approvalQuestion,
+      "", notSure,
     ],
   },
   {
@@ -53,10 +55,11 @@ const scenarios: Scenario[] = [
       ["deadline", "Quickly", "waiting", ["quickly"]],
     ],
     reply: [
-      clarify, "", "Not included yet: modern styling, website and a quick turnaround.", "", threeQuestions,
+      clarify, "", threeQuestions,
       "1. " + pagesQuestion,
       "2. " + contentQuestion,
-      "3. Which website do you like the look of?",
+      "3. Is there a website whose look you like? A link is enough.", "", "We’ll also need to settle a quick turnaround.",
+      "", notSure,
     ],
   },
   {
@@ -68,21 +71,23 @@ const scenarios: Scenario[] = [
       ["ordering", "WhatsApp pe order", "clear", ["WhatsApp pe order"]],
     ],
     reply: [
-      include, "- One-page website", "- Photos from the client", "- WhatsApp pe order", "",
-      "To give you a price and a date, two quick questions:", "1. " + deadlineQuestion, "2. " + approvalQuestion,
+      include, "- One-page website", "- WhatsApp pe order", "", "You’ll send the photos.", "",
+      twoThings, "1. " + deadlineQuestion, "2. " + approvalQuestion,
+      "", notSure,
     ],
   },
   {
     name: "logo with a corrected budget",
     message: "Hello! Logo aap bana do. Budget 5000. Actually budget is 8000 max.",
     items: [
-      ["logo", "Logo aap bana do", "clear", ["Logo aap bana do"]],
+      ["logo", "Logo aap bana do", "waiting", ["Logo aap bana do"]],
       ["budget", "Budget 5000", "waiting", ["Budget 5000"]],
       ["budget", "Budget is 8000 max", "clear", ["budget is 8000 max"]],
     ],
     reply: [
-      include, "- Logo aap bana do", "", threeQuestions,
-      "1. " + contentQuestion, "2. " + deadlineQuestion, "3. " + approvalQuestion,
+      clarify, "", threeQuestions,
+      "1. " + contentQuestion, "2. Where will you use the logo: only on screens, or in print and on a signboard too?", "3. " + deadlineQuestion,
+      "", notSure,
     ],
   },
   {
@@ -93,9 +98,10 @@ const scenarios: Scenario[] = [
       ["payments", "UPI", "clear", ["UPI"]],
     ],
     reply: [
-      include, "- UPI", "", "Not included yet: Android app.", "", threeQuestions,
+      understood("UPI"), "", threeQuestions,
       "1. What should people be able to do in the app?",
       "2. " + contentQuestion, "3. " + deadlineQuestion,
+      "", notSure,
     ],
   },
   {
@@ -105,6 +111,7 @@ const scenarios: Scenario[] = [
     reply: [
       clarify, "", threeQuestions,
       "1. " + contentQuestion, "2. " + deadlineQuestion, "3. " + approvalQuestion,
+      "", notSure,
     ],
   },
   {
@@ -146,7 +153,8 @@ const scenarios: Scenario[] = [
     ],
     reply: [
       include, "- Home, about and contact pages", "- Orders on WhatsApp",
-      "- Photos and menu text from the client", "- Finish before 15 February",
+      "", "You’ll send the photos and menu text.",
+      "You’d like it before 15 February. I’ll confirm the date along with the price.",
     ],
   },
   {
@@ -172,7 +180,7 @@ const scenarios: Scenario[] = [
     message: "Hi Morgan! Please write the text. We already have a logo.",
     items: [
       ["content", "Text to create", "clear", ["Please write the text"]],
-      ["logo", "We already have a logo", "clear", ["We already have a logo"]],
+      ["logo", "We already have a logo", "waiting", ["We already have a logo"]],
     ],
   },
   {
@@ -208,7 +216,7 @@ describe("whole client messages", () => {
     const points = extractWithRules(message);
     const brief = buildBrief(message, points);
     const text = replyText(brief);
-    expect(brief.rejected).toEqual([]);
+    expect(brief.rejected.every(({ reason }) => reason === "negated")).toBe(true);
     expect(brief.items.filter(({ label }) => label !== "missing").map((item) => [
       item.type, item.title, item.place, item.evidence.map(({ quote }) => quote),
     ])).toEqual(items);
@@ -218,7 +226,7 @@ describe("whole client messages", () => {
       }
     }
     if (reply) expect(text).toBe(reply.join("\n"));
-    else expect(text.startsWith(include) || text.startsWith(clarify)).toBe(true);
+    else expect([include, understood("").slice(0, -1), clarify].some((opening) => text.startsWith(opening))).toBe(true);
   });
 
   it("lets only the later budget settle the decision after an explicit correction", () => {

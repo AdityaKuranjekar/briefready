@@ -1,6 +1,6 @@
 import { ALWAYS_NEEDED, ANSWERS, DECISIONS, ONE_ITEM, SINGLE_VALUE, decisionsFor } from "./decisions";
 import { locateAll, locateQuote } from "./quote";
-import { checkSupport, overlaps, sentences } from "./support";
+import { checkSupport, clientDoesIt, overlaps, sentences } from "./support";
 import type { Brief, ExtractedPoint, Item, ItemType, RejectedPoint, Span } from "./types";
 
 const vague = ["modern", "simple", "clean", "asap", "quickly", "soon", "reasonable", "nice", "professional",
@@ -28,6 +28,9 @@ function onlyVague(span: Span, words: Span[]): boolean {
   return !/[\p{N}]/u.test(text) && (text.match(/[\p{L}\p{M}]+/gu) ?? []).every((word) => filler.has(word));
 }
 
+/** A count with its unit, a file format, or the client's own test for "done". A range ("2-3 options") is still open. */
+const measured = /(?<!\d\s*(?:-|–|to|or|se|ya)\s*)\b(?:\d+|one|two|three|four|five|six|ek|do|teen)\s+(?:\w+\s+)?(?:rounds?|revisions?|concepts?|options?|languages?|copies|months?|mahine|users?|versions?|variants?)\b|\b(?:svg|png|pdf|jpe?g|mp4|mov|psd|figma)\b|\bdone\s+means\b/iu;
+
 interface Candidate {
   point: ExtractedPoint;
   span: Span;
@@ -44,6 +47,7 @@ function assess(source: string, point: ExtractedPoint): Candidate | RejectedPoin
   if (!span) return { point, reason: "quote-not-found" };
   const support = checkSupport(source, span);
   if (support === "negated") return { point, reason: "negated" };
+  if (clientDoesIt(source, span, point.type)) return { point, reason: "client-does-it" };
 
   const vagueWords = vagueSpans(span);
   const candidate: Candidate = { point, span, evidence: [span], vagueWords, settled: [] };
@@ -62,6 +66,8 @@ function assess(source: string, point: ExtractedPoint): Candidate | RejectedPoin
       candidate.evidence.push(evidence);
     }
   }
+  // "Files in SVG and PNG" or "2 rounds of changes" already says what the finished work is.
+  if (point.type === "other" && support === "ok" && measured.test(span.quote) && !vagueWords.length) candidate.settled.push("other.done");
   return candidate;
 }
 
@@ -95,14 +101,14 @@ function decisionIds(type: ItemType): string[] {
 
 function finalize(brief: Brief, inputItems: Item[]): Brief {
   const highRework = new Set(DECISIONS.filter(({ rework }) => rework === 3).map(({ id }) => id));
-  const deadlineBlocked = inputItems.some((item) => item.openDecisions.some((id) => highRework.has(id)));
+  const blockers = inputItems.filter((item) => !item.condition && item.openDecisions.some((id) => highRework.has(id)));
   const items = inputItems.map((item): Item => {
     if (item.condition) return { ...item, place: "clear-if", reason: "This item depends on your condition." };
     if (item.label === "missing" && (!item.answers?.length || item.openDecisions.length)) return { ...item, place: "waiting", reason: "The client request provides no evidence for this item." };
     if (item.label !== "confirmed" && (!item.answers?.length || item.openDecisions.length)) return { ...item, place: "waiting" };
     if (item.openDecisions.length) return { ...item, place: "waiting", reason: "This item still needs a decision." };
-    if (item.type === "deadline" && deadlineBlocked) {
-      return { ...item, place: "waiting", reason: "The deadline depends on an open decision about a deliverable." };
+    if (item.type === "deadline" && blockers.length) {
+      return { ...item, place: "waiting", reason: `The date is stated, but it depends on work that is still open: ${blockers.map(({ title }) => title).join(", ")}.` };
     }
     return { ...item, place: "clear", reason: item.answers?.length ? "The client's answer settles this item."
       : "The client request settles every decision for this item." };
@@ -197,6 +203,9 @@ export function editItem(brief: Brief, itemId: string, changes: ItemChanges): Br
 const NEEDS_VALUE = new Set(["deadline.date", "budget.range", "video.length", "social.count"]);
 const notAnAnswer = /^\W*(?:no|none|nope|nahi+n?|not\s+needed|don['’]?t\s+need\b.*|ok(?:ay)?|yes|sure|fine)\W*$|\b(?:not\s+sure|don['’]?t\s+know|no\s+idea|you\s+decide|up\s+to\s+you|your\s+call|whatever|anything|any|maybe|later|tbd|will\s+(?:tell|let)\s+you|dekhte|pata\s+nahi)\b/iu;
 
+/** A wish about how it should feel, not a choice: "make it easy", "the usual way". */
+const onlyAWish = /\b(?:eas(?:y|ier|iest)|usual|normal|standard|best|convenient|nothing\s+fancy|as\s+discussed|same\s+as|like\s+(?:others|everyone))\b/iu;
+
 /** Whether an answer settles a decision. A tapped option does. A typed "soon" or "you decide" does not. */
 export function settlesDecision(decisionId: string, text: string): boolean {
   const decision = DECISIONS.find(({ id }) => id === decisionId);
@@ -205,7 +214,8 @@ export function settlesDecision(decisionId: string, text: string): boolean {
   if (decision.options.includes(answer)) return true;
   const span = { start: 0, end: answer.length, quote: answer };
   if (notAnAnswer.test(answer) || onlyVague(span, vagueSpans(span)) || /\?\s*$/u.test(answer)) return false;
-  return !NEEDS_VALUE.has(decisionId) || Boolean(ANSWERS[decisionId]?.test(answer));
+  const names = Boolean(ANSWERS[decisionId]?.test(answer));
+  return names || (!NEEDS_VALUE.has(decisionId) && !onlyAWish.test(answer));
 }
 
 /** Record the client's answer. Items it settles cross the line; the label still describes the original message. */

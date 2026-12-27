@@ -20,6 +20,8 @@ export interface Decision {
   id: string;
   type: ItemType;
   question: string;
+  /** The same question, worded the way a person would type it to the client. */
+  ask: string;
   why: string;
   options: string[];
   /** Our own estimate of the rework a wrong guess causes: 1 small, 3 large. */
@@ -47,7 +49,7 @@ export interface Item {
 }
 
 export interface Question extends Decision { itemIds: string[] }
-export interface RejectedPoint { point: ExtractedPoint; reason: "quote-not-found" | "negated" }
+export interface RejectedPoint { point: ExtractedPoint; reason: "quote-not-found" | "negated" | "client-does-it" }
 
 export interface Brief {
   source: string;

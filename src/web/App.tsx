@@ -1,17 +1,23 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent, ReactNode } from "react";
 import type { Brief, Item, Question } from "../engine/types";
-import { briefText, checklistText, replyText } from "../reply";
-import { extractMessage } from "./extract";
-import { DRAFT_KEY, MESSAGE_LIMIT, initialState, reducer, restoreDraft } from "./state";
+import { briefText, checklistText, displayLabel, replyText, rowTitle, unsupportedFacts } from "../reply";
+import { startReading } from "./extract";
+import { DRAFT_KEY, MESSAGE_LIMIT, initialState, reducer, replyNeedsReview, restoreDraft } from "./state";
 import type { Action } from "./state";
-import plumbEmpty from "./plumb/empty.svg";
-import plumbIdle from "./plumb/idle.svg";
-import plumbWaiting from "./plumb/waiting.svg";
-import plumbClear from "./plumb/clear.svg";
+import { Settled, Open, Seam } from "./stitch";
+import tankaEmpty from "./tanka/empty.webp";
+import tankaWaiting from "./tanka/waiting.webp";
+import tankaStitching from "./tanka/stitching.webp";
+import tankaDone from "./tanka/done.webp";
 import "./styles.css";
 
-const example = "Hi! We run a small bakery in Pune and need a modern website. Home, menu and contact page, plus online orders. We'll send the photos and the menu text. Need it before 15 February for the wedding season. Keep it simple. Can you share price and timeline?";
+/** Written by us, not real clients. */
+const examples = [
+  ["A bakery", "Hi! We run a small bakery in Pune and need a modern website. Home, menu and contact page, plus online orders. We'll send the photos and the menu text. Need it before 15 February for the wedding season. Keep it simple. Can you share price and timeline?"],
+  ["In Hinglish", "Hi ji, tuition classes ke liye one-page website chahiye. Photos hum denge. WhatsApp pe enquiry aani chahiye. Online payment nahi chahiye. Jaldi ho jayega kya?"],
+  ["Almost nothing", "Hi, need a logo and something for Instagram. Same as last time. Budget is reasonable."],
+] as const;
 
 function loadDraft() {
   try {
@@ -21,45 +27,54 @@ function loadDraft() {
   }
 }
 
-function Line({ mood, children }: { mood: "empty" | "idle" | "waiting" | "clear"; children: ReactNode }) {
-  const images = { empty: plumbEmpty, idle: plumbIdle, waiting: plumbWaiting, clear: plumbClear };
-  return <div className="line">
-    <svg aria-hidden="true" viewBox="0 0 1000 24" preserveAspectRatio="none">
-      <path d="M0 2 Q500 42 1000 2" vectorEffect="non-scaling-stroke" />
-    </svg>
-    <div className="plumb"><img src={images[mood]} alt="" /><p>{children}</p></div>
+function Work({ brief, children }: { brief: Brief; children: ReactNode }) {
+  const settled = brief.items.filter(({ place }) => place !== "waiting").length;
+  const open = brief.items.length - settled;
+  return <div className="progress">
+    <img src={open ? settled ? tankaStitching : tankaWaiting : tankaDone} alt="" width="104" height="104" />
+    <div>
+      <h2 id="work-title">{children}</h2>
+      <Seam settled={settled} open={open} />
+      <p className="fine">{settled} clear, {open} still open</p>
+    </div>
   </div>;
 }
 
-function Letter({ source, items, selected, onSelect }: {
-  source: string; items: Item[]; selected: string[]; onSelect: (ids: string[]) => void;
+function Letter({ source, items, readingNote, selected, onSelect }: {
+  source: string; items: Item[]; readingNote: string; selected: string[]; onSelect: (ids: string[]) => void;
 }) {
   const evidence = items.flatMap((item) => item.evidence.map((span) => ({ ...span, id: item.id })));
   const boundaries = [...new Set([0, source.length, ...evidence.flatMap(({ start, end }) => [start, end])])]
     .sort((a, b) => a - b);
-  return <section className="sheet letter" aria-labelledby="letter-title">
-    <h2 id="letter-title">What they wrote</h2>
+  return <section className="letter" aria-labelledby="letter-title">
+    <h2 id="letter-title" tabIndex={-1}>They wrote</h2>
     <p className="source">{boundaries.slice(0, -1).map((start, index) => {
       const end = boundaries[index + 1]!;
       const value = source.slice(start, end);
       const ids = [...new Set(evidence.filter((span) => span.start <= start && span.end >= end).map(({ id }) => id))];
       const active = ids.some((id) => selected.includes(id));
-      const vague = items.some((item) => item.vagueWords.some((word) => word.start <= start && word.end >= end));
-      return ids.length ? <button key={start} type="button" className={vague ? "quote vague" : "quote"} aria-pressed={active}
-        onClick={() => onSelect(ids)}>{value}</button> : <span key={start}>{value}</span>;
+      const open = items.some(({ id, place }) => ids.includes(id) && place === "waiting");
+      // A span, because a real button cannot wrap across lines like the words around it.
+      return ids.length ? <span key={start} role="button" tabIndex={0} className={open ? "quote open" : "quote"} aria-pressed={active}
+        onClick={() => onSelect(ids)} onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          onSelect(ids);
+        }}>{value}</span> : <span key={start}>{value}</span>;
     })}</p>
+    {readingNote && <p className="fine reading-note">{readingNote}</p>}
   </section>;
 }
 
-function ItemCard({ item, selected, select, dispatch, requestFocus }: {
+function ItemRow({ item, selected, select, dispatch, requestFocus, children }: {
   item: Item; selected: boolean; select: () => void; dispatch: (action: Action) => void;
-  requestFocus: (id: string) => void;
+  requestFocus: (id: string) => void; children?: ReactNode;
 }) {
   const [editing, setEditing] = useState<"rename" | "condition" | null>(null);
+  const [menu, setMenu] = useState(false);
   const headingId = `item-${item.id}`;
-  const status = item.place === "clear" ? "Clear" : item.place === "clear-if" ? "Clear with your condition" :
-    item.label === "missing" ? "Missing from the message" : item.origin === "user" ? "Added by you, still waiting" :
-      "Asked for, but not settled";
+  const settled = item.place !== "waiting";
+  const label = displayLabel(item);
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = String(new FormData(event.currentTarget).get("value") ?? "").trim();
@@ -68,38 +83,48 @@ function ItemCard({ item, selected, select, dispatch, requestFocus }: {
     else dispatch({ type: "condition", id: item.id, condition: value });
     requestFocus(headingId);
     setEditing(null);
+    setMenu(false);
   }
-  return <li className={`card ${selected ? "selected" : ""}`} aria-labelledby={headingId}>
-    <h3 id={headingId} tabIndex={-1}>{item.title}</h3>
-    <p className="item-status">{status}</p>
-    {item.evidence.length > 0 && <button className="evidence text-button" type="button" aria-pressed={selected}
-      onClick={select}>{item.evidence.map(({ quote }) => `“${quote}”`).join(" · ")}</button>}
-    {item.answers?.map(({ decisionId, text }) => <p key={decisionId}><strong>Their answer:</strong> {text}</p>)}
-    {item.condition && <p><strong>Include it if</strong> {item.condition}</p>}
-    {editing ? <form className="edit-form" onSubmit={save}>
-      <label>{editing === "rename" ? "Item name" : "Include it if…"}
-        <input autoFocus name="value" defaultValue={editing === "rename" ? item.title : item.condition}
-          required={editing === "rename"} key={editing} />
-      </label>
-      {editing === "condition" && item.condition && <p>Leave blank to remove the condition.</p>}
-      <div className="actions"><button className="pill" type="submit">Save</button>
-        <button className="text-button" type="button" onClick={() => {
-          document.getElementById(headingId)?.focus();
-          setEditing(null);
-        }}>Cancel</button></div>
-    </form> : <div className="actions item-actions">
-      <button className="text-button" type="button" aria-describedby={headingId} onClick={() => setEditing("rename")}>Rename</button>
-      <button className="text-button" type="button" aria-describedby={headingId} onClick={() => setEditing("condition")}>Include it if…</button>
-      <button className="text-button" type="button" aria-describedby={headingId} onClick={() => {
-        requestFocus("undo");
-        dispatch({ type: "remove", id: item.id });
-      }}>Remove</button>
-    </div>}
+  return <li className={`item ${settled ? "settled" : "open"}${selected ? " selected" : ""}`} aria-labelledby={headingId}>
+    {settled ? <Settled /> : <Open />}
+    <div className="item-body">
+      <div className="item-head">
+        <h3 id={headingId} tabIndex={-1}>{rowTitle(item)}</h3>
+        <span className={`label ${label}`}>{label === "confirmed" ? "Confirmed" : label === "missing" ? "Missing" : "Unclear"}</span>
+        <button className="quiet" type="button" aria-expanded={menu} aria-label={`Change ${item.title}`} onClick={() => setMenu(!menu)}>Change</button>
+      </div>
+      {item.evidence.length > 0 ? <button className="evidence" type="button" aria-pressed={selected} aria-label={`Show in their message: ${item.evidence.map(({ quote }) => quote).join(", ")}`}
+        onClick={select}>{item.evidence.map(({ quote }) => `“${quote}”`).join(" and ")}</button>
+        : <p className="none">{item.origin === "user" ? "You added this." : "They didn’t mention it."}</p>}
+      {item.answers?.map(({ decisionId, text }) => <p key={decisionId}>Their answer: <strong>{text}</strong></p>)}
+      {item.condition && <p>Included only if <strong>{item.condition}</strong></p>}
+      {!settled && item.type === "deadline" && item.label === "confirmed" && <p>{item.reason}</p>}
+      {editing ? <form className="edit-form" onSubmit={save}>
+        <label>{editing === "rename" ? "Item name" : "Include it only if…"}
+          <input autoFocus name="value" defaultValue={editing === "rename" ? item.title : item.condition}
+            required={editing === "rename"} key={editing} />
+        </label>
+        {editing === "condition" && item.condition && <p className="fine">Leave blank to remove the condition.</p>}
+        <div className="actions"><button className="choice" type="submit">Save</button>
+          <button className="quiet" type="button" onClick={() => {
+            document.getElementById(headingId)?.focus();
+            setEditing(null);
+          }}>Cancel</button></div>
+      </form> : menu && <div className="actions">
+        <button className="choice" type="button" onClick={() => setEditing("rename")}>Rename</button>
+        <button className="choice" type="button" onClick={() => setEditing("condition")}>Include only if…</button>
+        <button className="choice" type="button" onClick={() => {
+          requestFocus("undo");
+          dispatch({ type: "remove", id: item.id });
+        }}>Remove</button>
+      </div>}
+      {children}
+    </div>
   </li>;
 }
 
-function QuestionCard({ question, answer, dispatch }: {
-  question: Question; answer: string | null | undefined; dispatch: (action: Action) => void;
+function Ask({ question, number, answer, dispatch }: {
+  question: Question; number: number; answer: string | null | undefined; dispatch: (action: Action) => void;
 }) {
   const [custom, setCustom] = useState(false);
   const customButton = useRef<HTMLButtonElement>(null);
@@ -112,34 +137,33 @@ function QuestionCard({ question, answer, dispatch }: {
     customButton.current?.focus();
     dispatch({ type: "answer", id: question.id, value });
   }
-  return <li className="question-card" aria-labelledby={heading}>
-    <h3 id={heading}>{question.question}</h3>
+  return <div className="ask" role="group" aria-labelledby={heading}>
+    <h4 id={heading}><span className="number">{number}</span>{question.question}</h4>
     <div className="actions">
-      {question.options.map((value) => <button className="pill" key={value} type="button"
+      {question.options.map((value) => <button className="choice" key={value} type="button"
         aria-pressed={answer === value} onClick={() => {
           setCustom(false);
           dispatch({ type: "answer", id: question.id, value });
         }}>{value}</button>)}
-      <button ref={customButton} className="pill" type="button" aria-expanded={custom}
+      <button ref={customButton} className="choice" type="button" aria-expanded={custom}
         onClick={() => setCustom(!custom)}>{question.options.length ? "Something else" : "Type their answer"}</button>
-      <button className="pill" type="button" aria-pressed={answer === null} onClick={() => {
+      <button className="choice" type="button" aria-pressed={answer === null} onClick={() => {
         setCustom(false);
         dispatch({ type: "answer", id: question.id, value: null });
       }}>Not sure</button>
     </div>
     {custom && <form className="edit-form" onSubmit={submit}>
       <label>Your answer<input autoFocus name="answer" required /></label>
-      <button className="pill" type="submit">Save answer</button>
+      <button className="choice" type="submit">Save answer</button>
     </form>}
-    {answer !== undefined && <p><strong>{answer === null ? "Not sure, so it keeps waiting" : "Too open to settle this"}</strong>
-      {answer !== null && <> · {answer}</>}</p>}
-  </li>;
+    {answer !== undefined && <p>{answer === null ? "Not sure, so it stays open." : `“${answer}” is still too open to settle this.`}</p>}
+  </div>;
 }
 
 const tabs = ["Reply", "Brief", "Checklist"] as const;
-function Output({ brief, handReply, dispatch }: {
+function Output({ brief, handReply, stale, answers, dispatch }: {
   brief: Brief;
-  handReply: string | null; dispatch: (action: Action) => void;
+  handReply: string | null; stale: boolean; answers: Record<string, string | null>; dispatch: (action: Action) => void;
 }) {
   const [tab, setTab] = useState<typeof tabs[number]>("Reply");
   const [copy, setCopy] = useState<"copied" | "manual" | null>(null);
@@ -149,6 +173,8 @@ function Output({ brief, handReply, dispatch }: {
   const copyAttempt = useRef(0);
   const generated = replyText(brief);
   const value = tab === "Reply" ? handReply ?? generated : tab === "Brief" ? briefText(brief) : checklistText(brief);
+  const edited = tab === "Reply" && handReply !== null;
+  const unsupported = edited ? unsupportedFacts({ ...brief, recordedAnswers: Object.values(answers) }, handReply) : [];
   const lastCopy = useRef<{ tab: typeof tab; value: string } | null>(null);
   const status = lastCopy.current?.tab === tab && lastCopy.current.value === value ? copy : null;
 
@@ -195,8 +221,8 @@ function Output({ brief, handReply, dispatch }: {
       setCopy("manual");
     }
   }
-  return <section className="sheet output" aria-labelledby="output-title">
-    <h2 id="output-title">Your reply and notes</h2>
+  return <section id="output" className="output" aria-labelledby="output-title">
+    <h2 id="output-title">You reply</h2>
     <div className="output-bar">
       <div role="tablist" aria-label="Output" className="tabs">
         {tabs.map((name, index) => <button key={name} id={`tab-${name}`} type="button" role="tab"
@@ -204,24 +230,29 @@ function Output({ brief, handReply, dispatch }: {
           aria-controls="output-panel" tabIndex={tab === name ? 0 : -1} onClick={() => switchTab(name)}
           onKeyDown={(event) => navigate(event, index)}>{name}</button>)}
       </div>
-      <button className="primary" type="button" onClick={copyText} aria-label={`Copy ${tab.toLowerCase()}`}>Copy</button>
+      <div className="actions">
+        {edited && <button className="quiet" type="button" aria-expanded={replace}
+          onClick={() => setReplace(!replace)}>Use the suggested reply</button>}
+        <button className="primary" type="button" onClick={copyText} aria-label={`Copy ${tab.toLowerCase()}`}>{status === "copied" ? "Copied" : "Copy"}</button>
+      </div>
     </div>
     <div role="tabpanel" id="output-panel" aria-labelledby={`tab-${tab}`}>
-      {tab === "Reply" && handReply !== null && <div className="reply-note">
-        {replace ? <><p>Replace your edits with the latest suggested reply?</p><div className="actions">
-          <button className="pill" type="button" onClick={() => {
+      {edited && <>
+        <p className="fine">{stale ? "Your brief changed after you edited this reply." : "Your edits are saved here."}</p>
+        {replace && <div className="reply-note"><p>Replace your edits with the latest suggested reply?</p><div className="actions">
+          <button className="choice" type="button" onClick={() => {
             dispatch({ type: "reply", value: null });
             setReplace(false);
             field.current?.focus();
           }}>Replace my reply</button>
-          <button className="text-button" type="button" onClick={() => {
+          <button className="quiet" type="button" onClick={() => {
             setReplace(false);
             field.current?.focus();
           }}>Keep my edits</button>
-        </div></> : <><p>Your edits are saved here.</p>
-          <button className="text-button" type="button" onClick={() => setReplace(true)}>Use the suggested reply</button></>}
-      </div>}
-      <textarea ref={field} aria-label={tab === "Reply" ? "Your reply, editable" : tab} rows={15}
+        </div></div>}
+        {unsupported.map((fact) => <p key={fact} className="fine">Check before you send: {fact} is not in their message or answers.</p>)}
+      </>}
+      <textarea ref={field} aria-label={tab === "Reply" ? "Your reply, editable" : tab} rows={12}
         readOnly={tab !== "Reply"} value={value} onChange={(event) => {
           copyAttempt.current++;
           setCopy(null);
@@ -239,14 +270,18 @@ export function App() {
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [quickAvailable, setQuickAvailable] = useState(false);
   const [adding, setAdding] = useState(false);
   const main = useRef<HTMLElement>(null);
   const focusTarget = useRef("");
-  const reading = useRef(false);
+  const reading = useRef<ReturnType<typeof startReading> | null>(null);
   const { brief, draft } = state;
   const requestFocus = (id: string) => { focusTarget.current = id; };
   const canUndo = Boolean(state.previousDraft || draft.edits.length);
   const tooLong = draft.message.length > MESSAGE_LIMIT;
+  const readingNote = draft.mode === "ai" ? "Read by AI. Our code checked every quote."
+    : draft.mode === "rules" && draft.reason ? `Read by our own rules, because ${draft.reason}.`
+    : draft.mode === "rules" ? "Read by our own rules." : "";
 
   useEffect(() => {
     try {
@@ -260,9 +295,9 @@ export function App() {
   useLayoutEffect(() => {
     if (!focusTarget.current) return;
     const target = focusTarget.current === "first-selected-quote" ?
-      main.current?.querySelector<HTMLButtonElement>('.quote[aria-pressed="true"]') :
+      main.current?.querySelector<HTMLElement>('.quote[aria-pressed="true"]') :
       document.getElementById(focusTarget.current);
-    (target ?? document.getElementById(brief ? "letter-title" : "message"))?.focus();
+    (target ?? document.getElementById(brief ? "letter-title" : "message"))?.focus({ preventScroll: focusTarget.current.startsWith("item-") && matchMedia("(min-width: 960px)").matches });
     focusTarget.current = "";
   });
 
@@ -275,16 +310,17 @@ export function App() {
       return;
     }
     setError("");
-    reading.current = true;
     setBusy(true);
     try {
-      const { points, mode } = await extractMessage(draft.message);
+      reading.current = startReading(draft.message, () => setQuickAvailable(true));
+      const result = await reading.current.result;
       requestFocus("letter-title");
-      dispatch({ type: "read", source: draft.message, points, mode });
+      dispatch({ type: "read", source: draft.message, ...result });
     } catch {
       setError("The message could not be read. Try again.");
     } finally {
-      reading.current = false;
+      reading.current = null;
+      setQuickAvailable(false);
       setBusy(false);
     }
   }
@@ -311,85 +347,114 @@ export function App() {
     setAdding(false);
   }
 
-  const above = brief?.items.filter(({ place }) => place !== "waiting") ?? [];
-  const below = brief?.items.filter(({ place }) => place === "waiting") ?? [];
-  const cards = (items: Item[]) => <ul className="cards">{items.map((item) =>
-    <ItemCard key={item.id} item={item} selected={selected.includes(item.id)} dispatch={dispatch}
-      requestFocus={requestFocus} select={() => {
-        setSelected([item.id]);
-        requestFocus("first-selected-quote");
-      }} />)}</ul>;
+  const settled = brief?.items.filter(({ place }) => place !== "waiting") ?? [];
+  const asks = brief?.questions ?? [];
+  const waiting = brief?.items.filter(({ place }) => place === "waiting") ?? [];
+  /** Each question sits inside the first open item it settles; the rest follow in message order. */
+  const home = new Map<string, { question: Question; number: number }[]>();
+  const loose: { question: Question; number: number }[] = [];
+  asks.forEach((question, index) => {
+    const owner = waiting.find(({ id }) => question.itemIds.includes(id));
+    const entry = { question, number: index + 1 };
+    if (owner) home.set(owner.id, [...home.get(owner.id) ?? [], entry]);
+    else loose.push(entry);
+  });
+  const rank = ({ id }: Item) => home.get(id)?.[0]?.number ?? asks.length + 1;
+  const ordered = [...waiting].sort((a, b) => rank(a) - rank(b));
+  const answerAnd = (action: Action) => {
+    const owner = action.type === "answer" && asks.find(({ id }) => id === action.id)?.itemIds[0];
+    if (owner && action.type === "answer" && action.value !== null) requestFocus(`item-${owner}`);
+    dispatch(action);
+  };
+  const ask = ({ question, number }: { question: Question; number: number }) =>
+    <Ask key={question.id} question={question} number={number} answer={state.answers[question.id]} dispatch={answerAnd} />;
+  const row = (item: Item) => <ItemRow key={item.id} item={item} selected={selected.includes(item.id)} dispatch={dispatch}
+    requestFocus={requestFocus} select={() => {
+      setSelected([item.id]);
+      requestFocus("first-selected-quote");
+    }}>{home.get(item.id)?.map(ask)}</ItemRow>;
 
-  return <>
-    <header className="sheet top">
+  if (!brief) return <div className="start">
+    <header><h1>BriefReady</h1>{canUndo && <button id="undo" className="quiet" type="button" disabled={busy} onClick={() => {
+      if (state.previousDraft?.points) requestFocus("letter-title");
+      dispatch({ type: "undo" });
+    }}>Undo</button>}</header>
+    <main ref={main}>
+      <p className="notice" role="status">{state.notice}</p>
+      <form onSubmit={read}>
+        <h2><label htmlFor="message">Paste what your client sent</label></h2>
+        <p>See what’s clear, what to ask, and a reply you can send.</p>
+        <div className="patch"><textarea id="message" rows={7} value={draft.message} readOnly={busy} placeholder="Hi! I need a website…"
+          aria-invalid={Boolean(error || tooLong)} aria-describedby={`${error ? "message-error " : ""}message-count privacy`}
+          onChange={(event) => changeMessage(event.target.value)} /></div>
+        {error && <p id="message-error" className="error" role="alert">{error}</p>}
+        <p id="message-count" className={tooLong ? "error" : "fine"}>
+          {draft.message.length >= 5400 ? `${draft.message.length.toLocaleString("en-US")} of 6,000 characters` : ""}
+          {tooLong && ". Shorten the message to continue."}
+        </p>
+        <div className="actions">
+          <button className="primary" type="submit" disabled={busy}>{busy ? "Reading…" : "Read the message"}</button>
+          {quickAvailable && <button className="quiet" type="button" onClick={() => reading.current?.useQuickReading()}>
+            Use the quick reading now
+          </button>}
+          <span className="try">or try</span>
+          {examples.map(([name, text]) => <button key={name} className="choice" type="button" disabled={busy} onClick={() => {
+            changeMessage(text);
+            document.getElementById("message")?.focus();
+          }}>{name}</button>)}
+        </div>
+        <p id="privacy" className="fine">If AI is available, the text goes to Google Gemini through our server. Phone numbers and email addresses we detect are hidden first.</p>
+      </form>
+      <img className="guide" src={draft.message.trim() ? tankaWaiting : tankaEmpty} alt="Tanka, a tailorbird with a measuring tape" width="560" height="560" />
+    </main>
+  </div>;
+
+  return <div className="desk">
+    <header>
       <h1>BriefReady</h1>
+      <p className="notice" role="status">{state.notice}</p>
       <div className="actions">
-        {canUndo && <button id="undo" className="text-button" type="button" disabled={busy} onClick={() => {
+        {canUndo && <button id="undo" className="quiet" type="button" onClick={() => {
           setSelected([]);
           setError("");
-          if (state.previousDraft || draft.edits.length === 1) requestFocus(brief || state.previousDraft?.points ? "letter-title" : "message");
+          if (state.previousDraft || draft.edits.length === 1) requestFocus("letter-title");
           dispatch({ type: "undo" });
         }}>Undo</button>}
-        {brief && <button className="text-button" type="button" onClick={newMessage}>Start with a new message</button>}
+        <button className="quiet" type="button" onClick={newMessage}>New message</button>
       </div>
     </header>
     <main ref={main}>
-      <div className="sheet notice" role="status">{state.notice}</div>
-      {!brief ? <>
-        <section className="sheet intro" aria-labelledby="paste-title">
-          <h2 id="paste-title">What did your client ask for?</h2>
-          <form onSubmit={read}>
-            <label htmlFor="message">Paste their message</label>
-            <textarea id="message" rows={8} value={draft.message} readOnly={busy}
-              aria-invalid={Boolean(error || tooLong)} aria-describedby={`${error ? "message-error " : ""}message-count`}
-              onChange={(event) => changeMessage(event.target.value)} />
-            <p id="message-count" className={tooLong ? "error" : "fine"}>
-              {draft.message.length >= 5400 ? `${draft.message.length.toLocaleString("en-US")} / 6,000 characters` : "Up to 6,000 characters"}
-              {tooLong && " · Shorten the message to continue."}
-            </p>
-            <p className="fine">If AI is available, the text goes to Google Gemini. Phone numbers and email addresses are hidden first.</p>
-            {error && <p id="message-error" className="error" role="alert">{error}</p>}
-            <div className="actions">
-              <button className="primary" type="submit" disabled={busy}>{busy ? "Reading…" : "Read the message"}</button>
-              <button className="text-button" type="button" disabled={busy} onClick={() => {
-                changeMessage(example);
-                document.getElementById("message")?.focus();
-              }}>Try the bakery example</button>
-            </div>
-          </form>
-        </section>
-        <Line mood={draft.message.trim() ? "idle" : "empty"}>Let’s see what’s clear and what still needs an answer.</Line>
-      </> : <>
-        <Letter source={brief.source} items={brief.items} selected={selected} onSelect={(ids) => {
-          setSelected(ids);
-          requestFocus(`item-${ids[0]}`);
-        }} />
-        <section className="sheet above" aria-labelledby="clear-title">
-          <h2 id="clear-title">Ready to include in your reply</h2>
-          {above.length ? cards(above) : <p>Nothing ready to include yet.</p>}
-        </section>
-        <Line mood={below.length ? "waiting" : "clear"}>
-          {below.length ? "Ask about anything still below the line." : "Everything on the line is clear or has your condition."}
-        </Line>
-        <section className="sheet below" aria-labelledby="waiting-title">
-          <h2 id="waiting-title">Wait for their answer</h2>
-          {below.length ? cards(below) : <p>Nothing waiting below the line.</p>}
-          {adding ? <form className="edit-form add-form" onSubmit={add}>
-            <label>New item name<input autoFocus name="title" required /></label>
-            <div className="actions"><button className="pill" type="submit">Add item</button>
-              <button className="text-button" type="button" onClick={() => {
-                requestFocus("add-item");
-                setAdding(false);
-              }}>Cancel</button></div>
-          </form> : <button className="text-button" type="button" id="add-item" onClick={() => setAdding(true)}>Add an item</button>}
-        </section>
-        {brief.questions.length > 0 && <section className="sheet questions" aria-labelledby="questions-title">
-          <h2 id="questions-title">Questions to ask</h2>
-          <ol>{brief.questions.map((question) => <QuestionCard key={question.id} question={question}
-            answer={state.answers[question.id]} dispatch={dispatch} />)}</ol>
-        </section>}
-        <Output brief={brief} handReply={draft.reply} dispatch={dispatch} />
-      </>}
+      <Letter source={brief.source} items={brief.items} readingNote={readingNote} selected={selected} onSelect={(ids) => {
+        setSelected(ids);
+        requestFocus(`item-${ids[0]}`);
+      }} />
+      <section className="work" aria-labelledby="work-title">
+        <Work brief={brief}>{asks.length ? asks.length === 1 ? "One thing worth asking first" : `${asks.length} things worth asking first`
+          : waiting.length ? "A few parts are still open" : "All measured. You can price this now"}</Work>
+        {ordered.length > 0 && <><h3 className="group" id="waiting-title">Ask first</h3>
+          <ul aria-labelledby="waiting-title">{ordered.map(row)}</ul></>}
+        {loose.map(ask)}
+        {settled.length > 0 && <><h3 className="group" id="clear-title">Clear, so it goes in your reply</h3>
+          <ul aria-labelledby="clear-title">{settled.map(row)}</ul></>}
+        {brief.rejected.length > 0 && <details className="unused">
+          <summary>Not used ({brief.rejected.length})</summary>
+          <ul>{brief.rejected.map(({ point, reason }, index) => <li key={index}>
+            <strong>{point.title}</strong>
+            <p className="fine">“{point.quote}”</p>
+            <p>{reason === "quote-not-found" ? "These words are not in their message" : reason === "client-does-it" ? "They will do this themselves" : "They said no to this"}</p>
+          </li>)}</ul>
+        </details>}
+        {adding ? <form className="edit-form" onSubmit={add}>
+          <label>New item name<input autoFocus name="title" required /></label>
+          <div className="actions"><button className="choice" type="submit">Add item</button>
+            <button className="quiet" type="button" onClick={() => {
+              requestFocus("add-item");
+              setAdding(false);
+            }}>Cancel</button></div>
+        </form> : <button className="quiet" type="button" id="add-item" onClick={() => setAdding(true)}>Add an item</button>}
+        <a className="jump" href="#output">See your reply</a>
+      </section>
+      <Output brief={brief} handReply={draft.reply} stale={replyNeedsReview(state)} answers={state.answers} dispatch={dispatch} />
     </main>
-  </>;
+  </div>;
 }

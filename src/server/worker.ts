@@ -15,6 +15,7 @@ export default {
       counter: createCloudflareCounter(env.COUNTERS),
       // Cloudflare sets this header. Requests without it share one bucket.
       visitorKey: (incoming) => incoming.headers.get("CF-Connecting-IP") ?? "unknown",
+      logger: (line) => console.log(line),
     });
   },
 };

@@ -94,7 +94,7 @@ test("keeps same-type points with distinct evidence and ranks the questions by r
   ]);
   expect(brief.questions.map(({ id }) => id)).toEqual(["video.length", "pages.list", "payments.how"]);
   expect(brief.questions[0]?.itemIds).toHaveLength(2);
-  expect(brief.laterQuestions.map(({ id }) => id)).toEqual(["content.who", "logo.exists", "deadline.date", "approval.who"]);
+  expect(brief.laterQuestions.map(({ id }) => id)).toEqual(["content.who", "logo.exists", "logo.use", "deadline.date", "approval.who"]);
 });
 
 test("blocks a settled deadline while high-rework decisions are open and restores it after removal", () => {

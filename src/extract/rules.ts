@@ -1,5 +1,5 @@
 import type { ExtractedPoint, ItemType } from "../engine/types";
-import { aboutSomeoneElse, checkSupport } from "../engine/support";
+import { aboutSomeoneElse, checkSupport, clientDoesIt } from "../engine/support";
 
 interface Rule {
   type: ItemType;
@@ -11,7 +11,7 @@ const page = String.raw`(?:home|about(?: us)?|menu|contact(?: us)?|services|prod
 const month = String.raw`(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)`;
 const day = String.raw`(?:3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?`;
 const date = String.raw`(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])|${day}[\s-]+${month}(?:[,\s]+\d{4})?|${month}\s+${day}(?:[,\s]+\d{4})?)`;
-const dateAnswer = new RegExp(String.raw`\b(?:by|before|on or before|no later than|due(?: on)?|deadline(?: is|:)?|zaroorat hai)\s+${date}\b|\b${date}\s+(?:tak|ke pehle)\b`, "i");
+const dateAnswer = new RegExp(String.raw`\b(?:by|before|on or before|no later than|due(?: on)?|deadline(?: is|:)?|zaroorat hai)\s+${date}\b|\b${date}\s+(?:tak|ke pehle)\b|\b(?:in|within)\s+\d+\s+(?:days?|weeks?|months?)\b`, "i");
 const amount = String.raw`(?:₹|\$|£|€|(?:rs\.?|inr|usd)\s*)\s*\d+(?:,\d+)*(?:\.\d+)?(?:\s*(?:k|lakh|lac|crore))?\b|\b\d+(?:,\d+)*(?:\.\d+)?\s*(?:rupees|dollars|(?:k\s*)?(?:inr|usd)|lakh|lac|crore)\b`;
 const money = String.raw`(?:${amount}|\d+(?:,\d+)*(?:\.\d+)?(?:\s*k\b)?)`;
 
@@ -154,7 +154,7 @@ function answerTitle(type: ItemType, quote: string): string {
   if (type === "deadline") {
     const date = quote.replace(/^(?:due(?: on)?|deadline(?: is|:)?|zaroorat hai)\s+/i, "")
       .replace(/\s+(?:tak|ke pehle)$/i, "");
-    return (/^(?:by|before|on or before|no later than)\b/i.test(date) ? "Finish " : "Finish by ") + date;
+    return (/^(?:by|before|on or before|no later than|in|within)\b/i.test(date) ? "Finish " : "Finish by ") + date;
   }
 
   if (type === "content") {
@@ -177,11 +177,12 @@ export function extractWithRules(source: string): ExtractedPoint[] {
     const unambiguous = !uncertain(text);
     const add = (type: ItemType, quote: string, index: number, decisionId?: string, title = capitalize(quote)) => {
       const leadIn = text.slice(0, index).split(/[,;:]|\b(?:but|lekin|or)\b/i).pop() ?? "";
-      if (/\b(?:skip|omit|exclude|drop|leave out|remove)\s+(?:(?:any|all|the|an?|our)\s+)?$/i.test(leadIn)) return;
+      if (/\b(?:skip|omit|exclude|drop|leave out|remove|forget)\s+(?:(?:any|all|the|an?|our)\s+)?$/i.test(leadIn)) return;
       const start = offset + index;
       const support = checkSupport(source, { start, end: start + quote.length, quote });
-      if (support === "negated") return;
-      const settles = decisionId && support === "ok" ? [{ decisionId, quote }] : [];
+      // Refused points go out unsettled: the engine sets them aside and the screen shows why.
+      if (type === "app" && /\balready\s+(?:have|got)\s+(?:\w+\s+)?$/i.test(leadIn)) return;
+      const settles = decisionId && support === "ok" && !clientDoesIt(source, { start, end: start + quote.length, quote }, type) ? [{ decisionId, quote }] : [];
       candidates.push({ start, point: { type, quote, title, settles } });
     };
 

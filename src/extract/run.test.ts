@@ -269,3 +269,17 @@ it("an empty model answer falls back to the rules when they find something", asy
   const result = await extractSafely({ source: "Need a logo", extractor: async () => [], rules: () => [point] });
   expect(result).toMatchObject({ mode: "rules", points: [point] });
 });
+
+describe("vague words the model skipped", () => {
+  const rules = (source: string) => extractWithRules(source);
+  it("puts them back, once", async () => {
+    const source = "Need a modern website. Keep it simple. Home and menu page.";
+    const model = async () => [
+      { type: "pages" as const, title: "Home and menu page", quote: "Home and menu page", settles: [] },
+      { type: "style" as const, title: "Modern website", quote: "modern website", settles: [] },
+    ];
+    const { points, mode } = await extractSafely({ source, extractor: model, rules });
+    expect(mode).toBe("ai");
+    expect(points.filter(({ type }) => type === "style").map(({ quote }) => quote.toLowerCase())).toEqual(["modern website", "simple"]);
+  });
+});

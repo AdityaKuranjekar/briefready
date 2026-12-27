@@ -1,15 +1,43 @@
-import { ExtractionError, parsePoints, type Extractor, type FetchLike } from "../extract/model";
+import { DECISIONS } from "../engine/decisions";
+import type { ExtractedPoint } from "../engine/types";
+import { ExtractionError, parsePoints, type FetchLike } from "../extract/model";
+import type { RulesExtractionResult } from "../extract/run";
 
 interface ServerExtractorOptions {
   fetch?: FetchLike;
   timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
-export function createServerExtractor({ fetch: fetchFn = globalThis.fetch.bind(globalThis), timeoutMs = 20_000 }: ServerExtractorOptions = {}): Extractor {
+export const serverProblems = {
+  offline: "Server extraction is unavailable over the network.",
+  notSetUp: "Server extraction is not set up.",
+  limit: "Server extraction limit reached.",
+  timeout: "Server extraction timed out.",
+  unavailable: "Server extraction is unavailable.",
+};
+
+const quotaCodes = new Set(["visitor-minute-limit", "visitor-daily-limit", "shared-daily-limit"]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isRulePoint(value: unknown): value is ExtractedPoint {
+  if (!isRecord(value)) return false;
+  const { type, title, quote, settles } = value;
+  const decisions = DECISIONS.filter((decision) => decision.type === type);
+  return decisions.length > 0 && typeof title === "string" && Boolean(title.trim()) &&
+    typeof quote === "string" && Boolean(quote.trim()) && Array.isArray(settles) &&
+    settles.every((entry: unknown) => isRecord(entry) && typeof entry.quote === "string" &&
+      Boolean(entry.quote.trim()) && decisions.some((decision) => decision.id === entry.decisionId));
+}
+
+export function createServerExtractor({ fetch: fetchFn = globalThis.fetch.bind(globalThis), timeoutMs = 25_000, signal }: ServerExtractorOptions = {}) {
   return {
-    async extract(maskedText) {
+    async extract(maskedText: string) {
       const controller = new AbortController();
-      const timeoutError = new ExtractionError("timeout", "Server extraction timed out.");
+      const timeoutError = new ExtractionError("timeout", serverProblems.timeout);
       let timer: ReturnType<typeof setTimeout> | undefined;
       const deadline = new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
@@ -18,31 +46,47 @@ export function createServerExtractor({ fetch: fetchFn = globalThis.fetch.bind(g
         }, timeoutMs);
       });
 
-      async function requestPoints() {
+      async function requestPoints(): Promise<ExtractedPoint[] | RulesExtractionResult> {
         let response: Response;
         try {
           response = await fetchFn("/api/extract", {
             method: "POST",
             mode: "same-origin",
+            // The page's no-referrer policy would serialize the POST Origin as null.
+            referrerPolicy: "same-origin",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ text: maskedText }),
-            signal: controller.signal,
+            signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
           });
         } catch {
-          throw new ExtractionError("unavailable", "Server extraction is unavailable.");
+          throw new ExtractionError("unavailable", serverProblems.offline);
         }
-        if (response.status === 429) throw new ExtractionError("rate-limited", "Server extraction limit reached.");
-        if (response.status === 504) throw timeoutError;
-        if (!response.ok) throw new ExtractionError("unavailable", "Server extraction is unavailable.");
+        const payload: unknown = await response.json().catch(() => undefined);
+        if (!response.ok) {
+          const code = isRecord(payload) ? payload.error : undefined;
+          if (code === "timeout") throw timeoutError;
+          if (typeof code === "string" && quotaCodes.has(code)) throw new ExtractionError("rate-limited", code);
+          if (code === "unavailable" || response.status === 404) throw new ExtractionError("unavailable", serverProblems.notSetUp);
+          if (response.status === 429) throw new ExtractionError("rate-limited", serverProblems.limit);
+          if (response.status === 504) throw timeoutError;
+          throw new ExtractionError("unavailable", serverProblems.unavailable);
+        }
 
-        try {
-          const payload: unknown = await response.json();
-          if (payload && typeof payload === "object" && "points" in payload && Array.isArray(payload.points)) {
+        if (isRecord(payload) && Array.isArray(payload.points)) {
+          if (payload.mode === "rules") {
+            // Server rules can produce more points or longer quotes than the model.
+            if (payload.points.every(isRulePoint)) {
+              const { problem } = payload;
+              return {
+                points: payload.points,
+                mode: "rules",
+                problem: problem === "timeout" || problem === "privacy-blocked" ? problem : undefined,
+              };
+            }
+          } else {
             const { points, dropped } = parsePoints(payload.points);
             if (dropped.length === 0) return points;
           }
-        } catch {
-          // Keep response contents out of errors shown by extractSafely.
         }
         throw new ExtractionError("bad-response", "Server returned invalid extraction data.");
       }
