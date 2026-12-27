@@ -14,10 +14,12 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "types": [
-      "vite/client"
+      "vite/client",
+      "node"
     ]
   },
   "include": [
-    "src"
+    "src",
+    "bench/**/*.ts"
   ]
 }
