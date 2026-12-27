@@ -1,5 +1,5 @@
-import "@fontsource-variable/shantell-sans";
-import "@fontsource-variable/source-sans-3";
+import "@fontsource-variable/anek-latin/wdth.css";
+import "@fontsource-variable/anek-devanagari";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";

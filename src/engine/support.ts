@@ -46,7 +46,7 @@ const notTheirs = /\b(?:my\s+(?:cousin|brother|sister|uncle|aunt|neighbou?r|coll
 /** "Actually 8000 max" corrects the number just before it without naming it again. */
 const newNumber = /^[^\p{L}\p{N}]*(?:actually|sorry|correction|no|wait|make\s+(?:it|that))\b.*\d/iu;
 const politeRequest = /\b(?:(?:can|could|would|will)\s+(?:you|u)|please|how\s+much|price|cost|quote|charge|kitna|kitne|sakte|sakoge)\b/iu;
-const leftOpen = /\b(?:you\s+decide|up\s+to\s+you|whichever|either|your\s+call|not\s+decided|jo\s+aap)\b/iu;
+const leftOpen = /\b(?:you\s+decide|up\s+to\s+you|whichever|either|your\s+call|not\s+(?:yet\s+)?decided|jo\s+aap|(?:we'?re|we\s+are|i'?m|i\s+am|was|were)\s+(?:thinking|hoping|considering|wondering|leaning)|thinking\s+(?:of|about)|(?:i|we)(?:'?ll|\s+will)\s+(?:confirm|let\s+you\s+know|get\s+back|check|see|tell\s+you|decide)|soch\s+rahe?|bata(?:unga|ungi|enge|denge)|dekhte\s+hain)\b/iu;
 
 /** "My friend has online booking" describes someone else's work, not this project. */
 export const aboutSomeoneElse = (sentence: string): boolean => notTheirs.test(sentence) && !wants.test(sentence);

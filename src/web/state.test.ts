@@ -14,7 +14,7 @@ describe("BriefReady state", () => {
     const answered = reducer(state, { type: "answer", id: "ordering.how", value: "Order form" });
     expect(answered.answers["ordering.how"]).toBe("Order form");
     expect(answered.brief?.items.find(({ type }) => type === "ordering")?.place).toBe("clear");
-    expect(answered.notice).toContain("Moved above the line");
+    expect(answered.notice).toContain("Now clear");
     const undone = reducer(answered, { type: "undo" });
     expect(undone.answers).toEqual({});
     expect(undone.brief).toEqual(state.brief);

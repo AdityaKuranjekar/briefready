@@ -72,9 +72,16 @@ function wantedDate(brief: Brief): string | undefined {
   return /^Finish /.test(item!.title) ? item!.title.replace(/^Finish /, "") : undefined;
 }
 
+const oneWordStyle = /^(?:modern|simple|clean|professional|minimal|sleek|elegant|basic)$/i;
+
+/** "Modern" alone is not a readable heading. */
+export function rowTitle({ title, type }: Item): string {
+  return type === "style" && oneWordStyle.test(title) ? title + " look" : title;
+}
+
 function pendingTitle({ title, type }: Item): string {
-  if (type === "style" && /^(?:modern|simple|clean|professional|minimal|sleek|elegant|basic)$/i.test(title)) {
-    return title.toLowerCase() + " styling";
+  if (type === "style" && oneWordStyle.test(title)) {
+    return "a " + title.toLowerCase() + " look";
   }
   if (type === "deadline") {
     if (/^(?:quickly|soon|asap|urgent(?:ly)?|jaldi)$/i.test(title)) return "a quick turnaround";
@@ -141,7 +148,7 @@ function renderReply(brief: Brief, format: Format): string {
   return lines.join("\n");
 }
 
-function displayLabel(item: Item): Label {
+export function displayLabel(item: Item): Label {
   if (item.place === "clear" && item.answers?.length) return "confirmed";
   if (item.label === "confirmed" && (item.place !== "clear" || conditionFor(item))) return "unclear";
   return item.label;

@@ -53,7 +53,7 @@ const scenarios: Scenario[] = [
       ["deadline", "Quickly", "waiting", ["quickly"]],
     ],
     reply: [
-      clarify, "", "Still open before I can price it: modern styling, website and a quick turnaround.", threeQuestions,
+      clarify, "", "Still open before I can price it: a modern look, website and a quick turnaround.", threeQuestions,
       "1. " + pagesQuestion,
       "2. " + contentQuestion,
       "3. Which website do you like the look of?",

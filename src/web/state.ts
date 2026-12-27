@@ -93,9 +93,9 @@ export function reducer(state: State, action: Action): State {
           brief: next,
           draft: { ...draft, edits: [...draft.edits, action] },
           answers: { ...state.answers, [action.id]: action.value },
-          notice: action.value === null ? "Marked as not sure. It stays below the line."
+          notice: action.value === null ? "Marked as not sure. It stays open."
             : next === brief ? "That answer is still open, so nothing moved. Ask for something more exact."
-            : moved.length ? `Moved above the line: ${moved.map(({ title }) => title).join(", ")}.` : "Answer saved. This item still needs another answer.",
+            : moved.length ? `Now clear: ${moved.map(({ title }) => title).join(", ")}.` : "Answer saved. This item still needs another answer.",
         };
       }
     default: {
@@ -111,8 +111,8 @@ export function reducer(state: State, action: Action): State {
         brief.items.some((before) => before.id === item.id && before.place === "waiting"));
       const wentDown = next.items.some((item) => item.place === "waiting" &&
         brief.items.some((before) => before.id === item.id && before.place !== "waiting"));
-      if (wentUp) notice += " Items moved above the line.";
-      if (wentDown) notice += " Items moved below the line.";
+      if (wentUp) notice += " It is now clear.";
+      if (wentDown) notice += " It is open again.";
       return { ...state, brief: next, draft: { ...draft, edits: [...draft.edits, action] }, notice };
     }
   }
