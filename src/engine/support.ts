@@ -40,9 +40,14 @@ function topics(text: string): string[] {
 const cancel = /\b(?:no|without|cancel|drop|skip|remove|forget|scrap|scratch|leave\s+out|(?:do\s+not|don['’]?t|not)\s+(?:want|need|required)|not\s+needed|on\s+second\s+thoughts?|changed\s+my\s+mind|nah[iy]+n?\s+chahiye|mat)\b|नहीं चाहिए/iu;
 const secondThought = /\b(?:on\s+second\s+thoughts?|changed\s+(?:my|our)\s+mind)\b/iu;
 const wants = /\b(?:want|need|please|add|include|chahiye|looking\s+for|but|just|only)\b/iu;
-const notTheirs = /\b(?:my\s+friend|friend['’]?s|competitors?|other\s+(?:shops?|sites?|people|companies)|someone|he\s+has|she\s+has|they\s+have|earlier|previously|used\s+to|we\s+had|i\s+had|pehle)\b/iu;
+const notTheirs = /\b(?:my\s+(?:cousin|brother|sister|uncle|aunt|neighbou?r|colleague)['’]?s?\s+(?:\w+\s+)?(?:has|have|had|uses?)|my\s+friend|friend['’]?s|competitors?|other\s+(?:shops?|sites?|people|companies)|someone|he\s+has|she\s+has|they\s+have|earlier|previously|used\s+to|we\s+had|i\s+had|pehle)\b/iu;
+/** "Actually 8000 max" corrects the number just before it without naming it again. */
+const newNumber = /^[^\p{L}\p{N}]*(?:actually|sorry|correction|no|wait|make\s+(?:it|that))\b.*\d/iu;
 const politeRequest = /\b(?:(?:can|could|would|will)\s+(?:you|u)|please|how\s+much|price|cost|quote|charge|kitna|kitne|sakte|sakoge)\b/iu;
 const leftOpen = /\b(?:you\s+decide|up\s+to\s+you|whichever|either|your\s+call|not\s+decided|jo\s+aap)\b/iu;
+
+/** "My friend has online booking" describes someone else's work, not this project. */
+export const aboutSomeoneElse = (sentence: string): boolean => notTheirs.test(sentence) && !wants.test(sentence);
 
 /** Clauses, so "Home and menu page, no blog" does not cancel the pages. */
 function clauses(sentence: Span): Span[] {
@@ -77,7 +82,7 @@ export function checkSupport(source: string, span: Span): "ok" | "negated" | "he
     const before = all.filter((clause) => clause.end <= span.start);
     const last = before[before.length - 1];
     if (last && saysNo(last.quote) && !topics(last.quote).length && !wants.test(ownText)) return "negated";
-    if (before.some(({ quote }) => saysNo(quote)) && !wants.test(ownText)) doubtful = true;
+    if (before.some(({ quote }) => saysNo(quote) || notTheirs.test(quote)) && !wants.test(ownText)) doubtful = true;
     if (hedge.test(sentence.quote) || leftOpen.test(sentence.quote) || notTheirs.test(ownText)) doubtful = true;
     if (/\?/u.test(sentence.quote.slice(-3)) && !politeRequest.test(sentence.quote)) doubtful = true;
     const nextWords = source.slice(span.end, sentence.end), earlierWords = source.slice(sentence.start, span.start);
@@ -88,6 +93,7 @@ export function checkSupport(source: string, span: Span): "ok" | "negated" | "he
   const changed = later.some(({ quote }, index) => {
     if ((correction.test(quote) || cancel.test(quote)) && sharesSubject(quote)) return true;
     if (index > 0) return false;
+    if (newNumber.test(quote) && /\d/u.test(source.slice(span.start, span.end))) return true;
     return refersBack.test(quote) || secondThought.test(quote) || (saysNo(quote) && !topics(quote).length);
   });
   if (changed) return "corrected";

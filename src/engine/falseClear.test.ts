@@ -15,6 +15,8 @@ describe("never clear", () => {
     ["dropped later", "We want orders on WhatsApp. Also a blog. Actually scrap WhatsApp.", [order()]],
     ["forgotten later", "We want orders on WhatsApp. Hmm, forget the WhatsApp thing.", [order()]],
     ["second thoughts", "We want orders on WhatsApp. On second thought, a normal cart is better.", [order()]],
+    ["a number replaced without its name", "Budget 5000. Actually 8000 max.", [point("budget", "Budget 5000", "budget.range")]],
+    ["a relative's shop", "My cousin's shop has a cart and orders on WhatsApp.", [order()]],
     ["only a question", "Should we take orders on WhatsApp?", [order()]],
     ["left to the builder", "orders on WhatsApp or a cart, you decide", [order()]],
     ["someone else's shop", "My friend has orders on WhatsApp.", [order()]],

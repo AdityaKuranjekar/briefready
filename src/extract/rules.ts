@@ -1,8 +1,8 @@
 import type { ExtractedPoint, ItemType } from "../engine/types";
+import { aboutSomeoneElse, checkSupport } from "../engine/support";
 
 interface Rule {
   type: ItemType;
-  title: string;
   mention: RegExp;
   answer: { id: string; pattern: RegExp };
 }
@@ -13,34 +13,35 @@ const day = String.raw`(?:3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?`;
 const date = String.raw`(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])|${day}[\s-]+${month}(?:[,\s]+\d{4})?|${month}\s+${day}(?:[,\s]+\d{4})?)`;
 const dateAnswer = new RegExp(String.raw`\b(?:by|before|on or before|no later than|due(?: on)?|deadline(?: is|:)?|zaroorat hai)\s+${date}\b|\b${date}\s+(?:tak|ke pehle)\b`, "i");
 const amount = String.raw`(?:₹|\$|£|€|(?:rs\.?|inr|usd)\s*)\s*\d+(?:,\d+)*(?:\.\d+)?(?:\s*(?:k|lakh|lac|crore))?\b|\b\d+(?:,\d+)*(?:\.\d+)?\s*(?:rupees|dollars|(?:k\s*)?(?:inr|usd)|lakh|lac|crore)\b`;
+const money = String.raw`(?:${amount}|\d+(?:,\d+)*(?:\.\d+)?(?:\s*k\b)?)`;
 
 const rules: Rule[] = [
   {
-    type: "pages", title: "Website pages",
-    mention: /\b(?:web\s?site|landing page|webpages?|pages?|one[- ]pager|site (?:banana|chahiye))\b/i,
+    type: "pages",
+    mention: /\b(?:web\s?site|landing page|webpages?|pages?|one[- ]pager|site(?=\s+(?:banana|chahiye)\b))\b/i,
     answer: {
       id: "pages.list",
-      pattern: new RegExp(String.raw`\b(?:one|single|1)[- ]page\b(?!\s+(?:each|per)\b)|\b(?:one[- ]pager|landing page only)\b|\b${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+|\s*,\s*)${page}\s+pages?\b|\b(?:pages?\s*:\s*|pages?\s+(?:are|chahiye)\s+)${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+${page})?\b`, "i"),
+      pattern: new RegExp(String.raw`\b(?:one|single|1)[- ]page\b(?!\s+(?:each|per)\b)(?:\s+(?:web\s?site|site)\b)?|\b(?:one[- ]pager|landing page only)\b|\b${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+|\s*,\s*)${page}\s+pages?\b|\b(?:pages?\s*:\s*|pages?\s+(?:are|chahiye)\s+)${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+${page})?\b`, "i"),
     },
   },
   {
-    type: "ordering", title: "Customer ordering",
-    mention: /\b(?:order(?:s|ing)?|shopping cart|checkout)\b/i,
+    type: "ordering",
+    mention: /\b(?:(?:online|customer|takeaway)\s+orders?|orders?\s+online|orders?|ordering|shopping cart|checkout)\b/i,
     answer: {
       id: "ordering.how",
       pattern: /\b(?:order(?:s|ing)?\s+(?:\w+\s+){0,2}(?:on|via|through|over)\s+(?:WhatsApp|(?:an? )?order form)|WhatsApp\s+(?:pe|par|se)\s+order(?:s|ing)?|WhatsApp\s+order(?:s|ing)?|order form|(?:shopping )?cart\s+with\s+online payments?|full shopping cart)\b/i,
     },
   },
   {
-    type: "payments", title: "Customer payments",
-    mention: /\b(?:pay(?:ments?|ing)?|UPI|Razorpay|Stripe|PayPal|COD|bhugtan)\b/i,
+    type: "payments",
+    mention: /\b(?:payment support|online payments?|pay(?:ments?|ing)?|UPI|Razorpay|Stripe|PayPal|COD|bhugtan)\b/i,
     answer: {
       id: "payments.how",
-      pattern: /\b(?:online payments?|pay online|(?:cash|pay(?:ment)?) on delivery|COD|(?:pay|payment)s?\s+(?:by|via|through|with)\s+(?:UPI|Razorpay|Stripe|PayPal|cards?)|UPI\s+(?:se\s+)?payment|payment\s+(?:UPI|Razorpay)\s+se)\b/i,
+      pattern: /\b(?:online payments?|pay online|(?:cash|pay(?:ment)?) on delivery|COD|(?:pay|payment)s?\s+(?:by|via|through|with)\s+(?:UPI|Razorpay|Stripe|PayPal|cards?)|UPI\s+(?:se\s+)?payment|payment\s+(?:UPI|Razorpay)\s+se|UPI|Razorpay|Stripe|PayPal)\b/i,
     },
   },
   {
-    type: "booking", title: "Bookings",
+    type: "booking",
     mention: /\b(?:bookings?|appointments?|reservations?)\b/i,
     answer: {
       id: "booking.how",
@@ -48,31 +49,31 @@ const rules: Rule[] = [
     },
   },
   {
-    type: "form", title: "Form",
-    mention: /\bforms?\b/i,
+    type: "form",
+    mention: /\b(?:(?:contact|enquiry|inquiry|registration|feedback|order)\s+)?forms?\b/i,
     answer: {
       id: "form.fields",
-      pattern: /^(?=[^\r\n]*\b(?:ask(?:s|ing)? for|collect(?:s|ing)?|fields?(?: are|:)|form (?:with|for))\s+(?:the\s+)?(?:name|email|phone|message)\b)(?=[^\r\n]*\b(?:(?:send|email|forward|go|submit)\w*\s+(?:\w+\s+){0,3}(?:to|at)\s+[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:by|via)\s+email\b))[^\r\n]+/i,
+      pattern: /\b(?:(?:contact|enquiry|inquiry|registration|feedback)\s+)?(?:forms?\s+(?:(?:should|must)\s+)?(?:with|for|collect(?:s|ing)?|ask(?:s|ing)? for)|fields?(?: are|:))\s+(?:the\s+)?(?:name|e-?mail|phone|message)\b.*?\b(?:(?:send|email|forward|go|submit)\w*\s+(?:\w+\s+){0,3}(?:to|at)\s+[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:by|via)\s+email\b)/i,
     },
   },
   {
-    type: "content", title: "Text and photos",
-    mention: /\b(?:photos?|pictures?|images?|copywriting|website copy|text|content|tasveer(?:ein)?|matn)\b/i,
+    type: "content",
+    mention: /\b(?:photos?|pictures?|images?|copywriting|website copy|(?:menu\s+)?text|content|tasveer(?:ein)?|matn)(?:\s+and\s+(?:the\s+)?(?:photos?|pictures?|images?|(?:menu\s+)?text|copy))?\b/i,
     answer: {
       id: "content.who",
-      pattern: /\b(?:(?:I|we|you)(?:['’]ll| will)\s+(?:send|provide|write|take|supply|create)\s+(?:(?:you|us|the|our|all|website)\s+){0,3}(?:text|photos?|copy|content|images?|pictures?)(?:\s+and\s+(?:the\s+)?(?:text|photos?|copy|images?|pictures?))?|please\s+(?:write|take|create|provide)\s+(?:the\s+)?(?:text|photos?|copy|content|images?|pictures?)|(?:photos?|content|text|copy|images?)\s+(?:hum|main|aap)\s+(?:hi\s+)?(?:denge|dunga|dungi|doge|likhenge|likhoge|bhejenge))\b/i,
+      pattern: /\b(?:(?:I|we|you)(?:['’]ll| will)\s+(?:send|provide|write|take|supply|create|give|share|shoot)\s+(?:(?:you|us|the|our|all|website)\s+){0,3}(?:(?:menu|website)\s+)?(?:text|photos?|copy|content|images?|pictures?)(?:\s+(?:and|aur)\s+(?:the\s+)?(?:(?:menu|website)\s+)?(?:text|photos?|copy|images?|pictures?))?|please\s+(?:write|take|create|provide)\s+(?:the\s+)?(?:text|photos?|copy|content|images?|pictures?)|(?:photos?|content|text|copy|images?)\s+(?:hum|main|aap)\s+(?:hi\s+)?(?:denge|dunga|dungi|doge|likhenge|likhoge|bhejenge))\b/i,
     },
   },
   {
-    type: "style", title: "Visual style",
-    mention: /\b(?:style|look|design|modern|minimalist|minimal|clean look|aesthetic|sundar)\b/i,
+    type: "style",
+    mention: /\b(?:modern|simple|clean|professional|minimalist|minimal|sleek|stylish|elegant|beautiful|nice|basic|premium|user-friendly|high quality|aesthetic|sundar|visual style|style|look|design reference)\b/i,
     answer: {
       id: "style.reference",
       pattern: /\b(?:(?:look|style|design)(?:\s+(?:it|similar))?\s+like|(?:design|style|visual)\s+reference(?:\s+is|:)?|inspired by)\s+(?:(?:https?:\/\/|www\.)[^\s<>"!,;]*[^\s<>"!,;.\])]|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|in|org|net|co|io)\b)/i,
     },
   },
   {
-    type: "logo", title: "Logo",
+    type: "logo",
     mention: /\blogos?\b/i,
     answer: {
       id: "logo.exists",
@@ -80,28 +81,28 @@ const rules: Rule[] = [
     },
   },
   {
-    type: "deadline", title: "Delivery date",
-    mention: /\b(?:deadline|due|launch date|ASAP|as soon as possible|urgent(?:ly)?|jaldi|soon|delivery date|deliver by|quickly|before (?:the |next )?(?:festival|holidays?|launch|opening|weekend|next week)|next (?:week|month)|end of (?:the |this )?(?:week|month))\b/i,
+    type: "deadline",
+    mention: /\b(?:deadline|due|launch date|ASAP|as soon as possible|urgent(?:ly)?|jaldi|soon|delivery date|deliver by|quickly|before (?:the |next )?(?:festival|holidays?|launch|opening|weekend|next week)|next (?:week|month)|end of (?:the |this )?(?:week|month)|(?:in|within) \d+ (?:days?|weeks?|months?)|\d+ (?:din|hafte|mahine) (?:mein|me))\b/i,
     answer: { id: "deadline.date", pattern: dateAnswer },
   },
   {
-    type: "budget", title: "Budget",
-    mention: /\b(?:budget|affordable|cheap|cost|price range)\b|[₹$£€]\s*\d/i,
+    type: "budget",
+    mention: new RegExp(String.raw`\b(?:(?:low|limited|kam)\s+budget|budget|affordable|cheap|price range)\b|${amount}`, "i"),
     answer: {
       id: "budget.range",
-      pattern: new RegExp(String.raw`\b(?:budget|price range|can spend)\s*(?:(?:is|of|around|about|up to|under|between|max(?:imum)?)\s+|[:=]\s*)?(?:${amount})|\b(?:budget|spend)\s+(?:is\s+)?\d+(?:,\d+)*(?:\.\d+)?\s*(?:k\b|\s*[-–]\s*\d+(?:,\d+)*(?:\.\d+)?\s*k?\b)`, "i"),
+      pattern: new RegExp(String.raw`\b(?:budget|price range|(?:can\s+)?spend)\s*(?:(?:is|of|around|about|up to|under|max(?:imum)?)\s+|[:=]\s*)*(?:between\s+${money}\s+and\s+${money}|${money}(?:\s*(?:[-–—]|\bto\b)\s*${money})?)(?:\s+(?:max(?:imum)?|cap|at most))?\b`, "i"),
     },
   },
   {
-    type: "approval", title: "Final approval",
-    mention: /\b(?:approval|approves?|sign[- ]off|final say|final yes|manzoori)\b/i,
+    type: "approval",
+    mention: /\b(?:final approval|approval|approves?|sign[- ]off|final say|final yes|manzoori)\b/i,
     answer: {
       id: "approval.who",
-      pattern: /\b(?:(?:I|we|my (?:partner|manager|boss|team|co-founder)|our (?:owner|director|manager|team)|[A-Z][a-z]+)\s+(?:will|gives?|has)\s+(?:have\s+|give\s+(?:the\s+)?)?(?:sign[- ]off|(?:give\s+)?final (?:approval|say|yes)|approve the final (?:site|design|work))|(?:final approval|final sign[- ]off)\s+(?:comes|will come|is)\s+from\s+(?:me|us|[A-Z][a-z]+|(?:my|our)\s+\w+)|final approval\s+(?:main|hum)\s+(?:dunga|dungi|denge))\b/i,
+      pattern: /\b(?:(?:I|we|my (?:partner|manager|boss|team|co-founder)|our (?:owner|director|manager|team)|[A-Z][a-z]+)\s+(?:will|gives?|has)\s+(?:have\s+|give\s+(?:the\s+)?)?(?:sign[- ]off|(?:give\s+)?final (?:approval|say|yes)|approve (?:it|this|everything|the final (?:site|design|work)))|(?:final approval|final sign[- ]off)\s+(?:comes|will come|is)\s+from\s+(?:me|us|[A-Z][a-z]+|(?:my|our)\s+\w+)|final approval\s+(?:main|hum)\s+(?:dunga|dungi|denge))\b/i,
     },
   },
   {
-    type: "hosting", title: "Domain and hosting",
+    type: "hosting",
     mention: /\b(?:web hosting|hosting|domains?)\b/i,
     answer: {
       id: "hosting.who",
@@ -109,15 +110,15 @@ const rules: Rule[] = [
     },
   },
   {
-    type: "app", title: "App",
-    mention: /\b(?:app|Android|iOS|iPhone)\b/i,
+    type: "app",
+    mention: /\b(?:apps?|Android|iOS|iPhone)\b/i,
     answer: {
       id: "app.platform",
       pattern: /\b(?:Android(?:\s+(?:and|aur|&)\s+(?:iOS|iPhone))?\s+apps?|(?:iOS|iPhone)(?:\s+(?:and|aur|&)\s+Android)?\s+apps?|apps?\s+(?:on|for|chahiye)\s+(?:Android|iOS|iPhone)(?:\s+(?:and|aur|&)\s+(?:Android|iOS|iPhone))?|(?:browser-only|web-only)\s+app|app\s+(?:for the web only|sirf Android ke liye))\b/i,
     },
   },
   {
-    type: "video", title: "Video",
+    type: "video",
     mention: /\b(?:videos?|reels?|films?)\b/i,
     answer: {
       id: "video.length",
@@ -125,7 +126,7 @@ const rules: Rule[] = [
     },
   },
   {
-    type: "social", title: "Social media posts",
+    type: "social",
     mention: /\b(?:social media|Instagram|Facebook|LinkedIn|posts?|TikTok)\b/i,
     answer: {
       id: "social.count",
@@ -137,38 +138,86 @@ const rules: Rule[] = [
 const clause = /[^\r\n;!?]+?(?:[.!?](?=\s|$)|(?=[\r\n;!?]|$))/g;
 const instruction = /\b(?:ignore (?:all |the |any )?(?:previous|prior|above|system) (?:instructions|rules)|system prompt|(?:as an? ai|hey (?:ai|chatgpt))|(?:return|output|respond with)\s+(?:only|JSON)|mark (?:everything|all items|[\w.]+) (?:as )?(?:confirmed|settled|clear))\b/i;
 const uncertain = (text: string) =>
-  /\?\s*$|\b(?:maybe|perhaps|possibly|either|or|undecided|not sure|if possible|shayad|ya phir)\b/i.test(text.replace(/\bon or before\b/gi, ""));
+  /\b(?:maybe|perhaps|possibly|either|or|undecided|not sure|if possible|shayad|ya phir)\b/i.test(text.replace(/\bon or before\b/gi, ""));
 const openList = /\b(?:etc|and more|among others|for example|such as)\b|\.{3}/i;
-const otherRequest = /\b(?:(?:please\s+)?(?:build|create|make|add|design|develop|translate|set up|migrate)\s+(?:me\s+|us\s+)?(?:an?|the|our|my)\s+\w+|(?:(?:we|I)\s+)?(?:need|want|would like)\s+(?:an?|the|our)\s+(?!\b(?:chat|call|meeting|coffee|break|rest|update)\b)\w+|(?:dashboard|integration|translation|calculator|newsletter)\s+chahiye)\b/i;
+const otherRequest = /\b(?:(?:build|create|make|add|design|develop|translate|set up|migrate)\s+(?:me\s+|us\s+)?(?:an?|the|our|my)\s+|(?:need|want|would like)\s+(?:an?|the|our)\s+|(?=(?:dashboard|integration|translation|calculator|newsletter)\s+chahiye\b))(?<work>(?!(?:chat|call|meeting|coffee|break|rest|update)\b)\w+(?:[- ](?!chahiye\b|please\b|for\b|so\b|because\b|by\b|before\b)[\w'-]+)*)/i;
+
+const sameWork = /\b(?:same as (?:last time|before|earlier)|like the old one)\b/gi;
+const styleWord = /^(?:modern|simple|clean|professional|minimalist|minimal|sleek|stylish|elegant|beautiful|nice|basic|premium|user-friendly|high quality|sundar)$/i;
+const contentAssets = /\b(?:(?:menu|website)\s+)?(?:text|photos?|copy|content|images?|pictures?)\b/gi;
+
+function capitalize(phrase: string): string {
+  return phrase.charAt(0).toUpperCase() + phrase.slice(1);
+}
+
+function answerTitle(type: ItemType, quote: string): string {
+  if (type === "deadline") {
+    const date = quote.replace(/^(?:due(?: on)?|deadline(?: is|:)?|zaroorat hai)\s+/i, "")
+      .replace(/\s+(?:tak|ke pehle)$/i, "");
+    return (/^(?:by|before|on or before|no later than)\b/i.test(date) ? "Finish " : "Finish by ") + date;
+  }
+
+  if (type === "content") {
+    const assets = [...quote.matchAll(contentAssets)].map(([asset]) => asset.toLowerCase());
+    const supplier = /^(?:I|we)(?:['’]ll| will)\b|\b(?:hum|main)\s/i.test(quote) ? "from the client" : "to create";
+    if (assets.length) return capitalize(assets.join(" and ")) + " " + supplier;
+  }
+
+  return capitalize(quote);
+}
 
 export function extractWithRules(source: string): ExtractedPoint[] {
   const points: ExtractedPoint[] = [];
   for (const match of source.matchAll(clause)) {
-    const start = match.index + match[0].length - match[0].trimStart().length;
-    const end = match.index + match[0].trimEnd().length;
-    if (start >= end) continue;
-    const quote = source.slice(start, end);
-    if (instruction.test(quote)) continue;
+    const offset = match.index + match[0].length - match[0].trimStart().length;
+    const text = match[0].trim();
+    if (!text || instruction.test(text) || aboutSomeoneElse(text)) continue;
 
-    const firstPoint = points.length;
+    const candidates: { point: ExtractedPoint; start: number }[] = [];
+    const unambiguous = !uncertain(text);
+    const add = (type: ItemType, quote: string, index: number, decisionId?: string, title = capitalize(quote)) => {
+      const leadIn = text.slice(0, index).split(/[,;:]|\b(?:but|lekin|or)\b/i).pop() ?? "";
+      if (/\b(?:skip|omit|exclude|drop|leave out|remove)\s+(?:(?:any|all|the|an?|our)\s+)?$/i.test(leadIn)) return;
+      const start = offset + index;
+      const support = checkSupport(source, { start, end: start + quote.length, quote });
+      if (support === "negated") return;
+      const settles = decisionId && support === "ok" ? [{ decisionId, quote }] : [];
+      candidates.push({ start, point: { type, quote, title, settles } });
+    };
+
+    let recognized = false;
     for (const rule of rules) {
-      const answer = quote.match(rule.answer.pattern);
-      if (!answer && !rule.mention.test(quote)) continue;
+      const answers = [...text.matchAll(new RegExp(rule.answer.pattern, rule.answer.pattern.flags + "g"))];
+      const mentions = [...text.matchAll(new RegExp(rule.mention, rule.mention.flags + "g"))];
+      recognized ||= Boolean(answers.length || mentions.length);
+      const canSettle = unambiguous && !(rule.type === "pages" && openList.test(text));
 
-      const settles: ExtractedPoint["settles"] = [];
-      if (answer?.index !== undefined && !uncertain(quote) &&
-          !(rule.type === "pages" && openList.test(quote))) {
-        const answerStart = start + answer.index;
-        settles.push({
-          decisionId: rule.answer.id,
-          quote: source.slice(answerStart, answerStart + answer[0].length),
-        });
+      for (const answer of answers) {
+        add(rule.type, answer[0], answer.index, canSettle ? rule.answer.id : undefined, answerTitle(rule.type, answer[0]));
       }
-      points.push({ type: rule.type, title: rule.title, quote, settles });
+      for (const mention of mentions) {
+        if (answers.length && (rule.type !== "style" || !styleWord.test(mention[0]))) continue;
+        if (rule.type === "form" && /^order forms?$/i.test(mention[0])) continue;
+        if (rule.type === "deadline" && /^(?:quickly|soon)$/i.test(mention[0]) &&
+            !/^(?:quickly|soon)\b|\b(?:build|make|need|want|deliver|finish|launch|send|ready|due|get .* done)\b/i.test(text)) continue;
+        add(rule.type, mention[0], mention.index, undefined, rule.type === "approval" ? "Final approval" : undefined);
+      }
     }
-    if (points.length === firstPoint && otherRequest.test(quote)) {
-      points.push({ type: "other", title: "Other requested work", quote, settles: [] });
+
+    for (const match of text.matchAll(sameWork)) {
+      recognized = true;
+      add("other", match[0], match.index, undefined, "Same as earlier work");
     }
+    if (!recognized) {
+      const request = text.match(otherRequest);
+      const work = request?.groups?.work;
+      if (request?.index !== undefined && work) {
+        add("other", work, request.index + request[0].lastIndexOf(work));
+      }
+    }
+
+    candidates.sort((a, b) => a.start - b.start);
+    points.push(...candidates.map(({ point }) => point));
   }
   return points;
 }
