@@ -2,6 +2,7 @@ import { addUserItem, answerDecision, buildBrief, editItem, removeItem, withCond
 import { DECISIONS } from "../engine/decisions";
 import type { Brief, ExtractedPoint, ItemType } from "../engine/types";
 
+// The browser counts UTF-16 units with .length, while the server counts code points.
 export const MESSAGE_LIMIT = 6000;
 export const DRAFT_KEY = "briefready.draft.v1";
 
@@ -19,6 +20,9 @@ interface Draft {
   points: ExtractedPoint[] | null;
   edits: Edit[];
   reply: string | null;
+  mode?: "ai" | "rules";
+  reason?: string;
+  replyBasis?: string;
 }
 
 export interface State {
@@ -31,14 +35,18 @@ export interface State {
 
 export type Action = Edit
   | { type: "message"; value: string }
-  | { type: "read"; source: string; points: ExtractedPoint[]; mode?: "ai" | "rules" }
+  | { type: "read"; source: string; points: ExtractedPoint[]; mode?: Draft["mode"]; reason?: string }
   | { type: "reply"; value: string | null }
   | { type: "undo" }
   | { type: "new" };
 
 export function applyItemEdit(brief: Brief, edit: ItemEdit): Brief {
   switch (edit.type) {
-    case "rename": return editItem(brief, edit.id, { title: edit.title });
+    case "rename": {
+      if (brief.items.find(({ id }) => id === edit.id)?.title === edit.title) return brief;
+      const renamed = editItem(brief, edit.id, { title: edit.title });
+      return { ...renamed, items: renamed.items.map((item) => item.id === edit.id ? { ...item, renamed: true } : item) };
+    }
     case "remove": return removeItem(brief, edit.id);
     case "condition": return withCondition(brief, edit.id, edit.condition);
     case "add": return addUserItem(brief, edit.itemType, edit.title);
@@ -57,7 +65,14 @@ function openDraft(draft: Draft): State {
       else brief = applyItemEdit(brief, edit);
     }
   }
+  if (draft.reply !== null && draft.replyBasis === undefined && brief) {
+    draft = { ...draft, replyBasis: JSON.stringify(brief) };
+  }
   return { draft, brief, answers, previousDraft: null, notice: "" };
+}
+
+export function replyNeedsReview({ brief, draft }: State): boolean {
+  return brief !== null && draft.reply !== null && draft.replyBasis !== JSON.stringify(brief);
 }
 
 export function initialState(): State {
@@ -72,10 +87,10 @@ export function reducer(state: State, action: Action): State {
       return { ...state, draft: { ...draft, message: action.value } };
     case "read":
       if (brief || action.source !== draft.message || !action.source.trim() || action.source.length > MESSAGE_LIMIT) return state;
-      return { ...openDraft({ ...draft, points: action.points }), notice: action.mode === "ai" ? "Your brief is ready. AI read the message and our code checked every quote."
-        : "Your brief is ready. It was read by our own rules, without AI." };
+      return { ...openDraft({ ...draft, points: action.points, mode: action.mode, reason: action.reason }), notice: "Your brief is ready." };
     case "reply":
-      return { ...state, draft: { ...draft, reply: action.value } };
+      return { ...state, draft: { ...draft, reply: action.value,
+        replyBasis: action.value !== null && brief ? JSON.stringify(brief) : undefined } };
     case "new":
       return { ...initialState(), previousDraft: draft, notice: "Ready for a new message." };
     case "undo":
@@ -156,7 +171,10 @@ export function restoreDraft(raw: string | null): State {
         value.message.trim() && value.message.length <= MESSAGE_LIMIT)) &&
       Array.isArray(value.edits) && value.edits.every(edit) &&
       (value.reply === null || typeof value.reply === "string")) {
-      return openDraft({ message: value.message, points: value.points, edits: value.edits, reply: value.reply });
+      return openDraft({ message: value.message, points: value.points, edits: value.edits, reply: value.reply,
+        mode: value.mode === "ai" || value.mode === "rules" ? value.mode : undefined,
+        reason: typeof value.reason === "string" ? value.reason : undefined,
+        replyBasis: typeof value.replyBasis === "string" ? value.replyBasis : undefined });
     }
   } catch {
     return initialState();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractMessage } from "./extract";
-import { MESSAGE_LIMIT, initialState, reducer, restoreDraft } from "./state";
+import { MESSAGE_LIMIT, initialState, reducer, replyNeedsReview, restoreDraft } from "./state";
 
 async function draftWithItems() {
   const source = "We need a home, menu and contact page, plus online orders.";
@@ -36,7 +36,7 @@ describe("BriefReady state", () => {
     const state = await draftWithItems();
     const item = state.brief!.items.find(({ type }) => type === "pages")!;
     const renamed = reducer(state, { type: "rename", id: item.id, title: "Bakery pages" });
-    expect(renamed.brief?.items.find(({ id }) => id === item.id)).toEqual({ ...item, title: "Bakery pages" });
+    expect(renamed.brief?.items.find(({ id }) => id === item.id)).toEqual({ ...item, title: "Bakery pages", renamed: true });
     const removed = reducer(renamed, { type: "remove", id: item.id });
     expect(removed.brief?.items.some(({ id }) => id === item.id)).toBe(false);
     expect(reducer(removed, { type: "undo" }).brief).toEqual(renamed.brief);
@@ -59,9 +59,26 @@ describe("BriefReady state", () => {
     const handwritten = reducer(state, { type: "reply", value: "Thanks, let's talk." });
     const next = reducer(handwritten, { type: "add", itemType: "other", title: "Email setup" });
     expect(next.draft.reply).toBe(handwritten.draft.reply);
+    expect(replyNeedsReview(handwritten)).toBe(false);
+    expect(replyNeedsReview(next)).toBe(true);
+    expect(replyNeedsReview(restoreDraft(JSON.stringify(next.draft)))).toBe(true);
+    expect(replyNeedsReview(reducer(next, { type: "undo" }))).toBe(false);
+    expect(replyNeedsReview(reducer(next, { type: "reply", value: "Updated reply" }))).toBe(false);
     expect(reducer(next, { type: "undo" }).draft.reply).toBe(handwritten.draft.reply);
     expect(restoreDraft(JSON.stringify(next.draft))).toMatchObject({ draft: next.draft, brief: next.brief });
     expect(reducer(next, { type: "reply", value: null }).draft.reply).toBeNull();
+  });
+
+  it("persists reading mode and reason, and accepts an old draft with a hand-edited reply", () => {
+    const source = "Need a logo";
+    const start = reducer(initialState(), { type: "message", value: source });
+    const read = reducer(start, { type: "read", source, points: [], mode: "rules", reason: "you were offline" });
+    expect(restoreDraft(JSON.stringify(read.draft)).draft).toMatchObject({ mode: "rules", reason: "you were offline" });
+    const old = restoreDraft(JSON.stringify({ message: source, points: [], edits: [], reply: "Old reply" }));
+    expect(old.draft.reply).toBe("Old reply");
+    expect(old.draft.mode).toBeUndefined();
+    expect(replyNeedsReview(old)).toBe(false);
+    expect(replyNeedsReview(reducer(old, { type: "add", itemType: "other", title: "One page" }))).toBe(true);
   });
 
   it("clears the draft and restores it with undo", async () => {
@@ -78,9 +95,12 @@ describe("BriefReady state", () => {
   );
 
   it("keeps overlong text intact and rejects reading it", () => {
-    const value = "x".repeat(MESSAGE_LIMIT + 1);
+    const value = "😀".repeat(MESSAGE_LIMIT / 2) + "x";
     const state = reducer(initialState(), { type: "message", value });
     expect(state.draft.message).toBe(value);
     expect(reducer(state, { type: "read", source: value, points: [] }).brief).toBeNull();
+    const exact = value.slice(0, -1);
+    const atLimit = reducer(state, { type: "message", value: exact });
+    expect(reducer(atLimit, { type: "read", source: exact, points: [] }).brief).not.toBeNull();
   });
 });

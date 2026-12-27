@@ -55,6 +55,8 @@ function clientFacingTitle(title: string): string {
   return title.replace(/^(?:I|we)\b/i, "You").replace(/^(?:my|our)\b/i, "Your");
 }
 
+const titleKey = ({ title }: Item) => clientFacingTitle(title.trim()).toLowerCase();
+
 const lowerFirst = (title: string) => /^[A-Z][A-Z]/.test(title) ? title : title.charAt(0).toLowerCase() + title.slice(1);
 
 /** Photos and text the client sends are the client's job, not something the user includes. */
@@ -105,11 +107,11 @@ function renderReply(brief: Brief, format: Format): string {
     if (work === undefined) continue;
     if (suppliedByClient(item)) {
       theirs.add(text(item.origin === "client" && item.evidence.length ? lowerFirst(item.title.replace(/ from the client$/, "")) : "the text and photos"));
-      promisedTitles.add(item.title.trim().toLowerCase());
+      promisedTitles.add(titleKey(item));
       continue;
     }
     promised.add(work);
-    promisedTitles.add(item.title.trim().toLowerCase());
+    promisedTitles.add(titleKey(item));
   }
 
   // The brief keeps corrected evidence. The reply only asks about decisions that still affect the work.
@@ -122,7 +124,7 @@ function renderReply(brief: Brief, format: Format): string {
   const date = wantedDate(brief);
   const pending = new Set(brief.items.filter((item) =>
     item.label !== "missing" && (!notWork.has(item.type) || (item.type === "deadline" && !date)) && !superseded.has(item.id) &&
-    !promisedTitles.has(item.title.trim().toLowerCase()),
+    !promisedTitles.has(titleKey(item)),
   ).map(pendingTitle));
 
   const lines = promised.size
@@ -203,3 +205,82 @@ export const checklistText = (brief: Brief): string => renderChecklist(brief, "p
 export const replyMarkdown = (brief: Brief): string => renderReply(brief, "markdown");
 export const briefMarkdown = (brief: Brief): string => renderBrief(brief, "markdown");
 export const checklistMarkdown = (brief: Brief): string => renderChecklist(brief, "markdown");
+
+const monthNames = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+const months = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+const day = "(?:0?[1-9]|[12][0-9]|3[01])";
+const monthNumber = "(?:0?[1-9]|1[0-2])";
+const year = "[12][0-9]{3}";
+const ordinal = "(?:st|nd|rd|th)";
+const currency = "₹|inr|rs\\.?|[$€£]";
+const factPattern = new RegExp(
+  String.raw`(?<![\p{L}\p{N}])(?:` +
+  String.raw`(?<dmyDay>${day})(?:${ordinal}|\.)?[ \t]+(?<dmyMonth>${months})(?:\.?,?[ \t]+(?<dmyYear>${year}))?|` +
+  String.raw`(?<mdyMonth>${months})\.?[ \t]+(?<mdyDay>${day})${ordinal}?(?:,?[ \t]+(?<mdyYear>${year}))?|` +
+  String.raw`(?<isoYear>${year})-(?<isoMonth>${monthNumber})-(?<isoDay>${day})|` +
+  String.raw`(?<slashDay>${day})/(?<slashMonth>${monthNumber})(?:/(?<slashYear>${year}))?|` +
+  String.raw`(?:(?<prefix>${currency})[ \t]*)?(?<number>[+-]?\d+(?:,\d{2,3})*(?:\.\d+)?)(?<thousand>k)?(?<ordinal>${ordinal})?(?:[ \t]*(?<suffix>inr|rupees|rs\b))?` +
+  String.raw`)(?![\p{L}\p{N}])`, "giu",
+);
+const listMarker = new RegExp(String.raw`^[ \t]*(?:\d+[.)]|\(\d+\))[ \t]+(?![ \t]|(?:${months})\b)`, "gim");
+
+type Fact = { text: string; key: string; aliases?: string[]; fallback?: string };
+
+function numberValue(text: string, thousand: boolean): string {
+  const [whole, fraction = ""] = text.replaceAll(",", "").replace(/^\+/, "").split(".");
+  const integral = thousand ? whole + fraction.padEnd(3, "0").slice(0, 3) : whole!;
+  const decimal = (thousand ? fraction.slice(3) : fraction).replace(/0+$/, "");
+  return integral.replace(/^(-?)0+(?=\d)/, "$1") + (decimal ? "." + decimal : "");
+}
+
+function facts(text: string, reply = false): Fact[] {
+  const digits = text.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966));
+  const input = reply ? digits.replace(listMarker, (marker) => " ".repeat(marker.length)) : digits;
+  return Array.from(input.matchAll(factPattern), (match) => {
+    const groups = match.groups!;
+    const original = text.slice(match.index, match.index + match[0].length);
+    const day = groups.dmyDay ?? groups.mdyDay ?? groups.isoDay ?? groups.slashDay;
+    if (day) {
+      const name = groups.dmyMonth ?? groups.mdyMonth;
+      const month = name ? monthNames.indexOf(name.slice(0, 3).toLowerCase()) + 1 : Number(groups.isoMonth ?? groups.slashMonth);
+      const year = groups.dmyYear ?? groups.mdyYear ?? groups.isoYear ?? groups.slashYear;
+      const date = `date:${month}/${Number(day)}`;
+      return { text: original, key: year ? `${date}/${year}` : date, aliases: [date, `ordinal:${Number(day)}`] };
+    }
+    const value = numberValue(groups.number!, Boolean(groups.thousand));
+    const number = `number:${value}`;
+    const bare = `bare:${value}`;
+    const unit = groups.prefix ?? groups.suffix;
+    if (unit) {
+      const symbol = /^[$€£]$/.test(unit) ? unit : "₹";
+      return { text: original, key: `${symbol}${value}`, aliases: [number], fallback: bare };
+    }
+    if (groups.ordinal) return { text: original, key: `ordinal:${value}`, fallback: bare };
+    return { text: original, key: number, aliases: [bare] };
+  });
+}
+
+export function unsupportedFacts(brief: Brief & { recordedAnswers?: readonly (string | null)[] }, replyText: string): string[] {
+  const sources = [brief.source, ...(brief.recordedAnswers ?? [])];
+  for (const item of brief.items) {
+    if (item.origin === "user" || ("renamed" in item && item.renamed === true)) sources.push(item.title);
+    if (item.condition) sources.push(item.condition);
+    for (const answer of item.answers ?? []) sources.push(answer.text);
+  }
+
+  const supported = new Set<string>();
+  for (const source of sources) {
+    if (!source) continue;
+    for (const fact of facts(source)) {
+      supported.add(fact.key);
+      for (const alias of fact.aliases ?? []) supported.add(alias);
+    }
+  }
+  const unsupported = new Map<string, string>();
+  for (const { text, key, fallback } of facts(replyText, true)) {
+    if (!supported.has(key) && !(fallback && supported.has(fallback)) && !unsupported.has(key)) {
+      unsupported.set(key, text);
+    }
+  }
+  return [...unsupported.values()];
+}
