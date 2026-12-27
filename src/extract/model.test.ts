@@ -464,3 +464,14 @@ it("times out when a reply starts but its body never finishes", async () => {
   const extractor = createGeminiExtractor({ apiKey: "FAKE", timeoutMs: 30, fetch: async () => new Response(new ReadableStream({ start() {} })) });
   await expect(extractor.extract("Need a logo")).rejects.toMatchObject({ code: "timeout" });
 });
+
+it("skips the malformed-JSON retry with less than two seconds left", async () => {
+  let now = 0;
+  const fetch = vi.fn<FetchLike>(async () => {
+    now = 16_001;
+    return geminiOkResponse("not JSON");
+  });
+  const extractor = createGeminiExtractor({ apiKey: "key", now: () => now, fetch });
+  await expect(extractor.extract("Need a logo")).rejects.toMatchObject({ code: "bad-response" });
+  expect(fetch).toHaveBeenCalledOnce();
+});

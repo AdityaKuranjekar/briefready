@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PROMPT_VERSION } from "../extract/prompt";
+import { extractWithRules } from "../extract/rules";
 import { createMemoryCounter } from "./counter";
 import { handle, type Dependencies, type Env } from "./handle";
 
@@ -12,12 +14,19 @@ function upstream(points: unknown = [point]) {
   return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(points) }] } }] });
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((finish) => { resolve = finish; });
+  return { promise, resolve };
+}
+
 function setup(overrides: Partial<Dependencies> = {}, configuration: Env = env) {
   const fetch = vi.fn<NonNullable<Dependencies["fetch"]>>(async () => upstream());
   const deps: Dependencies = {
     counter: createMemoryCounter(),
     fetch,
     visitorKey: (request) => request.headers.get("test-visitor") ?? "visitor",
+    logger: vi.fn(),
     ...overrides,
   };
   return {
@@ -42,7 +51,10 @@ async function expectError(response: Response, status: number, code: string) {
   expect(raw).not.toContain(secret);
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("API routing and security", () => {
   it.each(["/api", "/api/", "/api/unknown", "/api/health/"])("returns 404 for %s without looking up assets", async (path) => {
@@ -78,7 +90,7 @@ describe("API routing and security", () => {
     const response = await app.post(undefined, { Origin: base, "Sec-Fetch-Site": "same-origin" });
     expect(response.status).toBe(200);
     expect(response.headers.has("access-control-allow-origin")).toBe(false);
-    expect(await response.json()).toEqual({ points: [point] });
+    expect(await response.json()).toEqual({ points: [point], model: "test-model", promptVersion: PROMPT_VERSION });
     const [url, init] = app.fetch.mock.calls[0]!;
     expect(String(url)).toContain("/models/test-model:generateContent");
     expect(new Headers(init?.headers).get("x-goog-api-key")).toBe(secret);
@@ -139,13 +151,17 @@ describe("JSON and text validation", () => {
     await expectError(await setup().post(body), 400, "invalid-text");
   });
 
-  it.each([1, 6000])("accepts %i characters and a JSON charset parameter", async (length) => {
+  it.each([1, 3000])("accepts %i emoji and a JSON charset parameter", async (length) => {
     const response = await setup().post(JSON.stringify({ text: "🙂".repeat(length) }), { "Content-Type": "Application/JSON; charset=UTF-8" });
     expect(response.status).toBe(200);
   });
 
   it("rejects 6001 characters", async () => {
     await expectError(await setup().post(JSON.stringify({ text: "a".repeat(6001) })), 400, "invalid-text");
+  });
+
+  it("rejects 6002 UTF-16 units even when there are only 3001 code points", async () => {
+    await expectError(await setup().post(JSON.stringify({ text: "\u{1f642}".repeat(3001) })), 400, "invalid-text");
   });
 
   it("accepts exactly 32 KiB", async () => {
@@ -184,10 +200,29 @@ describe("quota and upstream failures", () => {
     const app = setup({ now: () => now });
     const responses = await Promise.all(Array.from({ length: 11 }, () => app.post()));
     expect(responses.filter(({ status }) => status === 200)).toHaveLength(10);
-    await expectError(responses.find(({ status }) => status === 429)!, 429, "rate-limited");
+    await expectError(responses.find(({ status }) => status === 429)!, 429, "visitor-minute-limit");
     expect(app.fetch).toHaveBeenCalledTimes(10);
     expect((await app.post(undefined, { "test-visitor": "other" })).status).toBe(200);
     now = 60_000;
+    expect((await app.post()).status).toBe(200);
+  });
+
+  it("caps a visitor at 30 per UTC day before counting against the shared cap", async () => {
+    let now = 0;
+    const counter = createMemoryCounter();
+    const take = vi.spyOn(counter, "take");
+    const app = setup({ now: () => now, counter });
+    for (let minute = 0; minute < 3; minute++) {
+      now = minute * 60_000;
+      const responses = await Promise.all(Array.from({ length: 10 }, () => app.post()));
+      expect(responses.every(({ status }) => status === 200)).toBe(true);
+    }
+    now += 60_000;
+    await expectError(await app.post(), 429, "visitor-daily-limit");
+    expect(take.mock.calls.filter(([key]) => key === "daily")).toHaveLength(30);
+    expect(app.fetch).toHaveBeenCalledTimes(30);
+    expect((await app.post(undefined, { "test-visitor": "other" })).status).toBe(200);
+    now = 86_400_000;
     expect((await app.post()).status).toBe(200);
   });
 
@@ -197,7 +232,7 @@ describe("quota and upstream failures", () => {
     for (let i = 0; i < 500; i++) {
       expect((await app.post(undefined, { "test-visitor": String(i) })).status).toBe(200);
     }
-    await expectError(await app.post(undefined, { "test-visitor": "next" }), 429, "rate-limited");
+    await expectError(await app.post(undefined, { "test-visitor": "next" }), 429, "shared-daily-limit");
     expect(app.fetch).toHaveBeenCalledTimes(500);
     now++;
     expect((await app.post(undefined, { "test-visitor": "next" })).status).toBe(200);
@@ -236,5 +271,124 @@ describe("quota and upstream failures", () => {
   it("maps upstream aborts to a gateway timeout", async () => {
     const app = setup({ fetch: async () => { throw new DOMException(message + secret, "AbortError"); } });
     await expectError(await app.post(), 504, "timeout");
+  });
+});
+
+describe("extraction safeguards", () => {
+  it.each(["private@example.in", "+91 98765 43210", "1234 5678 9012", "ABCDE1234F"])("uses rules for detected personal data", async (value) => {
+    const text = `We need a website with home and contact pages. Reference ${value}.`;
+    const app = setup();
+    const response = await app.post(JSON.stringify({ text }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      points: extractWithRules(text), mode: "rules", problem: "privacy-blocked", model: "test-model", promptVersion: PROMPT_VERSION,
+    });
+    expect(app.fetch).not.toHaveBeenCalled();
+  });
+
+  it("accepts already-masked text, including placeholders with long numeric suffixes", async () => {
+    const text = "Send to [EMAIL_1] and call [PHONE_9876543210]. ID [AADHAAR_123456789012].";
+    const app = setup();
+    expect((await app.post(JSON.stringify({ text }))).status).toBe(200);
+    expect(app.fetch).toHaveBeenCalledOnce();
+    expect(app.fetch.mock.calls[0]?.[1]?.body).toContain(text);
+  });
+
+  it("returns rules at the original deadline when a retry ignores abort", async () => {
+    vi.useFakeTimers();
+    const text = "Need a website with home and contact pages.";
+    const logger = vi.fn<(line: string) => void>();
+    const first = deferred<Response>();
+    const firstStarted = deferred<void>();
+    const secondStarted = deferred<AbortSignal | null | undefined>();
+    const fetch = vi.fn<NonNullable<Dependencies["fetch"]>>()
+      .mockImplementationOnce(() => {
+        firstStarted.resolve();
+        return first.promise;
+      })
+      .mockImplementationOnce((_, init) => {
+        secondStarted.resolve(init?.signal);
+        return new Promise<Response>(() => {});
+      });
+    const result = setup({ fetch, logger, now: () => Date.now() }).post(JSON.stringify({ text }));
+    await firstStarted.promise;
+    await vi.advanceTimersByTimeAsync(16_000);
+    first.resolve(Response.json({ candidates: [{ content: { parts: [{ text: "invalid JSON" }] } }] }));
+    const signal = await secondStarted.promise;
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(signal?.aborted).toBe(false);
+    expect(logger).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signal?.aborted).toBe(true);
+    const response = await result;
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      points: extractWithRules(text), mode: "rules", problem: "timeout", model: "test-model", promptVersion: PROMPT_VERSION,
+    });
+    expect(logger).toHaveBeenCalledOnce();
+    expect(JSON.parse(logger.mock.calls[0]![0])).toMatchObject({ outcome: "timeout", attempts: 2, ms: 18_000 });
+  });
+
+  it("includes quota checks in the deadline and skips model work after expiry", async () => {
+    vi.useFakeTimers();
+    const text = "Need a website with home and contact pages.";
+    const started = deferred<void>();
+    const quota = deferred<boolean>();
+    const take = vi.fn(() => {
+      started.resolve();
+      return quota.promise;
+    });
+    const app = setup({ counter: { take } });
+    const result = app.post(JSON.stringify({ text }));
+    await started.promise;
+    await vi.advanceTimersByTimeAsync(18_000);
+    expect(await (await result).json()).toMatchObject({ points: extractWithRules(text), problem: "timeout" });
+    quota.resolve(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(take).toHaveBeenCalledOnce();
+    expect(app.fetch).not.toHaveBeenCalled();
+  });
+
+  it("cancels an in-flight model call on browser disconnect", async () => {
+    const client = new AbortController();
+    const started = deferred<AbortSignal | null | undefined>();
+    const fetch = vi.fn<NonNullable<Dependencies["fetch"]>>((_, init) => {
+      started.resolve(init?.signal);
+      return new Promise<Response>(() => {});
+    });
+    const result = setup({ fetch }).send("/api/extract", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: message }), signal: client.signal,
+    });
+    const signal = await started.promise;
+    client.abort();
+    await expectError(await result, 499, "client-disconnected");
+    expect(signal?.aborted).toBe(true);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("logs one JSON line with counts and no request or model text", async () => {
+    const text = "Jamboree quartz veldspar";
+    const ip = "192.0.2.30";
+    const logger = vi.fn<(line: string) => void>();
+    const fetch = async () => upstream([
+      { ...point, title: "UnlistedTitle", quote: text },
+      { ...point, type: "UnlistedType", quote: "UnlistedQuote" },
+      { ...point, type: "UnlistedType" },
+    ]);
+    const app = setup({ fetch, logger });
+    expect((await app.post(JSON.stringify({ text }), { "test-visitor": ip })).status).toBe(200);
+    expect(logger).toHaveBeenCalledOnce();
+    const line = logger.mock.calls[0]![0];
+    expect(JSON.parse(line)).toEqual({
+      requestId: expect.any(String), outcome: "ok", ms: expect.any(Number), attempts: 1,
+      characters: text.length, pointsKept: 1, pointsDropped: { "invalid-type": 2 },
+      model: "test-model", promptVersion: PROMPT_VERSION,
+    });
+    for (const value of [...text.split(" "), ip, secret, "UnlistedTitle", "UnlistedType", "UnlistedQuote"]) {
+      expect(line).not.toContain(value);
+    }
+    await app.post("broken");
+    expect(logger).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(logger.mock.calls[1]![0])).toMatchObject({ outcome: "invalid-json", attempts: 0, characters: 0 });
   });
 });
