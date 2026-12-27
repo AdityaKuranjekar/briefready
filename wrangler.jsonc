@@ -2,10 +2,15 @@
   "name": "briefready",
   "main": "src/server/worker.ts",
   "compatibility_date": "2026-12-27",
+  // Old versions must not stay reachable on their own preview addresses.
+  "preview_urls": false,
+  // Keep the Worker's own content-free log line. Cloudflare's per-request log can hold addresses, so it is off.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": true
+    // Pages and fonts skip the Worker; their headers come from public/_headers.
+    "run_worker_first": ["/api", "/api/*"]
   },
   "durable_objects": {
     "bindings": [{ "name": "COUNTERS", "class_name": "FixedWindowCounter" }]

@@ -77,7 +77,8 @@ interface RequestLog {
   promptVersion: string;
 }
 
-const securityHeaders = {
+// Files served without the Worker get the same list from public/_headers; a test keeps the two equal.
+export const securityHeaders = {
   "Content-Security-Policy": [
     "default-src 'none'", "script-src 'self'", "style-src 'self'",
     "font-src 'self'", "img-src 'self'", "connect-src 'self'",
@@ -86,8 +87,10 @@ const securityHeaders = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
   "Cross-Origin-Resource-Policy": "same-origin",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Strict-Transport-Security": "max-age=31536000",
 };
 
 function json(body: object, status = 200, headers?: HeadersInit): Response {
@@ -201,6 +204,7 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
 
   const metadata = { model: log.model, promptVersion: log.promptVersion };
   let source: string | undefined;
+  let slot: number | undefined;
   function fallback(text: string, problem: RulesProblem): Response {
     const view = messageView(text);
     const points = view.blocked ? [] : extractWithRules(view.text);
@@ -245,6 +249,7 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
       const sharedAllowed = await deps.counter.take("daily", day, DAILY_CAP, day + DAY);
       checkBudget(budget);
       if (!sharedAllowed) return error(log, "shared-daily-limit");
+      slot = day;
 
       let usage: Usage | undefined;
       const extractor = createGeminiExtractor({
@@ -276,6 +281,10 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
     });
   } catch (cause) {
     if (cause instanceof ExtractionDeadlineError && source !== undefined) return fallback(source, "timeout");
+    // Refused for money before any AI call, so the shared slot goes back to the next visitor.
+    if (cause instanceof SpendError && slot !== undefined && !log.attempts) {
+      await deps.counter.take("daily", slot, DAILY_CAP, slot + DAY, -1).catch(() => {});
+    }
     if (cause instanceof SpendError && source !== undefined) return fallback(source, cause.reason);
     return error(log, cause instanceof ExtractionError ? cause.code : "unavailable");
   }

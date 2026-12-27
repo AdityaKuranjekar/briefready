@@ -271,6 +271,14 @@ describe("quota and upstream failures", () => {
     expect((await app.post(undefined, { "test-visitor": "next" })).status).toBe(200);
   });
 
+  it("gives the shared slot back when the budget refuses the read", async () => {
+    const counter = createMemoryCounter();
+    const app = setup({ counter, now: () => 0 }, { GEMINI_API_KEY: secret, AI_DAILY_BUDGET_USD: "0" });
+    expect(await (await app.post()).json()).toMatchObject({ mode: "rules", problem: "spend-ceiling" });
+    expect(app.fetch).not.toHaveBeenCalled();
+    expect(await counter.read!("daily", 0)).toBe(0);
+  });
+
   it("says AI is not set up without a key", async () => {
     const app = setup({}, {});
     await expectError(await app.post(), 503, "not-set-up");

@@ -11,8 +11,8 @@ registerHooks({
     return next(specifier, context);
   },
   load(url, context, next) {
-    // The counter also has a TypeScript parameter property, which needs transformation.
-    if (url === new URL("../src/server/counter.ts", import.meta.url).href) {
+    // Some source files use TypeScript parameter properties, which need transformation.
+    if (url.startsWith(new URL("../src/", import.meta.url).href) && url.endsWith(".ts")) {
       const source = stripTypeScriptTypes(readFileSync(new URL(url), "utf8"), { mode: "transform" });
       return { format: "module", source, shortCircuit: true };
     }
