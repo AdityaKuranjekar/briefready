@@ -10,6 +10,11 @@ const reasons: ReadonlyMap<string, string> = new Map([
   [serverProblems.notSetUp, "AI isn't set up here"],
   [serverProblems.limit, "the reading limit was reached"],
   [serverProblems.timeout, tooSlow],
+  ["timeout", tooSlow],
+  ["privacy-blocked", "the server detected private details"],
+  ["visitor-minute-limit", "you read several messages quickly; wait a minute for AI"],
+  ["visitor-daily-limit", "today's AI readings for you are used up"],
+  ["shared-daily-limit", "today's shared AI readings are used up"],
   ["The model found nothing; used local rules.", "AI found no usable points"],
 ]);
 

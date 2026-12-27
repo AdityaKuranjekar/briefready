@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PROMPT_VERSION } from "../extract/prompt";
 import { extractWithRules } from "../extract/rules";
+import { mask } from "../privacy/mask";
 import { createMemoryCounter } from "./counter";
 import { handle, type Dependencies, type Env } from "./handle";
 
@@ -35,7 +36,7 @@ function setup(overrides: Partial<Dependencies> = {}, configuration: Env = env) 
     post: (body = JSON.stringify({ text: message }), headers: Record<string, string> = {}) =>
       handle(new Request(base + "/api/extract", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...headers },
+        headers: { Origin: base, "Content-Type": "application/json", ...headers },
         body,
       }), configuration, deps),
   };
@@ -97,6 +98,17 @@ describe("API routing and security", () => {
     expect(String(init?.body)).toContain(message);
   });
 
+  it("rejects a POST without Origin even when Sec-Fetch-Site says same-origin", async () => {
+    const app = setup();
+    const response = await app.send("/api/extract", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin" },
+      body: JSON.stringify({ text: message }),
+    });
+    await expectError(response, 403, "forbidden-origin");
+    expect(app.fetch).not.toHaveBeenCalled();
+  });
+
   it.each([
     [env, true],
     [{}, false],
@@ -131,7 +143,7 @@ describe("JSON and text validation", () => {
   });
 
   it("rejects a missing Content-Type", async () => {
-    await expectError(await setup().send("/api/extract", { method: "POST" }), 415, "unsupported-media-type");
+    await expectError(await setup().send("/api/extract", { method: "POST", headers: { Origin: base } }), 415, "unsupported-media-type");
   });
 
   it.each(["", "{bad", '{"text":"unterminated'])("rejects malformed or empty JSON (%j)", async (body) => {
@@ -141,7 +153,7 @@ describe("JSON and text validation", () => {
   it("rejects invalid UTF-8", async () => {
     const response = await setup().send("/api/extract", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { Origin: base, "Content-Type": "application/json" },
       body: new Uint8Array([0xff]),
     });
     await expectError(response, 400, "invalid-json");
@@ -156,12 +168,20 @@ describe("JSON and text validation", () => {
     expect(response.status).toBe(200);
   });
 
-  it("rejects 6001 characters", async () => {
-    await expectError(await setup().post(JSON.stringify({ text: "a".repeat(6001) })), 400, "invalid-text");
+  it("accepts a 6000-unit browser message that grows after masking short emails", async () => {
+    const emails = Array.from({ length: 200 }, (_, index) => `${index.toString(36)}@b.co`).join(" ");
+    const source = emails.padEnd(6000, " ");
+    const { text } = mask(source);
+    expect(text.length).toBeGreaterThan(6000);
+    expect((await setup().post(JSON.stringify({ text }))).status).toBe(200);
   });
 
-  it("rejects 6002 UTF-16 units even when there are only 3001 code points", async () => {
-    await expectError(await setup().post(JSON.stringify({ text: "\u{1f642}".repeat(3001) })), 400, "invalid-text");
+  it("accepts exactly 9000 UTF-16 units", async () => {
+    expect((await setup().post(JSON.stringify({ text: "\u{1f642}".repeat(4500) }))).status).toBe(200);
+  });
+
+  it("rejects 9001 UTF-16 units even when there are only 4501 code points", async () => {
+    await expectError(await setup().post(JSON.stringify({ text: "\u{1f642}".repeat(4500) + "a" })), 400, "invalid-text");
   });
 
   it("accepts exactly 32 KiB", async () => {
@@ -184,7 +204,7 @@ describe("JSON and text validation", () => {
     });
     const init = {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Content-Length": "1" },
+      headers: { Origin: base, "Content-Type": "application/json", "Content-Length": "1" },
       body,
       duplex: "half",
     };
@@ -195,6 +215,19 @@ describe("JSON and text validation", () => {
 });
 
 describe("quota and upstream failures", () => {
+  it.each([
+    ["2001:DB8:1::1", "2001:0db8:0001:0000:abcd:0:0:1", "2001:db8:1:1::1"],
+    ["192.0.2.30", "::FFFF:192.0.2.30", "192.0.2.31"],
+    ["0:0:0:0:0:ffff:c000:021e", "::ffff:192.0.2.30", "::ffff:c000:21f"],
+  ])("shares the visitor quota for %s and %s while allowing %s", async (first, second, other) => {
+    const app = setup({ now: () => 0 });
+    const post = (ip: string) => app.post(undefined, { "test-visitor": ip });
+    const responses = await Promise.all(Array.from({ length: 10 }, () => post(first)));
+    expect(responses.every(({ status }) => status === 200)).toBe(true);
+    await expectError(await post(second), 429, "visitor-minute-limit");
+    expect((await post(other)).status).toBe(200);
+  });
+
   it("enforces a concurrent per-visitor cap and resets on the next minute", async () => {
     let now = 0;
     const app = setup({ now: () => now });
@@ -357,7 +390,7 @@ describe("extraction safeguards", () => {
       return new Promise<Response>(() => {});
     });
     const result = setup({ fetch }).send("/api/extract", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: message }), signal: client.signal,
+      method: "POST", headers: { Origin: base, "Content-Type": "application/json" }, body: JSON.stringify({ text: message }), signal: client.signal,
     });
     const signal = await started.promise;
     client.abort();
