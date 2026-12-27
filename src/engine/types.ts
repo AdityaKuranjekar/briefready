@@ -49,7 +49,7 @@ export interface Item {
 }
 
 export interface Question extends Decision { itemIds: string[] }
-export interface RejectedPoint { point: ExtractedPoint; reason: "quote-not-found" | "negated" }
+export interface RejectedPoint { point: ExtractedPoint; reason: "quote-not-found" | "negated" | "client-does-it" }
 
 export interface Brief {
   source: string;

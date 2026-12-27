@@ -1,3 +1,4 @@
+import { sentences } from "./engine/support";
 import type { Brief, Item, Label } from "./engine/types";
 
 type Format = "plain" | "markdown";
@@ -77,6 +78,9 @@ function wantedDate(brief: Brief): string | undefined {
   const dates = brief.items.filter((item) => item.type === "deadline" && !item.condition && (item.label === "confirmed" || item.answers?.length));
   if (dates.length !== 1) return undefined;
   const [item] = dates;
+  // Two dates in one breath, or a date for paying you, is not a delivery date.
+  const said = sentences(brief.source).find((part) => item!.evidence.some((quote) => quote.start < part.end && part.start < quote.end))?.quote ?? "";
+  if ((said.match(new RegExp(statedDate.source, "giu")) ?? []).length > 1) return undefined;
   const answer = item!.answers?.[0]?.text;
   if (answer) return /^(?:by|before|on|in|within|after)\b/i.test(answer) ? lowerFirst(answer) : "by " + answer;
   return /^Finish /.test(item!.title) ? item!.title.replace(/^Finish /, "") : lowerFirst(statedDate.exec(item!.evidence[0]?.quote ?? "")?.[0] ?? "") || undefined;
@@ -103,6 +107,7 @@ function pendingTitle({ title, type }: Item): string {
   if (/^[A-Z][A-Z]|^(?:Android|iPhone|iOS|WhatsApp|Instagram|Facebook|LinkedIn|TikTok|PayPal|Razorpay|Stripe)\b/.test(title)) {
     return title;
   }
+  if (/^(?:hosting|domain|website|app|content|logo|(?:contact|order|booking|enquiry) form)$/i.test(title)) return "the " + title.toLowerCase();
   return title.charAt(0).toLowerCase() + title.slice(1);
 }
 

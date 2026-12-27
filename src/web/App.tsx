@@ -429,7 +429,7 @@ export function App() {
         requestFocus(`item-${ids[0]}`);
       }} />
       <section className="work" aria-labelledby="work-title">
-        <Work brief={brief}>{asks.length ? asks.length === 1 ? "Ask one thing before you price this" : `Ask ${asks.length} things before you price this`
+        <Work brief={brief}>{asks.length ? asks.length === 1 ? "One thing worth asking first" : `${asks.length} things worth asking first`
           : waiting.length ? "A few parts are still open" : "All measured. You can price this now"}</Work>
         {ordered.length > 0 && <><h3 className="group" id="waiting-title">Ask first</h3>
           <ul aria-labelledby="waiting-title">{ordered.map(row)}</ul></>}
@@ -441,7 +441,7 @@ export function App() {
           <ul>{brief.rejected.map(({ point, reason }, index) => <li key={index}>
             <strong>{point.title}</strong>
             <p className="fine">“{point.quote}”</p>
-            <p>{reason === "quote-not-found" ? "These words are not in their message" : "They said no to this"}</p>
+            <p>{reason === "quote-not-found" ? "These words are not in their message" : reason === "client-does-it" ? "They will do this themselves" : "They said no to this"}</p>
           </li>)}</ul>
         </details>}
         {adding ? <form className="edit-form" onSubmit={add}>

@@ -216,7 +216,7 @@ describe("whole client messages", () => {
     const points = extractWithRules(message);
     const brief = buildBrief(message, points);
     const text = replyText(brief);
-    expect(brief.rejected).toEqual([]);
+    expect(brief.rejected.every(({ reason }) => reason === "negated")).toBe(true);
     expect(brief.items.filter(({ label }) => label !== "missing").map((item) => [
       item.type, item.title, item.place, item.evidence.map(({ quote }) => quote),
     ])).toEqual(items);

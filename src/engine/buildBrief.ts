@@ -1,6 +1,6 @@
 import { ALWAYS_NEEDED, ANSWERS, DECISIONS, ONE_ITEM, SINGLE_VALUE, decisionsFor } from "./decisions";
 import { locateAll, locateQuote } from "./quote";
-import { checkSupport, overlaps, sentences } from "./support";
+import { checkSupport, clientDoesIt, overlaps, sentences } from "./support";
 import type { Brief, ExtractedPoint, Item, ItemType, RejectedPoint, Span } from "./types";
 
 const vague = ["modern", "simple", "clean", "asap", "quickly", "soon", "reasonable", "nice", "professional",
@@ -47,6 +47,7 @@ function assess(source: string, point: ExtractedPoint): Candidate | RejectedPoin
   if (!span) return { point, reason: "quote-not-found" };
   const support = checkSupport(source, span);
   if (support === "negated") return { point, reason: "negated" };
+  if (clientDoesIt(source, span, point.type)) return { point, reason: "client-does-it" };
 
   const vagueWords = vagueSpans(span);
   const candidate: Candidate = { point, span, evidence: [span], vagueWords, settled: [] };
