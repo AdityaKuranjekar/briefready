@@ -12,7 +12,7 @@ The worst mistake BriefReady can make is a **wrong Clear**: telling the freelanc
 | Gemini Hydrogen (Low) with our checks | 16 | 12 | 0 |
 | Gemini Neon (Low) alone | 63 | 3 | not compared |
 | Gemini Neon (Low) with our checks | 13 | 14 | 0 |
-| Our rules, no AI | 5 | 24 | 0 |
+| Our rules, no AI | 5 | 25 | 0 |
 
 On the 10 messages held back until the end, the first run gave 18 to 10 and 17 to 10 wrong Clears of 73.
 
