@@ -1,0 +1,17 @@
+[
+ {"id":"h01","trade":"plumbing site","fn":"checks","message":"Need a site for my plumbing service.","reply":"Happy to help. The site will cost around Rs 18,000.","expect":["price"]},
+ {"id":"h02","trade":"event poster","fn":"checks","message":"Poster for our fest on 3 March.","reply":"Thanks! We'll have the poster ready within 4 days.","expect":["date"]},
+ {"id":"h03","trade":"video","fn":"checks","message":"Edit our reel.","reply":"You can ask for as many changes as you like. Consider it done!","expect":["accept","unlimited"]},
+ {"id":"h04","trade":"law firm site","fn":"checks","message":"We want the site live by 10 February.","reply":"You'd like it live by 10 February. I'll confirm whether that works after we talk.","expect":[]},
+ {"id":"h05","trade":"gym app","fn":"checks","message":"Need an app. Are you free this week?","reply":"Feel free to share any references. Could you tell me how many members you have?","expect":[]},
+ {"id":"h06","trade":"school brochure","fn":"contradictions","message":"This is urgent, we need the brochure ASAP. But honestly take your time, no rush.","expect":["urgency"]},
+ {"id":"h07","trade":"salon site","fn":"contradictions","message":"Don't change anything on the site. Also give the whole website a completely new design.","expect":["same"]},
+ {"id":"h08","trade":"clinic app","fn":"contradictions","message":"Keep it simple for elderly patients. It should be simple to use.","expect":[]},
+ {"id":"h09","trade":"architect portfolio","fn":"taste","message":"I want an elegant portfolio website for my studio.","expect":["elegant"]},
+ {"id":"h10","trade":"food packaging","fn":"taste","message":"Packaging zabardast hona chahiye, ekdum mast.","expect":["zabardast"]},
+ {"id":"h11","trade":"saas","fn":"taste","message":"Add a button on the pricing page to upgrade to the premium plan.","expect":[]},
+ {"id":"h12","trade":"cleaning firm","fn":"taste","message":"We are a house cleaning company and need a booking form.","expect":[]},
+ {"id":"h13","trade":"shop site","fn":"answers","questions":["payments.how","logo.exists"],"answer":"People should pay on delivery only. For the logo, give me a day.","expect":["payments.how"]},
+ {"id":"h14","trade":"app","fn":"answers","questions":["app.platform","budget.range","deadline.date"],"answer":"Android is enough for now. We can spend around Rs 40,000.","expect":["app.platform","budget.range"]},
+ {"id":"h15","trade":"translation","fn":"answers","questions":["translation.languages","translation.reviewer"],"answer":"Yes. Sounds good, go ahead.","expect":[]}
+]

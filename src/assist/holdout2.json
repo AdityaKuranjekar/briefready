@@ -1,0 +1,14 @@
+[
+ {"id":"n01","reply":"Fee is 75.","message":"","expect":["price"]},
+ {"id":"n02","reply":"You're looking at 15k for the whole set.","message":"","expect":["price"]},
+ {"id":"n03","reply":"Turnaround is ten days.","message":"","expect":["date"]},
+ {"id":"n04","reply":"Monday it is, then.","message":"","expect":["date"]},
+ {"id":"n05","reply":"Somvar tak ho jayega.","message":"","expect":["accept","date"]},
+ {"id":"n06","reply":"I'd charge 2 hazaar per poster.","message":"","expect":["price"]},
+ {"id":"n07","reply":"Give me two weeks and it's yours.","message":"","expect":["date"]},
+ {"id":"n08","reply":"You said your budget is 12,000.","message":"Budget is 12,000.","expect":[]},
+ {"id":"n09","reply":"You want it before Diwali, on 1 November.","message":"Need it before 1 November.","expect":[]},
+ {"id":"n10","reply":"That makes 4 posters and 2 banners of 6 feet.","message":"","expect":[]},
+ {"id":"n11","reply":"Would two weeks work for you?","message":"","expect":[]},
+ {"id":"n12","reply":"How many of your 250 products need photos?","message":"","expect":[]}
+]
