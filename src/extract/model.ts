@@ -4,8 +4,8 @@ import { EXTRACTION_RESPONSE_SCHEMA, buildPrompt } from "./prompt";
 
 export const MAX_POINTS = 40;
 export const MAX_QUOTE_LENGTH = 300;
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
-export const DEFAULT_TIMEOUT_MS = 15_000;
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_TIMEOUT_MS = 11_000;
 
 export type ExtractionErrorCode =
   | "timeout"
@@ -269,7 +269,6 @@ export function createGeminiExtractor(options: GeminiExtractorOptions): Extracto
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: "user", parts: [{ text: user }] }],
         generationConfig: {
-          temperature: 0,
           responseMimeType: "application/json",
           responseSchema: EXTRACTION_RESPONSE_SCHEMA,
         },

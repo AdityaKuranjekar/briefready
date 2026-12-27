@@ -6,9 +6,9 @@ import { replyText } from "./reply";
 
 type ExpectedItem = [type: ItemType, title: string, place: Place, quotes: string[]];
 
-const include = "Thanks for your message! From what you wrote, I can include:";
+const include = "Thanks for your message! This part is clear to me:";
 const clarify = "Thanks for your message! I want to be sure I understand before I give you a price.";
-const threeQuestions = "To give you a price and a date, three quick questions:";
+const threeQuestions = "Three quick questions:";
 const contentQuestion = "Who will give the text and photos? (I will send them / Please make them / something else / not sure)";
 const approvalQuestion = "Who gives the final yes? (I do / I decide with others / something else / not sure)";
 const deadlineQuestion = "What date do you need it by?";
@@ -35,11 +35,11 @@ const scenarios: Scenario[] = [
     reply: [
       include,
       "- Home, menu and contact page",
-      "- Photos and menu text from the client",
       "",
-      "Not included yet: online orders and delivery before 15 February.",
-      "",
-      "To give you a price and a date, two quick questions:",
+      "You will send photos and menu text.",
+      "You would like it before 15 February. I will confirm the date with the price.", "",
+      "Still open before I can price it: online orders.",
+      "Two quick questions:",
       "1. " + orderingQuestion,
       "2. " + approvalQuestion,
     ],
@@ -53,7 +53,7 @@ const scenarios: Scenario[] = [
       ["deadline", "Quickly", "waiting", ["quickly"]],
     ],
     reply: [
-      clarify, "", "Not included yet: modern styling, website and a quick turnaround.", "", threeQuestions,
+      clarify, "", "Still open before I can price it: modern styling, website and a quick turnaround.", threeQuestions,
       "1. " + pagesQuestion,
       "2. " + contentQuestion,
       "3. Which website do you like the look of?",
@@ -68,8 +68,8 @@ const scenarios: Scenario[] = [
       ["ordering", "WhatsApp pe order", "clear", ["WhatsApp pe order"]],
     ],
     reply: [
-      include, "- One-page website", "- Photos from the client", "- WhatsApp pe order", "",
-      "To give you a price and a date, two quick questions:", "1. " + deadlineQuestion, "2. " + approvalQuestion,
+      include, "- One-page website", "- WhatsApp pe order", "", "You will send photos.", "",
+      "Two quick questions:", "1. " + deadlineQuestion, "2. " + approvalQuestion,
     ],
   },
   {
@@ -93,7 +93,7 @@ const scenarios: Scenario[] = [
       ["payments", "UPI", "clear", ["UPI"]],
     ],
     reply: [
-      include, "- UPI", "", "Not included yet: Android app.", "", threeQuestions,
+      include, "- UPI", "", "Still open before I can price it: Android app.", threeQuestions,
       "1. What should people be able to do in the app?",
       "2. " + contentQuestion, "3. " + deadlineQuestion,
     ],
@@ -146,7 +146,8 @@ const scenarios: Scenario[] = [
     ],
     reply: [
       include, "- Home, about and contact pages", "- Orders on WhatsApp",
-      "- Photos and menu text from the client", "- Finish before 15 February",
+      "", "You will send photos and menu text.",
+      "You would like it before 15 February. I will confirm the date with the price.",
     ],
   },
   {

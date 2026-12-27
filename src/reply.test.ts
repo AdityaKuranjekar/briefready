@@ -1,3 +1,5 @@
+import { buildBrief } from "./engine/buildBrief";
+import { extractWithRules } from "./extract/rules";
 import { describe, expect, it } from "vitest";
 import type { Brief, Item, Question } from "./engine/types";
 import { briefMarkdown, briefText, checklistMarkdown, checklistText, replyMarkdown, replyText } from "./reply";
@@ -53,9 +55,9 @@ describe("reply formats", () => {
   it("thanks the client and describes what is included and pending", () => {
     const reply = replyText(fixture());
     expect(reply).toMatch(/^Thanks/);
-    expect(reply).toContain("From what you wrote, I can include:\n- Home and menu pages");
+    expect(reply).toContain("This part is clear to me:\n- Home and menu pages");
     expect(reply).toContain("Included as client-supplied photos only; anything else quoted separately");
-    expect(reply).toContain("Not included yet: online orders.");
+    expect(reply).toContain("Still open before I can price it: online orders.");
     expect(reply).toContain("1. How should customers order? (WhatsApp / Order form / something else / not sure)");
     expect(reply).not.toContain("What date do you need it by?");
   });
@@ -72,7 +74,7 @@ describe("reply formats", () => {
   it("keeps the same title out of pending when it is already included", () => {
     const brief = fixture();
     brief.items.push(item({ id: "duplicate", title: "home and menu pages", place: "waiting" }));
-    expect(replyText(brief)).toContain("Not included yet: online orders.");
+    expect(replyText(brief)).toContain("Still open before I can price it: online orders.");
   });
 
   it("groups the brief and includes the evidence, conditions and decision questions", () => {
@@ -109,7 +111,7 @@ describe("reply formats", () => {
 
   it("renders headings, lists and interactive Markdown task syntax", () => {
     const brief = fixture();
-    expect(replyMarkdown(brief)).toContain("From what you wrote, I can include:\n- Home and menu pages");
+    expect(replyMarkdown(brief)).toContain("This part is clear to me:\n- Home and menu pages");
     expect(briefMarkdown(brief)).toContain("## Missing\n- Delivery date");
     expect(checklistMarkdown(brief)).toContain("- [ ] Home and menu pages");
     expect(checklistMarkdown(brief)).toContain("## Not started until answered\n- Online orders");
@@ -136,7 +138,7 @@ describe("reply formats", () => {
   it("treats a clear-if item with a blank condition as pending", () => {
     const brief = fixture();
     brief.items = [item({ place: "clear-if", condition: " " })];
-    expect(replyText(brief)).toContain("Not included yet: home and menu pages.");
+    expect(replyText(brief)).toContain("Still open before I can price it: home and menu pages.");
     expect(checklistText(brief)).toBe("Not started until answered\n- Home and menu pages");
   });
 
@@ -148,5 +150,23 @@ describe("reply formats", () => {
     expect(briefMarkdown(brief)).toContain("## Confirmed");
     expect(checklistText(brief)).toBe("");
     expect(checklistMarkdown(brief)).toBe("");
+  });
+});
+
+describe("what the reply may not promise", () => {
+  const reply = (message: string) => replyText(buildBrief(message, extractWithRules(message)));
+  it("repeats a clear date as a wish and never as included work", () => {
+    const text = reply("Need home and contact pages. I will send photos and text. Orders on WhatsApp. Finish before 15 February.");
+    expect(text).toContain("You would like it before 15 February. I will confirm the date with the price.");
+    expect(text).not.toMatch(/^- .*15 February/m);
+  });
+  it("puts the client's photos on the client's side", () => {
+    const text = reply("Need home and contact pages. I will send photos and menu text.");
+    expect(text).toContain("You will send photos and menu text.");
+    expect(text).not.toMatch(/^- .*photos/im);
+  });
+  it("asks about two different dates instead of choosing one", () => {
+    const text = reply("Need home and contact pages. Finish before 15 February. Must be live by 1 February.");
+    expect(text).not.toContain("You would like it");
   });
 });

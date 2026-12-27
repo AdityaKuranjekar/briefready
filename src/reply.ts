@@ -8,7 +8,7 @@ function markdown(value: string): string {
 }
 
 /** Facts about the project, not work to promise: "I can include: Budget 5000" would read as agreeing to a price. */
-const notWork = new Set<Item["type"]>(["budget", "approval"]);
+const notWork = new Set<Item["type"]>(["budget", "approval", "deadline"]);
 
 const plain: Text = (value) => value;
 const groupNames: Record<Label, string> = {
@@ -55,6 +55,23 @@ function clientFacingTitle(title: string): string {
   return title.replace(/^(?:I|we)\b/i, "You").replace(/^(?:my|our)\b/i, "Your");
 }
 
+const lowerFirst = (title: string) => /^[A-Z][A-Z]/.test(title) ? title : title.charAt(0).toLowerCase() + title.slice(1);
+
+/** Photos and text the client sends are the client's job, not something the user includes. */
+function suppliedByClient(item: Item): boolean {
+  return item.type === "content" && (/ from the client$/.test(item.title) || (item.answers ?? []).some(({ text }) => text === "I will send them"));
+}
+
+/** A date is the client's wish. The reply repeats it but never promises it. */
+function wantedDate(brief: Brief): string | undefined {
+  const dates = brief.items.filter((item) => item.type === "deadline" && !item.condition && (item.label === "confirmed" || item.answers?.length));
+  if (dates.length !== 1) return undefined;
+  const [item] = dates;
+  const answer = item!.answers?.[0]?.text;
+  if (answer) return /^(?:by|before|on|in|within|after)\b/i.test(answer) ? lowerFirst(answer) : "by " + answer;
+  return /^Finish /.test(item!.title) ? item!.title.replace(/^Finish /, "") : undefined;
+}
+
 function pendingTitle({ title, type }: Item): string {
   if (type === "style" && /^(?:modern|simple|clean|professional|minimal|sleek|elegant|basic)$/i.test(title)) {
     return title.toLowerCase() + " styling";
@@ -72,12 +89,18 @@ function pendingTitle({ title, type }: Item): string {
 
 function renderReply(brief: Brief, format: Format): string {
   const text = format === "markdown" ? markdown : plain;
+  const theirs = new Set<string>();
   const promised = new Set<string>();
   const promisedTitles = new Set<string>();
   for (const item of brief.items) {
     if (notWork.has(item.type)) continue;
     const work = included(item, text, clientFacingTitle(item.title));
     if (work === undefined) continue;
+    if (suppliedByClient(item)) {
+      theirs.add(text(item.origin === "client" && item.evidence.length ? lowerFirst(item.title.replace(/ from the client$/, "")) : "the text and photos"));
+      promisedTitles.add(item.title.trim().toLowerCase());
+      continue;
+    }
     promised.add(work);
     promisedTitles.add(item.title.trim().toLowerCase());
   }
@@ -89,22 +112,27 @@ function renderReply(brief: Brief, format: Format): string {
   const superseded = new Set(brief.items.filter((item) =>
     resolvedTypes.has(item.type) && item.reason === "The client later corrected this request.",
   ).map(({ id }) => id));
+  const date = wantedDate(brief);
   const pending = new Set(brief.items.filter((item) =>
-    item.label !== "missing" && !notWork.has(item.type) && !superseded.has(item.id) &&
+    item.label !== "missing" && (!notWork.has(item.type) || (item.type === "deadline" && !date)) && !superseded.has(item.id) &&
     !promisedTitles.has(item.title.trim().toLowerCase()),
   ).map(pendingTitle));
 
   const lines = promised.size
-    ? ["Thanks for your message! From what you wrote, I can include:", ...[...promised.values()].map((item) => "- " + item)]
+    ? ["Thanks for your message! This part is clear to me:", ...[...promised.values()].map((item) => "- " + item)]
     : ["Thanks for your message! I want to be sure I understand before I give you a price."];
-  if (pending.size) lines.push("", "Not included yet: " + sentenceList([...pending].map(text)) + ".");
+  const sides: string[] = [];
+  if (theirs.size) sides.push("You will send " + sentenceList([...theirs]) + ".");
+  if (date) sides.push("You would like it " + text(date) + ". I will confirm the date with the price.");
+  if (sides.length) lines.push("", ...sides);
 
   const questions = [...brief.questions, ...brief.laterQuestions]
     .filter((question) => question.itemIds.some((id) => !superseded.has(id)))
     .slice(0, Math.min(brief.questions.length, 3));
   if (questions.length) {
-    const count = ["", "one quick question", "two quick questions", "three quick questions"][questions.length];
-    lines.push("", "To give you a price and a date, " + count + ":");
+    const count = ["", "One quick question", "Two quick questions", "Three quick questions"][questions.length]!;
+    const open = [...pending].map(text);
+    lines.push("", ...(open.length ? ["Still open before I can price it: " + sentenceList(open) + "."] : []), count + ":");
     questions.forEach((question, index) => {
       const options = question.options.length ? " (" + [...question.options.map(text), "something else", "not sure"].join(" / ") + ")" : "";
       lines.push((index + 1) + ". " + text(question.question) + options);

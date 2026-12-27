@@ -23,7 +23,7 @@ describe("answers", () => {
     const after = answerDecision(buildBrief(source, extractWithRules(source)), "content.who", "I will send them");
     expect(after.items.find(({ type }) => type === "content")).toMatchObject({ label: "missing", place: "clear", evidence: [] });
     expect(briefText(after)).toContain("Client's answer: I will send them");
-    expect(replyText(after)).toContain("you will send them");
+    expect(replyText(after)).toContain("You will send the text and photos.");
   });
 
   test("an app needs both of its answers", () => {

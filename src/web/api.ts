@@ -5,7 +5,7 @@ interface ServerExtractorOptions {
   timeoutMs?: number;
 }
 
-export function createServerExtractor({ fetch: fetchFn = globalThis.fetch.bind(globalThis), timeoutMs = 20_000 }: ServerExtractorOptions = {}): Extractor {
+export function createServerExtractor({ fetch: fetchFn = globalThis.fetch.bind(globalThis), timeoutMs = 25_000 }: ServerExtractorOptions = {}): Extractor {
   return {
     async extract(maskedText) {
       const controller = new AbortController();
