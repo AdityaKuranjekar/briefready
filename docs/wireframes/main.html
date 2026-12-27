@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BriefReady wireframe: main screen</title>
+<style>
+*{box-sizing:border-box;margin:0}body{font:15px/1.5 system-ui,sans-serif;color:#222;background:#fff}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;border-bottom:1px solid #bbb}
+button{font:inherit;padding:9px 14px;min-height:44px;border:1px solid #777;background:#fff;border-radius:6px}button.main{background:#222;color:#fff;border-color:#222}
+main{display:grid;grid-template-columns:300px 1fr 340px;gap:28px;padding:24px}h2{font-size:17px;margin-bottom:10px;text-wrap:balance}
+.msg p{margin-bottom:8px}.msg mark{background:#e4e4e4;padding:0 2px}.msg mark.u{background:none;border-bottom:2px dashed #555}.msg s{text-decoration:none;color:#666}
+.key{font-size:13px;color:#555;margin-top:14px;border-top:1px solid #ccc;padding-top:10px}
+.item{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:11px 0;border-bottom:1px solid #ddd}.item small{grid-column:1/-1;color:#555;font-size:13px}.state{font-weight:600;font-size:13px}
+.line{display:flex;align-items:center;gap:12px;margin:20px 0 8px;font-weight:600}.line:before,.line:after{content:"";flex:1;border-top:3px solid #222}
+.q{border:1px solid #999;border-radius:8px;padding:12px;margin-bottom:12px}.q small{color:#555;display:block;margin:2px 0 8px}.q span{display:inline-block;border:1px solid #999;border-radius:6px;padding:7px 10px;margin:0 4px 6px 0;font-size:14px}
+.reply{border:1px solid #999;border-radius:8px;padding:12px;font-size:14px;margin-bottom:12px}.reply p{margin-bottom:8px}
+.note{font-size:13px;color:#555;margin-bottom:10px}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:16px;gap:24px}header{padding:10px 16px}}
+</style>
+<header><strong>BriefReady</strong><div><button>New request</button></div></header>
+<main>
+<section class="msg"><h2>What the client wrote</h2>
+<p>Hi! <s>We run a small bakery in Pune</s> and need a <mark class="u">modern</mark> website. <mark>Home, menu and contact page</mark>, plus <mark>online orders</mark>. <mark>We'll send the photos and the menu text.</mark> Need it <mark>before 15 February</mark> for the wedding season. Keep it <mark class="u">simple</mark>. Can you share price and timeline?</p>
+<p class="key">Shaded: used in the brief. Dashed: unclear wording. Grey: read, but not used in the brief.</p></section>
+<section><h2>What you can include in your reply</h2><p class="note">Clear means the scope is settled. It does not check price, effort or whether you have time.</p>
+<div class="item"><span>Home, menu and contact page</span><span class="state">Clear</span><small>Confirmed: "Home, menu and contact page"</small></div>
+<div class="item"><span>Photos and menu text come from the client</span><span class="state">Clear</span><small>Confirmed: "We'll send the photos and the menu text."</small></div>
+<div class="line">Not included yet</div>
+<div class="item"><span>Online orders</span><span class="state">Waits on question 1</span><small>Confirmed: "online orders". How customers pay is not stated. <u>Include it with my own condition</u></small></div>
+<div class="item"><span>Visual style</span><span class="state">Waits on question 2</span><small>Unclear: "modern", "simple"</small></div>
+<div class="item"><span>Finish date</span><span class="state">Waits on question 1</span><small>Confirmed: "before 15 February". The date is stated, but the work before it is not settled.</small></div>
+<div class="item"><span>Who approves the finished site</span><span class="state">Waits on question 3</span><small>Missing: not mentioned. To be confirmed</small></div>
+<p style="margin-top:14px"><button>Add an item</button> <button>Copy brief and checklist</button></p></section>
+<section><h2>Three questions for the client</h2>
+<div class="q">1. How should customers order?<small>This changes the work most, and settles 2 items.</small><span>Message on WhatsApp</span><span>Order form</span><span>Cart with online payment</span><span>Something else</span><span>Not sure</span></div>
+<div class="q">2. Which website do you like the look of?<small>"Modern" means different things to different people.</small><span>Type a link</span><span>Not sure</span></div>
+<div class="q">3. Who gives the final yes?<small>So we both know when it is finished.</small><span>Type a name or role</span><span>Not sure</span></div>
+<h2>Your reply</h2><div class="reply"><p>Thanks for your message! From what you wrote, I can include a home, menu and contact page, using the photos and menu text you send.</p><p>Not included yet: online orders, visual style, and a firm date. Three quick questions so I can give you a price: ...</p></div>
+<button class="main">Copy reply</button></section>
+</main></html>
