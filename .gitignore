@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.wrangler/
+coverage/
+playwright-report/
+test-results/
+*.log
+.DS_Store
+Thumbs.db
+# Agent skills live on the `skills` branch; the local copy stays out of main
+/.claude/
+/private/
