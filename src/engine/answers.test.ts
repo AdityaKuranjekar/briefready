@@ -53,3 +53,12 @@ describe("answers", () => {
     expect(settlesDecision(id, text)).toBe(true);
   });
 });
+
+test.each(["Make it easy", "The usual way", "Whatever is best", "Same as last time"])("a wish is not a choice: %s", (answer) => {
+  const brief = buildBrief("Online orders please", extractWithRules("Online orders please"));
+  expect(answerDecision(brief, "ordering.how", answer)).toBe(brief);
+});
+test("a real choice still settles it, even with a wish beside it", () => {
+  const brief = buildBrief("Online orders please", extractWithRules("Online orders please"));
+  expect(answerDecision(brief, "ordering.how", "WhatsApp, the usual way")).not.toBe(brief);
+});

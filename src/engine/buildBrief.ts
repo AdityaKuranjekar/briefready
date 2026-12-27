@@ -197,6 +197,9 @@ export function editItem(brief: Brief, itemId: string, changes: ItemChanges): Br
 const NEEDS_VALUE = new Set(["deadline.date", "budget.range", "video.length", "social.count"]);
 const notAnAnswer = /^\W*(?:no|none|nope|nahi+n?|not\s+needed|don['’]?t\s+need\b.*|ok(?:ay)?|yes|sure|fine)\W*$|\b(?:not\s+sure|don['’]?t\s+know|no\s+idea|you\s+decide|up\s+to\s+you|your\s+call|whatever|anything|any|maybe|later|tbd|will\s+(?:tell|let)\s+you|dekhte|pata\s+nahi)\b/iu;
 
+/** A wish about how it should feel, not a choice: "make it easy", "the usual way". */
+const onlyAWish = /\b(?:eas(?:y|ier|iest)|usual|normal|standard|best|convenient|nothing\s+fancy|as\s+discussed|same\s+as|like\s+(?:others|everyone))\b/iu;
+
 /** Whether an answer settles a decision. A tapped option does. A typed "soon" or "you decide" does not. */
 export function settlesDecision(decisionId: string, text: string): boolean {
   const decision = DECISIONS.find(({ id }) => id === decisionId);
@@ -205,7 +208,8 @@ export function settlesDecision(decisionId: string, text: string): boolean {
   if (decision.options.includes(answer)) return true;
   const span = { start: 0, end: answer.length, quote: answer };
   if (notAnAnswer.test(answer) || onlyVague(span, vagueSpans(span)) || /\?\s*$/u.test(answer)) return false;
-  return !NEEDS_VALUE.has(decisionId) || Boolean(ANSWERS[decisionId]?.test(answer));
+  const names = Boolean(ANSWERS[decisionId]?.test(answer));
+  return names || (!NEEDS_VALUE.has(decisionId) && !onlyAWish.test(answer));
 }
 
 /** Record the client's answer. Items it settles cross the line; the label still describes the original message. */
