@@ -88,10 +88,14 @@ export function checkSupport(source: string, span: Span): "ok" | "negated" | "he
     if (hedge.test(sentence.quote) || leftOpen.test(sentence.quote) || notARequest.test(sentence.quote) || notTheirs.test(ownText)) doubtful = true;
     if (/\?/u.test(sentence.quote.slice(-3)) && !politeRequest.test(sentence.quote)) doubtful = true;
     const nextWords = source.slice(span.end, sentence.end), earlierWords = source.slice(sentence.start, span.start);
-    if (/^\s+(?:or|ya)\s/iu.test(nextWords) || /\s(?:or|ya)\s+$/iu.test(earlierWords)) doubtful = true;
+    if (/^[\s,/]*(?:or|ya)\s/iu.test(nextWords) || /\s(?:or|ya)\s+$/iu.test(earlierWords)) doubtful = true;
   }
 
   const later = parts.filter((part) => part.start >= span.end);
+  // "Logo in blue. Or maybe green." and "WhatsApp orders. I'll confirm." take back what was just said.
+  const next = later[0]?.quote ?? "";
+  const takesBack = next.match(leftOpen) ?? next.match(hedge);
+  if (/^(?:or|ya)\s/iu.test(next) || (takesBack && !topics(next.replace(takesBack[0], "")).length)) doubtful = true;
   const changed = later.some(({ quote }, index) => {
     if ((correction.test(quote) || cancel.test(quote)) && sharesSubject(quote)) return true;
     if (index > 0) return false;
