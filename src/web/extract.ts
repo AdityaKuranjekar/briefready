@@ -1,3 +1,4 @@
+import { classifyReading, messageView } from "../extract/guard";
 import { extractWithRules } from "../extract/rules";
 import { extractSafely, type SafeExtractionResult } from "../extract/run";
 import { createServerExtractor, serverProblems } from "./api";
@@ -10,6 +11,10 @@ const reasons: ReadonlyMap<string, string> = new Map([
   [serverProblems.notSetUp, "AI isn't set up here"],
   [serverProblems.limit, "the reading limit was reached"],
   [serverProblems.timeout, tooSlow],
+  [serverProblems.busy, "AI is busy"],
+  ["ai-off", "AI is switched off"],
+  ["spend-ceiling", "today's AI budget is used up"],
+  ["spend-unknown", "AI is busy"],
   ["timeout", tooSlow],
   ["privacy-blocked", "the server detected private details"],
   ["visitor-minute-limit", "you read several messages quickly; wait a minute for AI"],
@@ -20,8 +25,17 @@ const reasons: ReadonlyMap<string, string> = new Map([
 
 /** Masks, asks the server, and falls back to the rules in this browser if anything goes wrong. */
 export async function extractMessage(source: string, signal?: AbortSignal): Promise<ReadingResult> {
-  const { points, mode, problem } = await extractSafely({ source, extractor: createServerExtractor({ signal }), rules: extractWithRules });
-  return mode === "ai" ? { points, mode } : { points, mode, reason: reasons.get(problem ?? "") ?? "AI was unavailable" };
+  const { problem, ...result } = await extractSafely({ source, extractor: createServerExtractor({ signal }), rules: extractWithRules });
+  // A blocked message never reaches the server, so there is no fallback to explain.
+  if (result.mode === "ai" || result.reading && !problem) return result;
+  return { ...result, reason: reasons.get(problem ?? "") ?? "AI was unavailable" };
+}
+
+function quickRules(source: string, reason: string): ReadingResult {
+  const view = messageView(source);
+  const points = view.blocked ? [] : extractWithRules(view.text);
+  const reading = classifyReading(view, points);
+  return reading.kind === "request" ? { points, mode: "rules", reason } : { points: [], mode: "rules", reason, reading };
 }
 
 export function startReading(source: string) {
@@ -29,7 +43,7 @@ export function startReading(source: string) {
   let finishQuick!: (result: ReadingResult) => void;
   const quick = new Promise<ReadingResult>((resolve) => { finishQuick = resolve; });
   function useRules(reason: string) {
-    finishQuick({ points: extractWithRules(source), mode: "rules", reason });
+    finishQuick(quickRules(source, reason));
     controller.abort();
   }
   const timer = setTimeout(() => useRules(tooSlow), 4_000);

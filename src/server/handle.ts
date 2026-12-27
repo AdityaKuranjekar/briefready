@@ -3,13 +3,22 @@ import {
   ExtractionDeadlineError, ExtractionError, type FetchLike, withinExtractionBudget,
 } from "../extract/model";
 import { PROMPT_VERSION } from "../extract/prompt";
+import { messageView } from "../extract/guard";
 import { extractWithRules } from "../extract/rules";
 import { mask } from "../privacy/mask";
+import { visibleText } from "../privacy/readable";
 import { hashVisitor, type Counter } from "./counter";
+import { budgetMicroUsd, meteredFetch, SPEND_KEY, SpendError, type Usage } from "./spend";
 
 export interface Env {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  /** "1", "true", "on" or "yes" sends everyone to the rules path. */
+  AI_OFF?: string;
+  /** Daily ceiling for model calls in USD. Default 3. Anything that is not a positive number allows none. */
+  AI_DAILY_BUDGET_USD?: string;
+  VISITOR_MINUTE_CAP?: string;
+  VISITOR_DAILY_CAP?: string;
 }
 
 export interface Dependencies {
@@ -42,6 +51,7 @@ const errorStatuses = {
   "visitor-daily-limit": 429,
   "shared-daily-limit": 429,
   "rate-limited": 429,
+  "not-set-up": 503,
   "unavailable": 503,
   "bad-response": 502,
   "timeout": 504,
@@ -50,9 +60,14 @@ const errorStatuses = {
 
 type ErrorCode = keyof typeof errorStatuses;
 
+type RulesProblem = "privacy-blocked" | "timeout" | "blocked" | "ai-off" | "spend-ceiling" | "spend-unknown";
+
 interface RequestLog {
   requestId: string;
-  outcome: ErrorCode | "ok" | "privacy-blocked" | "asset-error";
+  outcome: ErrorCode | RulesProblem | "ok" | "asset-error";
+  inputTokens?: number;
+  outputTokens?: number;
+  costUsd?: number;
   ms: number;
   attempts: number;
   characters: number;
@@ -145,6 +160,11 @@ async function readJson(request: Request, signal: AbortSignal): Promise<{ value:
   }
 }
 
+function cap(value: string | undefined, standard: number): number {
+  const number = Number(value);
+  return value?.trim() && Number.isInteger(number) && number >= 0 ? number : standard;
+}
+
 async function route(request: Request, env: Env, deps: Dependencies, log: RequestLog, started: number, now: () => number): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -165,7 +185,15 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
   const method = path === "/api/health" ? "GET" : "POST";
   if (request.method !== method) return error(log, "method-not-allowed", { Allow: method });
   const apiKey = env.GEMINI_API_KEY?.trim();
-  if (path === "/api/health") return json({ ok: true, ai: Boolean(apiKey) });
+  const off = /^(?:1|true|on|yes)$/i.test(env.AI_OFF?.trim() ?? "");
+  const ceiling = budgetMicroUsd(env.AI_DAILY_BUDGET_USD);
+  if (path === "/api/health") {
+    const today = Math.floor(now() / DAY) * DAY;
+    const spent = await deps.counter.read?.(SPEND_KEY, today).catch(() => 0) ?? 0;
+    // A rounded share of the ceiling, never amounts or anything about visitors.
+    const spentShare = spent ? Math.min(1, Math.round(spent / Math.max(ceiling, 1) * 10) / 10) : 0;
+    return json({ ok: true, ai: Boolean(apiKey) && !off, ...(spentShare ? { spentShare } : {}) });
+  }
 
   if (origin === null) return error(log, "forbidden-origin");
   const mediaType = request.headers.get("Content-Type")?.split(";", 1)[0]?.trim().toLowerCase();
@@ -173,11 +201,13 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
 
   const metadata = { model: log.model, promptVersion: log.promptVersion };
   let source: string | undefined;
-  function fallback(text: string, problem: "privacy-blocked" | "timeout"): Response {
-    const points = extractWithRules(text);
+  function fallback(text: string, problem: RulesProblem): Response {
+    const view = messageView(text);
+    const points = view.blocked ? [] : extractWithRules(view.text);
     log.outcome = problem;
     log.pointsKept = points.length;
-    return json({ points, mode: "rules", problem, ...metadata });
+    const reading = view.blocked ? { reading: view.blocked } : {};
+    return json({ points, mode: "rules", problem, ...reading, ...metadata });
   }
 
   try {
@@ -192,41 +222,61 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
       if (typeof text === "string") log.characters = text.length;
       if (typeof text !== "string" || !text.trim() || text.length > MAX_TEXT_UNITS) return error(log, "invalid-text");
       source = text;
+      const visible = visibleText(text);
 
       // Inspect existing placeholders as opaque tokens while checking the rest of the text.
-      if (mask(text.replace(PLACEHOLDER, "[MASKED]")).entries.length) return fallback(text, "privacy-blocked");
-      if (!apiKey) return error(log, "unavailable");
+      if (mask(visible.replace(PLACEHOLDER, "[MASKED]")).entries.length) return fallback(text, "privacy-blocked");
+      // Nothing to read, so nothing is spent or counted.
+      if (messageView(text).blocked) return fallback(text, "blocked");
+      if (off) return fallback(text, "ai-off");
+      if (!apiKey) return error(log, "not-set-up");
 
       const current = now();
       const minute = Math.floor(current / MINUTE) * MINUTE;
       const day = Math.floor(current / DAY) * DAY;
       const visitor = await hashVisitor(visitorNetwork(deps.visitorKey(request)), day, apiKey);
       checkBudget(budget);
-      const minuteAllowed = await deps.counter.take(`visitor-minute:${visitor}`, minute, VISITOR_MINUTE_CAP, minute + MINUTE);
+      const minuteAllowed = await deps.counter.take(`visitor-minute:${visitor}`, minute, cap(env.VISITOR_MINUTE_CAP, VISITOR_MINUTE_CAP), minute + MINUTE);
       checkBudget(budget);
       if (!minuteAllowed) return error(log, "visitor-minute-limit");
-      const dayAllowed = await deps.counter.take(`visitor-daily:${visitor}`, day, VISITOR_DAILY_CAP, day + DAY);
+      const dayAllowed = await deps.counter.take(`visitor-daily:${visitor}`, day, cap(env.VISITOR_DAILY_CAP, VISITOR_DAILY_CAP), day + DAY);
       checkBudget(budget);
       if (!dayAllowed) return error(log, "visitor-daily-limit");
       const sharedAllowed = await deps.counter.take("daily", day, DAILY_CAP, day + DAY);
       checkBudget(budget);
       if (!sharedAllowed) return error(log, "shared-daily-limit");
 
+      let usage: Usage | undefined;
       const extractor = createGeminiExtractor({
         apiKey,
         model: log.model,
-        fetch: (input, init) => {
-          log.attempts++;
-          return deps.fetch ? deps.fetch(input, init) : globalThis.fetch(input, init);
-        },
+        now,
+        retryBusy: true,
+        fetch: meteredFetch({
+          counter: deps.counter, model: log.model, day, ceiling,
+          fetch: (input, init) => {
+            log.attempts++;
+            return deps.fetch ? deps.fetch(input, init) : globalThis.fetch(input, init);
+          },
+          onUsage: (used) => {
+            usage = {
+              inputTokens: (usage?.inputTokens ?? 0) + used.inputTokens,
+              outputTokens: (usage?.outputTokens ?? 0) + used.outputTokens,
+              costUsd: Number(((usage?.costUsd ?? 0) + used.costUsd).toFixed(6)),
+            };
+            Object.assign(log, usage);
+          },
+        }),
       });
-      const { points, dropped } = await extractor.extractDetailed(text, budget);
+      const { points, dropped, details } = await extractor.extractDetailed(visible, budget);
       log.pointsKept = points.length;
       for (const { reason } of dropped) log.pointsDropped[reason] = (log.pointsDropped[reason] ?? 0) + 1;
-      return json({ points, ...metadata });
+      // The browser checks every extra against the original message.
+      return json({ points, ...details, ...metadata, ...(usage ? { usage } : {}) });
     });
   } catch (cause) {
     if (cause instanceof ExtractionDeadlineError && source !== undefined) return fallback(source, "timeout");
+    if (cause instanceof SpendError && source !== undefined) return fallback(source, cause.reason);
     return error(log, cause instanceof ExtractionError ? cause.code : "unavailable");
   }
 }

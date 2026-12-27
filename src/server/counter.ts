@@ -1,5 +1,7 @@
 export interface Counter {
-  take(key: string, windowStart: number, limit: number, expiresAt: number): Promise<boolean>;
+  /** Adds `amount` (1 by default, negative to give back) unless that would pass the limit. */
+  take(key: string, windowStart: number, limit: number, expiresAt: number, amount?: number): Promise<boolean>;
+  read?(key: string, windowStart: number): Promise<number>;
 }
 
 interface WindowCount {
@@ -18,18 +20,22 @@ export async function hashVisitor(ip: string, day: number, secret: string): Prom
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function nextCount(current: WindowCount | undefined, start: number, limit: number): WindowCount | null {
+function nextCount(current: WindowCount | undefined, start: number, limit: number, amount = 1): WindowCount | null {
   if (current && current.start > start) return null;
   const count = current?.start === start ? current.count : 0;
-  return count < limit ? { start, count: count + 1 } : null;
+  return count + amount <= limit ? { start, count: Math.max(0, count + amount) } : null;
 }
 
 // For tests and single-process use. Counts are process-local and reset on restart.
 export function createMemoryCounter(): Counter {
   const counts = new Map<string, WindowCount>();
   return {
-    async take(key, start, limit) {
-      const next = nextCount(counts.get(key), start, limit);
+    async read(key, start) {
+      const current = counts.get(key);
+      return current?.start === start ? current.count : 0;
+    },
+    async take(key, start, limit, _, amount) {
+      const next = nextCount(counts.get(key), start, limit, amount);
       if (!next) return false;
       counts.set(key, next);
       return true;
@@ -43,13 +49,16 @@ export interface CounterBinding {
 }
 
 export function createCloudflareCounter(binding: CounterBinding): Counter {
+  const send = (key: string, body: object) => binding.get(binding.idFromName(key))
+    .fetch("https://counter.internal/take", { method: "POST", body: JSON.stringify(body) });
   return {
-    async take(key, start, limit, expiresAt) {
-      const stub = binding.get(binding.idFromName(key));
-      const response = await stub.fetch("https://counter.internal/take", {
-        method: "POST",
-        body: JSON.stringify({ start, limit, expiresAt }),
-      });
+    async read(key, start) {
+      const response = await send(key, { start, read: true });
+      if (!response.ok) throw new Error("Counter unavailable.");
+      return (await response.json() as { count: number }).count;
+    },
+    async take(key, start, limit, expiresAt, amount) {
+      const response = await send(key, { start, limit, expiresAt, amount });
       if (response.status === 204) return true;
       if (response.status === 429) return false;
       throw new Error("Counter unavailable.");
@@ -74,11 +83,18 @@ export class FixedWindowCounter {
 
   async fetch(request: Request): Promise<Response> {
     // Only the Worker can reach this binding and supply the window and cap.
-    const { start, limit, expiresAt } = await request.json() as { start: number; limit: number; expiresAt: number };
+    const { start, limit, expiresAt, amount, read } = await request.json() as { start: number; limit: number; expiresAt: number; amount?: number; read?: true };
+    if (read) {
+      const count = await this.state.storage.transaction(async (tx) => {
+        const current = await tx.get<WindowCount>("window");
+        return current?.start === start ? current.count : 0;
+      });
+      return Response.json({ count });
+    }
     const allowed = await this.state.storage.transaction(async (tx) => {
       const current = await tx.get<WindowCount>("window");
       if (expiresAt <= Date.now()) return false;
-      const next = nextCount(current, start, limit);
+      const next = nextCount(current, start, limit, amount);
       const window = next ?? (current?.start === start && current.expiresAt === undefined ? current : undefined);
       if (window) {
         await tx.put("window", { ...window, expiresAt });

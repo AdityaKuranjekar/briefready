@@ -271,9 +271,9 @@ describe("quota and upstream failures", () => {
     expect((await app.post(undefined, { "test-visitor": "next" })).status).toBe(200);
   });
 
-  it("returns unavailable without a key", async () => {
+  it("says AI is not set up without a key", async () => {
     const app = setup({}, {});
-    await expectError(await app.post(), 503, "unavailable");
+    await expectError(await app.post(), 503, "not-set-up");
     expect(app.fetch).not.toHaveBeenCalled();
   });
 

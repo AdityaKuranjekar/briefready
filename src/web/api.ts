@@ -1,6 +1,7 @@
 import { DECISIONS } from "../engine/decisions";
-import type { ExtractedPoint } from "../engine/types";
+import type { ExtractedPoint, ExtractionProposal } from "../engine/types";
 import { ExtractionError, parsePoints, type FetchLike } from "../extract/model";
+import { parseDetails } from "../extract/proposals";
 import type { RulesExtractionResult } from "../extract/run";
 
 interface ServerExtractorOptions {
@@ -15,8 +16,11 @@ export const serverProblems = {
   limit: "Server extraction limit reached.",
   timeout: "Server extraction timed out.",
   unavailable: "Server extraction is unavailable.",
+  busy: "The model is busy.",
 };
 
+const busyCodes = new Set(["unavailable", "rate-limited"]);
+const rulesProblems = new Set(["timeout", "privacy-blocked", "blocked", "ai-off", "spend-ceiling", "spend-unknown"]);
 const quotaCodes = new Set(["visitor-minute-limit", "visitor-daily-limit", "shared-daily-limit"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -46,7 +50,7 @@ export function createServerExtractor({ fetch: fetchFn = globalThis.fetch.bind(g
         }, timeoutMs);
       });
 
-      async function requestPoints(): Promise<ExtractedPoint[] | RulesExtractionResult> {
+      async function requestPoints(): Promise<ExtractedPoint[] | ExtractionProposal | RulesExtractionResult> {
         let response: Response;
         try {
           response = await fetchFn("/api/extract", {
@@ -66,7 +70,8 @@ export function createServerExtractor({ fetch: fetchFn = globalThis.fetch.bind(g
           const code = isRecord(payload) ? payload.error : undefined;
           if (code === "timeout") throw timeoutError;
           if (typeof code === "string" && quotaCodes.has(code)) throw new ExtractionError("rate-limited", code);
-          if (code === "unavailable" || response.status === 404) throw new ExtractionError("unavailable", serverProblems.notSetUp);
+          if (code === "not-set-up" || response.status === 404) throw new ExtractionError("unavailable", serverProblems.notSetUp);
+          if (typeof code === "string" && busyCodes.has(code)) throw new ExtractionError("unavailable", serverProblems.busy);
           if (response.status === 429) throw new ExtractionError("rate-limited", serverProblems.limit);
           if (response.status === 504) throw timeoutError;
           throw new ExtractionError("unavailable", serverProblems.unavailable);
@@ -80,12 +85,14 @@ export function createServerExtractor({ fetch: fetchFn = globalThis.fetch.bind(g
               return {
                 points: payload.points,
                 mode: "rules",
-                problem: problem === "timeout" || problem === "privacy-blocked" ? problem : undefined,
+                problem: typeof problem === "string" && rulesProblems.has(problem) ? problem : undefined,
+                ...(parseDetails(payload).reading ? { reading: parseDetails(payload).reading } : {}),
               };
             }
           } else {
             const { points, dropped } = parsePoints(payload.points);
-            if (dropped.length === 0) return points;
+            const details = parseDetails(payload);
+            if (dropped.length === 0) return Object.keys(details).length ? { points, ...details } : points;
           }
         }
         throw new ExtractionError("bad-response", "Server returned invalid extraction data.");
