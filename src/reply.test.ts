@@ -1,0 +1,146 @@
+import { describe, expect, it } from "vitest";
+import type { Brief, Item, Question } from "./engine/types";
+import { briefMarkdown, briefText, checklistMarkdown, checklistText, replyMarkdown, replyText } from "./reply";
+
+const source = "Home and menu pages. Take orders online.";
+const item = (overrides: Partial<Item> = {}): Item => ({
+  id: "pages",
+  type: "pages",
+  title: "Home and menu pages",
+  label: "confirmed",
+  place: "clear",
+  origin: "client",
+  evidence: [{ start: 0, end: 20, quote: source.slice(0, 20) }],
+  vagueWords: [],
+  openDecisions: [],
+  reason: "The pages are named.",
+  ...overrides,
+});
+const question = (id = "ordering.how", options = ["WhatsApp", "Order form"]): Question => ({
+  id,
+  type: "ordering",
+  question: "How should customers order?",
+  why: "The channel determines the work.",
+  options,
+  rework: 3,
+  itemIds: ["ordering"],
+});
+const fixture = (): Brief => ({
+  source,
+  items: [
+    item(),
+    item({
+      id: "content", type: "content", title: "Photo placement", label: "unclear", place: "clear-if",
+      origin: "user", evidence: [], condition: "client-supplied photos only",
+    }),
+    item({
+      id: "ordering", type: "ordering", title: "Online orders", label: "unclear", place: "waiting",
+      evidence: [{ start: 21, end: source.length, quote: source.slice(21) }],
+      openDecisions: ["ordering.how"],
+    }),
+    item({
+      id: "deadline", type: "deadline", title: "Delivery date", label: "missing", place: "waiting",
+      evidence: [], openDecisions: ["deadline.date"],
+    }),
+  ],
+  questions: [question()],
+  laterQuestions: [{ ...question("deadline.date", []), question: "What date do you need it by?" }],
+  unused: [],
+  rejected: [],
+});
+
+describe("reply formats", () => {
+  it("thanks the client and describes what is included and pending", () => {
+    const reply = replyText(fixture());
+    expect(reply).toMatch(/^Thanks/);
+    expect(reply).toContain("Included\n- Home and menu pages");
+    expect(reply).toContain("Included as client-supplied photos only; anything else quoted separately");
+    expect(reply).toContain("Not included yet: Online orders, Delivery date");
+    expect(reply).toContain("1. How should customers order? [WhatsApp / Order form]");
+    expect(reply).not.toContain("What date do you need it by?");
+  });
+
+  it("limits questions to three and omits empty option brackets", () => {
+    const brief = fixture();
+    brief.questions = [question("one", []), question("two"), question("three"), question("four")];
+    const reply = replyText(brief);
+    expect(reply).toMatch(/1\. How should customers order\?\n/);
+    expect(reply).toMatch(/3\. How should customers order\?/);
+    expect(reply).not.toMatch(/4\. /);
+  });
+
+  it("groups the brief and includes the evidence, conditions and decision questions", () => {
+    const output = briefText(fixture());
+    expect(output).toContain("Confirmed\n- Home and menu pages\n  - “Home and menu pages.”");
+    expect(output).toContain("Unclear\n- Photo placement (Added by you)");
+    expect(output).toContain("Your condition: client-supplied photos only");
+    expect(output).toContain("“Take orders online.”");
+    expect(output).toContain("To be confirmed: How should customers order?");
+    expect(output).toContain("Missing\n- Delivery date");
+    expect(output).toContain("To be confirmed: What date do you need it by?");
+  });
+
+  it("preserves every evidence quote and flags an open decision without a question", () => {
+    const brief = fixture();
+    brief.items = [item({
+      label: "unclear", place: "waiting",
+      evidence: [{ start: 0, end: 4, quote: "Home" }, { start: 9, end: 13, quote: "menu" }],
+      openDecisions: ["pages.list"],
+    })];
+    expect(briefText(brief)).toContain("“Home”\n  - “menu”\n  - To be confirmed: pages.list");
+  });
+
+  it("puts waiting work after the checklist without giving it checkboxes", () => {
+    expect(checklistText(fixture())).toBe([
+      "[ ] Home and menu pages",
+      "[ ] Photo placement — Included as client-supplied photos only; anything else quoted separately",
+      "",
+      "Not started until answered",
+      "- Online orders",
+      "- Delivery date",
+    ].join("\n"));
+  });
+
+  it("renders headings, lists and interactive Markdown task syntax", () => {
+    const brief = fixture();
+    expect(replyMarkdown(brief)).toContain("## Included\n- Home and menu pages");
+    expect(briefMarkdown(brief)).toContain("## Missing\n- Delivery date");
+    expect(checklistMarkdown(brief)).toContain("- [ ] Home and menu pages");
+    expect(checklistMarkdown(brief)).toContain("## Not started until answered\n- Online orders");
+  });
+
+  it("keeps markup in titles and evidence literal in Markdown", () => {
+    const brief = fixture();
+    brief.items = [item({
+      title: "[Client](https://example.com)",
+      evidence: [{ start: 0, end: 3, quote: "*x*" }],
+    })];
+    expect(replyMarkdown(brief)).toContain("\\[Client\\]\\(");
+    expect(briefMarkdown(brief)).toContain("“\\*x\\*”");
+    expect(replyText(brief)).toContain("[Client](https://example.com)");
+  });
+
+  it("keeps a conditional item out of Confirmed even if its label is stale", () => {
+    const brief = fixture();
+    brief.items = [item({ place: "clear-if", condition: "two pages" })];
+    expect(briefText(brief)).toContain("Confirmed\nNone.");
+    expect(briefText(brief)).toContain("Unclear\n- Home and menu pages");
+  });
+
+  it("treats a clear-if item with a blank condition as pending", () => {
+    const brief = fixture();
+    brief.items = [item({ place: "clear-if", condition: " " })];
+    expect(replyText(brief)).toContain("Not included yet: Home and menu pages");
+    expect(checklistText(brief)).toBe("Not started until answered\n- Home and menu pages");
+  });
+
+  it("handles an empty brief in all formats", () => {
+    const brief: Brief = { source: "", items: [], questions: [], laterQuestions: [], unused: [], rejected: [] };
+    expect(replyText(brief)).toContain("Nothing to confirm yet.");
+    expect(replyMarkdown(brief)).not.toContain("Questions");
+    expect(briefText(brief)).toBe("Confirmed\nNone.\n\nUnclear\nNone.\n\nMissing\nNone.");
+    expect(briefMarkdown(brief)).toContain("## Confirmed");
+    expect(checklistText(brief)).toBe("");
+    expect(checklistMarkdown(brief)).toBe("");
+  });
+});
