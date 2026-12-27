@@ -1,6 +1,14 @@
 # BriefReady
 
-BriefReady turns a pasted client message into an editable project brief, checklist, and reply. It quotes the request and separates work you can include from decisions that still need an answer.
+A client writes: "a modern website, plus online orders". Is that a WhatsApp button, an order form or a cart with payment? A freelancer who guesses pays for the guess.
+
+Paste the message into BriefReady. It shows what the client really settled, in their own words, asks at most three questions, and writes a reply that never promises a price or a date for you.
+
+![The result screen: the client's message and the reply on the left, three questions on the right](docs/images/result.jpg)
+
+## Why not just ask an AI?
+
+AI suggests points here, but plain code decides. Every quote must exist in the message, and the words around it are checked: a "no", a "maybe", a later correction, someone else's shop. On our 40 test messages, two Gemini models alone called 67 and 63 of 276 unsettled points clear. With our checks they made that mistake 16 and 13 times, and asked more needless questions in return. The answer key was made by AI, and we tuned on these messages: read [how we test](docs/EVAL.md) before quoting this.
 
 ## Run locally
 
@@ -19,7 +27,7 @@ Nothing is online yet. Paste a message, or pick an example (A bakery, In Hinglis
 - **They wrote** shows the client's message with the quoted words underlined.
 - **Ask first** lists what is still open, with its questions. Answer with a choice, **Something else** or **Not sure**. **Clear, so it goes in your reply** lists the rest.
 - **Change** on an item renames it, adds an **Include only if** condition or removes it. You can also add an item, and undo changes.
-- **Not used** lists points an AI reading proposed that were refused, because the words are not in the message or the client said no to them.
+- **Not used** lists points that were set aside, because the words are not in the message the client said no to them, or will do them on their own.
 - **You reply** holds the reply, brief and checklist, each with a copy button. A reply you edited is kept, and you are warned if the brief has changed since or if it holds a price, date or number that is not in the message or answers.
 
 Your draft and edited reply are saved in this browser.
@@ -41,17 +49,13 @@ The editor accepts up to 6,000 JavaScript string units per message. The API allo
 
 ## AI assistance
 
-AI agents helped research the problem, plan the project, write and review code, and sketch the mascot. People chose the scope, reviewed the work, and decided what shipped. See the [project disclosures](docs/DISCLOSURES.md).
+AI agents helped research the problem, plan the project, write and review code, and draw Tanka the tailorbird. People chose the scope, reviewed the work, and decided what shipped. See the [project disclosures](docs/DISCLOSURES.md).
 
 ## Docs
 
 - [Architecture and data flow](docs/ARCHITECTURE.md)
 - [Deployment and incident runbook](docs/RUNBOOK.md)
 - [Threat model](docs/THREATS.md)
+- [How we test the reading, with results](docs/EVAL.md)
 - [Quality targets and measurements](docs/QUALITY.md)
 - [Problem statement](docs/PROBLEM.md)
-
-<!-- Screenshot slots
-- Paste screen with the bakery example
-- Reviewed brief with an example reply
--->

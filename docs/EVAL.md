@@ -1,0 +1,47 @@
+# How we test the reading
+
+The worst mistake BriefReady can make is a **wrong Clear**: telling the freelancer something is settled when it is not. That is the main number. A needless question is the second.
+
+## Result, 27 December 2026
+
+40 messages we made with AI, 307 points in the answer key: 276 not settled, 31 settled.
+
+| Reading | Wrong Clears, of 276 | Still asked although settled, of 31 | Quotes not in the message |
+|---|---|---|---|
+| Gemini Hydrogen (Low) alone | 67 | 2 | not compared |
+| Gemini Hydrogen (Low) with our checks | 16 | 16 | 0 |
+| Gemini Neon (Low) alone | 63 | 3 | not compared |
+| Gemini Neon (Low) with our checks | 13 | 18 | 0 |
+| Our rules, no AI | 5 | 27 | 0 |
+
+On the 10 messages held back until the end, the first run gave 18 to 10 and 17 to 10 wrong Clears of 73.
+
+## Read this before quoting a number
+
+- The answer key was made by two AI labellers and a fixed rule for disagreements. No person has labelled it yet. The two agreed on clear or waiting for 175 of 195 points they both found.
+- We fixed bugs after reading these messages, including the held-back ones. The full-set numbers are tuning results. A new unseen set and human labels are needed for a fair score.
+- The models ran once each, through a command-line tool, not through the API and not with the model the server uses by default (Gemini 3.5 Flash-Lite).
+- Asking about everything would score zero wrong Clears. That is why both columns are printed.
+
+## What each fix came from
+
+| What the message said | What went wrong | Now |
+|---|---|---|
+| "Budget 5000. Actually 8000 max." | Kept 5000 | Held: corrected later |
+| "My cousin's shop has online booking." | Added booking | Held: someone else's shop |
+| "Online payments would be a headache for us." | Added payments | Held: a dislike |
+| "…, or a form. I'll confirm." | Settled the first half | Held: taken back in the next sentence |
+| "2-3 options dikhana" | Read as a settled count | Held: a range |
+| "I will do the order form myself" | Listed as our work | Set aside: the client does it |
+| "Online payment later, not in this version." | Listed as our work | Held: postponed |
+| "We'll send the photos and the menu text." | A model's title put it under our work | Stated as the client's side |
+| "Need it before 15 February" | A model's title made the reply ungrammatical | Repeated as a wish, never a promise |
+| "Keep it simple", skipped by a model | Vague word lost | Put back by our word list |
+
+Each row is a permanent test in `src/engine/falseClear.test.ts`, `src/engine/settledDetail.test.ts`, `src/promises.test.ts`, `src/reply.test.ts` or `src/extract/run.test.ts`.
+
+## Other checks
+
+- `npm test`: unit and pipeline tests.
+- `STRESS=1 npx vitest run bench/invariants.test.ts`: 20,000 generated messages; every quote must exist in its message, and nothing refused may be promised.
+- `npm run e2e`: the built site in real Chrome, by mouse, by keyboard, at phone width, offline and with broken drafts.

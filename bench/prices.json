@@ -1,6 +1,9 @@
 {
   "currency": "USD",
-  "inputPerMillionTokens": null,
-  "outputPerMillionTokens": null,
-  "note": "Enter your provider's input and output prices for the selected model and tier. Null means pricing is unavailable."
+  "model": "gemini-3.5-flash-lite",
+  "inputPerMillionTokens": 0.3,
+  "outputPerMillionTokens": 2.5,
+  "source": "https://aistudio.google.com/docs/pricing",
+  "readOn": "2026-12-27",
+  "note": "Paid tier list prices. The free tier costs nothing but may use the text to improve Google products."
 }
