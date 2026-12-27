@@ -23,3 +23,25 @@ export const DECISIONS: Decision[] = [
 export const decisionsFor = (type: ItemType) => DECISIONS.filter((d) => d.type === type);
 /** Decisions every project needs. If the request never mentions them, they are Missing. */
 export const ALWAYS_NEEDED: ItemType[] = ["content", "deadline", "approval"];
+
+/** What an answer to each decision must contain. A quote that does not fit is ignored, so a model cannot settle
+ *  "How should customers order?" with an unrelated phrase. "other" has no pattern on purpose: it always waits. */
+export const ANSWERS: Record<string, RegExp> = {
+  "pages.list": /\bpages?\b|\b(?:home|about|contact|menu|gallery|landing|services)\b/iu,
+  "ordering.how": /\b(?:whats\s?app|form|cart|checkout|phone|call|dm|instagram)\b/iu,
+  "payments.how": /\b(?:upi|cards?|razorpay|stripe|paypal|cash|cod|delivery|online|gateway|g\s?pay|paytm|bank)\b/iu,
+  "booking.how": /\b(?:confirm\w*|instant\w*|calendar|manual\w*|call|whats\s?app|approve\w*|calendly)\b/iu,
+  "form.fields": /\b(?:name|e-?mail|phone|message|address|fields?)\b/iu,
+  "content.who": /\b(?:send|provide|give|write|supply|share|ready|have|denge|dunga|dungi|bhej\w*|create|shoot|likh\w*)\b/iu,
+  "style.reference": /https?:|www\.|\.(?:com|in|co|org|net)\b|\b[Ll]ike\s+[A-Z]/u,
+  "logo.exists": /\blogo\b/iu,
+  "deadline.date": /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\d{1,2}\s*[/.-]\s*\d|\d(?:st|nd|rd|th)\b|\b\d+\s*(?:days?|weeks?|months?|din|hafte|mahine)\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(?:tomorrow|today|tonight|diwali|holi|christmas|eid)\b/iu,
+  "budget.range": /\d/u,
+  "approval.who": /\b(?:approv\w*|final\w*|sign\s?-?off|decid\w*|confirm\w*)\b/iu,
+  "hosting.who": /\b(?:domain|hosting|server)\b/iu,
+  "app.platform": /\b(?:android|ios|iphone|ipad|web|play\s?store|app\s?store)\b/iu,
+  "video.length": /\d/u,
+  "social.count": /\d/u,
+};
+/** A project has one of these, so two different ones are a contradiction to ask about. */
+export const SINGLE_VALUE: ItemType[] = ["deadline", "budget"];

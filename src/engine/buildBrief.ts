@@ -1,0 +1,208 @@
+import { ALWAYS_NEEDED, ANSWERS, DECISIONS, SINGLE_VALUE, decisionsFor } from "./decisions";
+import { locateAll, locateQuote } from "./quote";
+import { checkSupport, overlaps, sentences } from "./support";
+import type { Brief, ExtractedPoint, Item, ItemType, RejectedPoint, Span } from "./types";
+
+const vague = ["modern", "simple", "clean", "asap", "quickly", "soon", "reasonable", "nice", "professional",
+  "minimal", "minimalist", "sleek", "stylish", "elegant", "beautiful", "fast", "urgent", "affordable", "good",
+  "basic", "user-friendly", "high quality", "as soon as possible", "within budget", "at the earliest"];
+const filler = new Set("a an the and or it is be to of for in on with so as very really quite more just some something stuff things bit looking we i you they our my your want need needs should can could would please make build design do get done look looks keep prefer feel deliver finish style layout website web site page pages app project budget deadline price cost possible by time over relatively".split(" "));
+const missingTitles: Partial<Record<ItemType, string>> = { content: "Content", deadline: "Deadline", approval: "Approval" };
+
+function uniqueSpans(spans: Span[]): Span[] {
+  return spans.filter((span, index) => spans.findIndex((other) => other.start === span.start && other.end === span.end) === index)
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+}
+
+function vagueSpans(span: Span): Span[] {
+  return uniqueSpans(vague.flatMap((word) => locateAll(span.quote, word).map((match) => ({
+    ...match, start: span.start + match.start, end: span.start + match.end,
+  }))));
+}
+
+function onlyVague(span: Span, words: Span[]): boolean {
+  if (!words.length) return false;
+  const remainder = span.quote.split("");
+  for (const word of words) remainder.fill(" ", word.start - span.start, word.end - span.start);
+  const text = remainder.join("").normalize("NFC").toLowerCase();
+  return !/[\p{N}]/u.test(text) && (text.match(/[\p{L}\p{M}]+/gu) ?? []).every((word) => filler.has(word));
+}
+
+interface Candidate {
+  point: ExtractedPoint;
+  span: Span;
+  evidence: Span[];
+  vagueWords: Span[];
+  settled: string[];
+  uncertainty?: string;
+}
+
+function assess(source: string, point: ExtractedPoint): Candidate | RejectedPoint {
+  const span = locateQuote(source, point.quote);
+  if (!span) return { point, reason: "quote-not-found" };
+  const support = checkSupport(source, span);
+  if (support === "negated") return { point, reason: "negated" };
+
+  const vagueWords = vagueSpans(span);
+  const candidate: Candidate = { point, span, evidence: [span], vagueWords, settled: [] };
+  if (support === "corrected") candidate.uncertainty = "The client later corrected this request.";
+  else if (support === "hedged") candidate.uncertainty = "The client expressed uncertainty about this request.";
+  else if (onlyVague(span, vagueWords)) candidate.uncertainty = "The client used only vague words to describe this request.";
+
+  const ids = new Set(decisionsFor(point.type).map(({ id }) => id));
+  for (const answer of point.settles) {
+    if (!ids.has(answer.decisionId)) continue;
+    const evidence = locateQuote(source, answer.quote);
+    if (evidence && ANSWERS[answer.decisionId]?.test(evidence.quote) && checkSupport(source, evidence) === "ok" && !onlyVague(evidence, vagueSpans(evidence))) {
+      candidate.settled.push(answer.decisionId);
+      candidate.evidence.push(evidence);
+    }
+  }
+  return candidate;
+}
+
+function merge(candidates: Candidate[]): [Candidate, ...Candidate[]][] {
+  const groups: [Candidate, ...Candidate[]][] = [];
+  for (const candidate of candidates) {
+    const matching = groups.filter((group) => group.some(({ point, span }) =>
+      point.type === candidate.point.type && overlaps(span, candidate.span)));
+    const first = matching[0];
+    if (!first) {
+      groups.push([candidate]);
+      continue;
+    }
+    first.push(candidate);
+    for (const group of matching.slice(1)) {
+      first.push(...group);
+      groups.splice(groups.indexOf(group), 1);
+    }
+  }
+  return groups;
+}
+
+/** The value without lead-in words, so "by 10 January" and "10 January" agree. */
+function valueOf(item: Item): string {
+  return item.evidence[0]!.quote.toLowerCase().replace(/\b(?:by|before|on|within|in|under|around|need|it|is|the|budget|deadline)\b|[^\p{L}\p{N}]/gu, "");
+}
+
+function decisionIds(type: ItemType): string[] {
+  return decisionsFor(type).map(({ id }) => id);
+}
+
+function finalize(brief: Brief, inputItems: Item[]): Brief {
+  const highRework = new Set(DECISIONS.filter(({ rework }) => rework === 3).map(({ id }) => id));
+  const deadlineBlocked = inputItems.some((item) => item.openDecisions.some((id) => highRework.has(id)));
+  const items = inputItems.map((item): Item => {
+    if (item.condition) return { ...item, place: "clear-if", reason: "This item depends on your condition." };
+    if (item.label === "missing") return { ...item, place: "waiting", reason: "The client request provides no evidence for this item." };
+    if (item.label !== "confirmed") return { ...item, place: "waiting" };
+    if (item.openDecisions.length) return { ...item, place: "waiting", reason: "This item still needs a decision." };
+    if (item.type === "deadline" && deadlineBlocked) {
+      return { ...item, place: "waiting", reason: "The deadline depends on an open decision about a deliverable." };
+    }
+    return { ...item, place: "clear", reason: "The client request settles every decision for this item." };
+  });
+
+  // Stable sorting preserves table order when priority and item count tie.
+  const questions = DECISIONS.map((decision) => ({
+    ...decision, options: [...decision.options],
+    itemIds: items.filter((item) => item.openDecisions.includes(decision.id)).map(({ id }) => id),
+  })).filter(({ itemIds }) => itemIds.length > 0)
+    .sort((a, b) => b.rework - a.rework || b.itemIds.length - a.itemIds.length);
+  const unused = sentences(brief.source).filter((part) =>
+    !items.some(({ evidence }) => evidence.some((span) => overlaps(span, part))));
+  return { ...brief, items, questions: questions.slice(0, 3), laterQuestions: questions.slice(3), unused };
+}
+
+export function buildBrief(source: string, points: readonly ExtractedPoint[]): Brief {
+  const rejected: RejectedPoint[] = [];
+  const candidates: Candidate[] = [];
+  for (const point of points) {
+    const result = assess(source, point);
+    if ("reason" in result) rejected.push(result);
+    else candidates.push(result);
+  }
+
+  const items = merge(candidates).map((group, index): Item => {
+    const [first] = group;
+    const best = group.find(({ uncertainty }) => !uncertainty) ?? first;
+    const { type } = first.point;
+    return {
+      id: `client-${index + 1}`, type, title: first.point.title,
+      label: best.uncertainty ? "unclear" : "confirmed", place: "waiting", origin: "client",
+      evidence: uniqueSpans(group.flatMap(({ evidence }) => evidence)),
+      vagueWords: uniqueSpans(group.flatMap(({ vagueWords }) => vagueWords)),
+      openDecisions: decisionIds(type).filter((id) => !group.some(({ settled }) => settled.includes(id))),
+      reason: best.uncertainty ?? "The client request supports this item.",
+    };
+  });
+
+  for (const type of SINGLE_VALUE) {
+    const stated = items.filter((item) => item.type === type && item.label === "confirmed");
+    if (new Set(stated.map((item) => valueOf(item))).size < 2) continue;
+    for (const item of stated) {
+      item.label = "unclear";
+      item.openDecisions = decisionIds(type);
+      item.reason = `The client gave different answers: ${stated.map(({ evidence }) => `“${evidence[0]!.quote}”`).join(" and ")}.`;
+    }
+  }
+
+  for (const type of ALWAYS_NEEDED) {
+    if (items.some((item) => item.type === type)) continue;
+    items.push({
+      id: `missing-${type}`, type, title: missingTitles[type] ?? type,
+      label: "missing", place: "waiting", origin: "client", evidence: [], vagueWords: [],
+      openDecisions: decisionIds(type), reason: "The client request provides no evidence for this item.",
+    });
+  }
+  return finalize({ source, items: [], questions: [], laterQuestions: [], unused: [], rejected }, items);
+}
+
+type ItemChanges = Partial<Pick<Item, "title" | "type" | "openDecisions">> & { condition?: string | null };
+
+export function editItem(brief: Brief, itemId: string, changes: ItemChanges): Brief {
+  return finalize(brief, brief.items.map((item) => {
+    if (item.id !== itemId) return item;
+    const type = changes.type ?? item.type;
+    const typeChanged = type !== item.type;
+    const allowed = decisionIds(type);
+    const open = changes.openDecisions ?? (typeChanged ? allowed : item.openDecisions);
+    const { condition, ...rest } = item;
+    const updated: Item = { ...rest, type, title: changes.title ?? item.title,
+      openDecisions: allowed.filter((id) => open.includes(id)) };
+    const nextCondition = changes.condition === undefined ? condition : changes.condition?.trim();
+    if (nextCondition) updated.condition = nextCondition;
+    if (typeChanged && updated.label !== "missing") {
+      updated.label = "unclear";
+      updated.reason = "The item type changed after the client request was assessed.";
+    } else if (item.label === "confirmed" && item.openDecisions.some((id) => !updated.openDecisions.includes(id))) {
+      updated.label = "unclear";
+      updated.reason = "An open decision was removed without client evidence.";
+    } else if (!nextCondition && condition && updated.label === "unclear") {
+      updated.reason = item.origin === "user" ? "You added this item." : "The client request leaves this item unclear.";
+    }
+    return updated;
+  }));
+}
+
+export function withCondition(brief: Brief, itemId: string, condition: string): Brief {
+  return editItem(brief, itemId, { condition });
+}
+
+export function addUserItem(brief: Brief, item: Pick<Item, "type" | "title"> & { condition?: string }): Brief;
+export function addUserItem(brief: Brief, type: ItemType, title: string): Brief;
+export function addUserItem(brief: Brief, item: (Pick<Item, "type" | "title"> & { condition?: string }) | ItemType, title = ""): Brief {
+  const input = typeof item === "string" ? { type: item, title } : item;
+  let number = 1;
+  while (brief.items.some(({ id }) => id === `user-${number}`)) number++;
+  const added: Item = {
+    id: `user-${number}`, type: input.type, title: input.title, origin: "user", label: "unclear", place: "waiting",
+    evidence: [], vagueWords: [], openDecisions: decisionIds(input.type), reason: "You added this item.",
+  };
+  if (input.condition?.trim()) added.condition = input.condition.trim();
+  return finalize(brief, [...brief.items, added]);
+}
+
+export function removeItem(brief: Brief, itemId: string): Brief {
+  return finalize(brief, brief.items.filter(({ id }) => id !== itemId));
+}

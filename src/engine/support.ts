@@ -1,0 +1,95 @@
+import type { Span } from "./types";
+
+const negation = /\b(?:no|not|never|without|don['’]?t|doesn['’]?t|didn['’]?t|won['’]?t|can['’]?t|cannot|isn['’]?t|aren['’]?t|nah[iy]+n?|nai|nhi|mat)\b|नहीं|मत/iu;
+const hedge = /\b(?:maybe|if\s+possible|might|not\s+sure|perhaps|possibly|shayad|shaayad|agar\s+(?:possible|ho\s+sake))\b|शायद/iu;
+const correction = /\b(?:actually|instead|scrap\s+that|scratch\s+that|forget\s+that|correction|uski\s+jagah|iske\s+bajay)\b|उसकी जगह|इसके बजाय/iu;
+const refersBack = /\b(?:scrap\s+that|scratch\s+that|forget\s+that|actually\s*[,–—-]?\s*(?:no|nahi)|(?:do|use|make|go\s+with)\s+(?:it|that|\w+\s+instead|an?\s+\w+\s+one))\b/iu;
+const common = new Set("the and for with from this that these those please need needs want wants make have will should would could about actually instead scrap scratch forget correction project website site work build add use put give send some must our your but also then just change switch replace keep only date due deliver finish don doesn didn won isn aren any all yes thanks thank thing okay chahiye nahi hai".split(" "));
+
+export function overlaps(a: Span, b: Span): boolean {
+  return a.start < b.end && b.start < a.end;
+}
+
+export function sentences(source: string): Span[] {
+  const result: Span[] = [];
+  const boundaries = /[.!?।]+["'”’)]*(?=\s|$)|\r?\n[^\S\r\n]*\r?\n/gu;
+  let start = 0;
+  for (const boundary of source.matchAll(boundaries)) {
+    const end = boundary.index + boundary[0].length;
+    add(end);
+    start = end;
+  }
+  add(source.length);
+  return result;
+
+  function add(end: number) {
+    const text = source.slice(start, end);
+    const quote = text.trim();
+    if (!quote) return;
+    const offset = start + text.length - text.trimStart().length;
+    result.push({ start: offset, end: offset + quote.length, quote });
+  }
+}
+
+function topics(text: string): string[] {
+  return (text.normalize("NFC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [])
+    .filter((word) => word.length > 2 && !common.has(word))
+    .map((word) => word.replace(/(?:ing|ed)$|(?<=[^s])s$/u, ""));
+}
+
+const cancel = /\b(?:no|without|cancel|drop|skip|remove|forget|scrap|scratch|leave\s+out|(?:do\s+not|don['’]?t|not)\s+(?:want|need|required)|not\s+needed|on\s+second\s+thoughts?|changed\s+my\s+mind|nah[iy]+n?\s+chahiye|mat)\b|नहीं चाहिए/iu;
+const secondThought = /\b(?:on\s+second\s+thoughts?|changed\s+(?:my|our)\s+mind)\b/iu;
+const wants = /\b(?:want|need|please|add|include|chahiye|looking\s+for|but|just|only)\b/iu;
+const notTheirs = /\b(?:my\s+friend|friend['’]?s|competitors?|other\s+(?:shops?|sites?|people|companies)|someone|he\s+has|she\s+has|they\s+have|earlier|previously|used\s+to|we\s+had|i\s+had|pehle)\b/iu;
+const politeRequest = /\b(?:(?:can|could|would|will)\s+(?:you|u)|please|how\s+much|price|cost|quote|charge|kitna|kitne|sakte|sakoge)\b/iu;
+const leftOpen = /\b(?:you\s+decide|up\s+to\s+you|whichever|either|your\s+call|not\s+decided|jo\s+aap)\b/iu;
+
+/** Clauses, so "Home and menu page, no blog" does not cancel the pages. */
+function clauses(sentence: Span): Span[] {
+  const result: Span[] = [];
+  let start = 0;
+  for (const cut of sentence.quote.matchAll(/[,;:()\n]|\s[-–—]+\s|\s(?=(?:and|but|aur|lekin|par|also|or|ya)\s)/giu)) {
+    result.push({ start: sentence.start + start, end: sentence.start + cut.index, quote: sentence.quote.slice(start, cut.index) });
+    start = cut.index + cut[0].length;
+  }
+  result.push({ start: sentence.start + start, end: sentence.end, quote: sentence.quote.slice(start) });
+  return result.filter(({ quote }) => quote.trim());
+}
+
+const saysNo = (text: string) => negation.test(text.replace(/\bnot\s+sure\b/giu, ""));
+
+/** When in doubt this returns something other than "ok": a needless question costs less than a false promise. */
+export function checkSupport(source: string, span: Span): "ok" | "negated" | "hedged" | "corrected" {
+  const parts = sentences(source);
+  const context = parts.filter((part) => overlaps(part, span));
+  const subject = new Set(topics(source.slice(span.start, span.end)));
+  const sharesSubject = (text: string) => topics(text).some((word) => subject.has(word));
+  let doubtful = false;
+
+  for (const sentence of context) {
+    const all = clauses(sentence);
+    const own = all.filter((clause) => overlaps(clause, span));
+    const ownText = own.map(({ quote }) => quote).join(" ");
+    if (saysNo(ownText)) return "negated";
+    const after = all[all.indexOf(own[own.length - 1]!) + 1];
+    if (after && saysNo(after.quote) && !topics(after.quote).length) return "negated";
+    // "We don't need a blog, shop, orders": the "no" may cover the whole list.
+    const before = all.filter((clause) => clause.end <= span.start);
+    const last = before[before.length - 1];
+    if (last && saysNo(last.quote) && !topics(last.quote).length && !wants.test(ownText)) return "negated";
+    if (before.some(({ quote }) => saysNo(quote)) && !wants.test(ownText)) doubtful = true;
+    if (hedge.test(sentence.quote) || leftOpen.test(sentence.quote) || notTheirs.test(ownText)) doubtful = true;
+    if (/\?/u.test(sentence.quote.slice(-3)) && !politeRequest.test(sentence.quote)) doubtful = true;
+    const nextWords = source.slice(span.end, sentence.end), earlierWords = source.slice(sentence.start, span.start);
+    if (/^\s+(?:or|ya)\s/iu.test(nextWords) || /\s(?:or|ya)\s+$/iu.test(earlierWords)) doubtful = true;
+  }
+
+  const later = parts.filter((part) => part.start >= span.end);
+  const changed = later.some(({ quote }, index) => {
+    if ((correction.test(quote) || cancel.test(quote)) && sharesSubject(quote)) return true;
+    if (index > 0) return false;
+    return refersBack.test(quote) || secondThought.test(quote) || (saysNo(quote) && !topics(quote).length);
+  });
+  if (changed) return "corrected";
+  return doubtful ? "hedged" : "ok";
+}
