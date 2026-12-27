@@ -44,7 +44,7 @@ describe("reading a message", () => {
     await expect(extractMessage(source)).resolves.toEqual({ mode: "rules", reason, points: extractWithRules(source) });
   });
 
-  it("offers a quick reading after six seconds and ignores a late AI result", async () => {
+  it("finishes with local rules after four seconds and ignores a late AI result", async () => {
     vi.useFakeTimers();
     let finish!: (response: Response) => void;
     let signal: AbortSignal | null | undefined;
@@ -52,13 +52,10 @@ describe("reading a message", () => {
       signal = init?.signal;
       return new Promise<Response>((resolve) => { finish = resolve; });
     });
-    const offer = vi.fn();
-    const reading = startReading(source, offer);
-    await vi.advanceTimersByTimeAsync(5_999);
-    expect(offer).not.toHaveBeenCalled();
+    const reading = startReading(source);
+    await vi.advanceTimersByTimeAsync(3_999);
+    expect(signal?.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
-    expect(offer).toHaveBeenCalledOnce();
-    reading.useQuickReading();
     await expect(reading.result).resolves.toEqual({ mode: "rules", reason: "AI took too long", points: extractWithRules(source) });
     expect(signal?.aborted).toBe(true);
     finish(Response.json({ points: [{ type: "form", title: "Contact form", quote: "contact form", settles: [] }] }));
@@ -66,13 +63,21 @@ describe("reading a message", () => {
     await expect(reading.result).resolves.toMatchObject({ mode: "rules" });
   });
 
-  it("keeps a completed AI reading and never offers the quick reading", async () => {
+  it("can skip a pending server reading immediately", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
+    const reading = startReading(source);
+    reading.useQuickReading();
+    await expect(reading.result).resolves.toEqual({
+      mode: "rules", reason: "you skipped ahead", points: extractWithRules(source),
+    });
+  });
+
+  it("keeps a completed AI reading and cancels the four-second fallback", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("fetch", async () => Response.json({ points: [{ type: "form", title: "Contact form", quote: "contact form", settles: [] }] }));
-    const offer = vi.fn();
-    const reading = startReading(source, offer);
+    const reading = startReading(source);
     await expect(reading.result).resolves.toMatchObject({ mode: "ai" });
-    await vi.advanceTimersByTimeAsync(6_000);
-    expect(offer).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

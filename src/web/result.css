@@ -1,0 +1,146 @@
+.result-page { background: var(--paper); min-height: 100dvh; }
+.workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(22px, 4vw, 68px);
+  padding-block: clamp(28px, 5vw, 60px) 62px;
+}
+.work, .output { min-width: 0; }
+.work > h1 { margin-bottom: 10px; }
+.work .notice { min-height: 1.35em; color: var(--green); }
+.reading-note { margin-top: 3px; }
+#whole-message { margin-block: 14px 18px; border-block: 1px solid var(--rule); }
+#whole-message .source { padding: 6px 0 15px; white-space: pre-wrap; }
+.question-area > .tabs { margin-bottom: 12px; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.item { padding: 9px 0 12px; border-bottom: 1px solid var(--rule); }
+.item.selected { outline: 2px solid var(--green); outline-offset: 2px; }
+.item.active-item, #questions-panel > .ask {
+  margin: 0;
+  border: 1px solid var(--rule);
+  padding: clamp(12px, 2vw, 26px);
+  background: var(--light);
+}
+.item-head { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px; }
+.item-head h3 { flex: 1 1 9ch; }
+.item .evidence { display: inline-block; text-align: left; padding: 7px 2px; max-width: 100%; font-weight: 500; }
+.item .evidence:hover { background: transparent; }
+.item .date-wish, .output .date-wish { margin-top: 5px; color: var(--green); }
+.item-menu { margin-top: 8px; }
+.row-menu { padding: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .row-menu { opacity: 0; }
+  .item:hover .row-menu, .item:focus-within .row-menu, .row-menu[aria-expanded="true"] { opacity: 1; }
+}
+.ask h2 { margin: 12px 0 15px; }
+.ask h3 { margin-bottom: 7px; font-size: 24px; }
+.answer-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.answer-choices [aria-pressed="true"] { background: #e7e2d1; border-color: var(--green); }
+.answer-choice { position: relative; overflow: hidden; }
+.answer-choice > span:first-child { position: relative; z-index: 1; }
+.choice-fill { position: absolute; border-radius: 50%; background: #b4b098; pointer-events: none; }
+.mine { display: flex; align-items: center; gap: 8px; margin-top: 9px; cursor: pointer; font-weight: 550; }
+.mine input {
+  appearance: none;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 44px;
+  margin: 0;
+  border: 0;
+  position: relative;
+  cursor: pointer;
+  background: none;
+}
+.mine input::before, .mine input::after { content: ""; position: absolute; }
+.mine input::before { inset: 10px 0; border-radius: 30px; background: #e6d9c6; border: 1px solid #766757; }
+.mine input::after { width: 16px; height: 16px; left: 4px; top: 14px; border-radius: 50%; background: var(--ink); transition: transform 150ms ease-out; }
+.mine input:checked::before { background: var(--green); border-color: var(--green); }
+.mine input:checked::after { background: var(--paper); transform: translateX(24px); }
+.suggestion { padding: 8px 0; border-top: 1px solid var(--rule); }
+.suggestion button { margin-top: 4px; }
+.ask > p, .suggestion, .edit-form { margin-top: 10px; }
+.edit-form label { display: block; margin-bottom: 7px; font-weight: 600; }
+.edit-form .fine { margin-bottom: 6px; }
+.other-points, .clear-points, .unused { margin-top: 16px; }
+.other-points > summary, .unused > summary { border-top: 1px solid var(--rule); }
+.clear-points > h2 { font-size: clamp(28px, 3vw, 36px); }
+.unused ul { padding-left: 24px; }
+.unused li { margin-bottom: 8px; }
+.add-item { margin-top: 10px; }
+.nothing-to-ask { padding-block: 10px; }
+.nothing-to-ask h2 { margin-bottom: 6px; }
+.work .dot { margin-block: 8px; }
+
+.output {
+  position: sticky;
+  top: 18px;
+  border: 1px solid var(--rule);
+  border-bottom: 3px solid var(--paper-shadow);
+  background: var(--light);
+  padding: clamp(12px, 2.3vw, 28px);
+}
+.output-bar, .dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 5px; flex-wrap: wrap; }
+.output-bar { margin-bottom: 12px; }
+.output-bar .tabs .button { padding-inline: 8px; }
+.output-bar .copy { min-width: 75px; padding-inline: 10px; }
+.edit-notice { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.reply-note { border-left: 2px solid var(--rule); padding-left: 9px; margin-bottom: 10px; }
+.output-editor { position: relative; }
+.output-editor textarea, .output-editor .output-mirror {
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  font: inherit;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
+}
+.output-editor textarea { height: clamp(230px, 48dvh, 510px); background: transparent; position: relative; }
+.output-mirror {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  color: transparent;
+  border-color: transparent !important;
+}
+.changed-line { background: #f1dfb9; box-decoration-break: clone; animation: line-flash 900ms ease-out both; }
+@keyframes line-flash { to { background-color: transparent; } }
+.copy-status:not(:empty) { margin-top: 6px; font-size: .88rem; }
+.reply-dock, .reply-dialog { display: none; }
+
+@media (max-width: 759px) {
+  .workbench { display: block; padding-block: 24px calc(84px + env(safe-area-inset-bottom)); }
+  .reply-dock {
+    display: block;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 10;
+    border-top: 1px solid var(--rule);
+    background: var(--paper);
+    padding: 8px var(--gutter) calc(8px + env(safe-area-inset-bottom));
+  }
+  .reply-dock .button { width: 100%; }
+  .reply-dialog[open] {
+    display: block;
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    max-height: 92dvh;
+    overflow: auto;
+    color: var(--ink);
+    padding: 12px var(--gutter) calc(16px + env(safe-area-inset-bottom));
+  }
+  .reply-dialog::backdrop { background: rgb(22 18 15 / 43%); }
+  .dialog-head { margin-bottom: 10px; }
+  .dialog-head h2 { font-size: 28px; }
+  .reply-dialog .dot { margin-top: 8px; }
+  .output-editor textarea { height: clamp(160px, 48dvh, 420px); }
+}
+@media (max-width: 360px) {
+  .output-bar .tabs .button { padding-inline: 5px; }
+  .output-bar .copy { min-width: 63px; }
+}

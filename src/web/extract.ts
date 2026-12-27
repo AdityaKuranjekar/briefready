@@ -24,17 +24,20 @@ export async function extractMessage(source: string, signal?: AbortSignal): Prom
   return mode === "ai" ? { points, mode } : { points, mode, reason: reasons.get(problem ?? "") ?? "AI was unavailable" };
 }
 
-export function startReading(source: string, offerQuickReading: () => void) {
+export function startReading(source: string) {
   const controller = new AbortController();
-  const timer = setTimeout(offerQuickReading, 6_000);
   let finishQuick!: (result: ReadingResult) => void;
   const quick = new Promise<ReadingResult>((resolve) => { finishQuick = resolve; });
+  function useRules(reason: string) {
+    finishQuick({ points: extractWithRules(source), mode: "rules", reason });
+    controller.abort();
+  }
+  const timer = setTimeout(() => useRules(tooSlow), 4_000);
   const result = Promise.race([extractMessage(source, controller.signal), quick]).finally(() => clearTimeout(timer));
   return {
     result,
     useQuickReading() {
-      finishQuick({ points: extractWithRules(source), mode: "rules", reason: tooSlow });
-      controller.abort();
+      useRules("you skipped ahead");
     },
   };
 }

@@ -21,6 +21,7 @@ interface Draft {
   points: ExtractedPoint[] | null;
   edits: Edit[];
   reply: string | null;
+  documents?: Partial<Record<"Brief" | "Checklist", string>>;
   mode?: "ai" | "rules";
   reason?: string;
   replyBasis?: string;
@@ -38,6 +39,7 @@ export type Action = Edit
   | { type: "message"; value: string }
   | { type: "read"; source: string; points: ExtractedPoint[]; mode?: Draft["mode"]; reason?: string }
   | { type: "reply"; value: string | null }
+  | { type: "document"; name: "Brief" | "Checklist"; value: string | null }
   | { type: "undo" }
   | { type: "new" };
 
@@ -104,6 +106,12 @@ export function reducer(state: State, action: Action): State {
     case "reply":
       return { ...state, draft: { ...draft, reply: action.value,
         replyBasis: action.value !== null && brief ? JSON.stringify(brief) : undefined } };
+    case "document": {
+      const documents = { ...draft.documents };
+      if (action.value === null) delete documents[action.name];
+      else documents[action.name] = action.value;
+      return { ...state, draft: { ...draft, documents } };
+    }
     case "new":
       return { ...initialState(), previousDraft: draft, notice: "Ready for a new message." };
     case "undo":
@@ -188,6 +196,10 @@ export function restoreDraft(raw: string | null): State {
       Array.isArray(value.edits) && value.edits.every(edit) &&
       (value.reply === null || typeof value.reply === "string")) {
       return openDraft({ message: value.message, points: value.points, edits: value.edits, reply: value.reply,
+        documents: record(value.documents) ? {
+          Brief: typeof value.documents.Brief === "string" ? value.documents.Brief : undefined,
+          Checklist: typeof value.documents.Checklist === "string" ? value.documents.Checklist : undefined,
+        } : undefined,
         mode: value.mode === "ai" || value.mode === "rules" ? value.mode : undefined,
         reason: typeof value.reason === "string" ? value.reason : undefined,
         replyBasis: typeof value.replyBasis === "string" ? value.replyBasis : undefined });
