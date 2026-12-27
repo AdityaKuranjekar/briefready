@@ -19,7 +19,7 @@ describe("answers", () => {
   });
 
   test("a missing item becomes clear but is shown as an answer, not a quote", () => {
-    const source = "Need a logo";
+    const source = "Need a website";
     const after = answerDecision(buildBrief(source, extractWithRules(source)), "content.who", "I will send them");
     expect(after.items.find(({ type }) => type === "content")).toMatchObject({ label: "missing", place: "clear", evidence: [] });
     expect(briefText(after)).toContain("Client's answer: I will send them");

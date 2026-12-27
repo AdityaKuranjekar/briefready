@@ -75,6 +75,8 @@ const SYSTEM_PROMPT = [
   "- Copy the smallest exact quote from the client message that states each point.",
   "- Never paraphrase, translate, or alter a quote. Every quote must appear verbatim in the client message.",
   "- Never guess or invent requirements. Omit anything that is not stated in the message.",
+  "- Identify what the freelancer is being asked to make. A video for an app launch is video work. A website in the subject of an article is not website work. Captions, writing, photos, and footage can be work or client-supplied assets depending on what the client asks for.",
+  "- Use document for laying out a deck, slides, or files. Use translation for translating existing material, even when that material is a website. A count alone does not settle length or publishing platform, and a relative weekday does not settle the calendar date.",
   "- List a decision in settles only when the message explicitly answers it, and copy the exact words that settle it.",
   "- Do not include a label field. Application code assigns labels.",
   "- Return only a JSON array matching the response schema.",

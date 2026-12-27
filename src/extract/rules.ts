@@ -1,24 +1,25 @@
 import type { ExtractedPoint, ItemType } from "../engine/types";
 import { aboutSomeoneElse, checkSupport, clientDoesIt } from "../engine/support";
+import { isSubjectPoint, relativeDeadline, workMentions, workTerms } from "../engine/work";
 
 interface Rule {
   type: ItemType;
   mention: RegExp;
-  answer: { id: string; pattern: RegExp };
+  answer?: { id: string; pattern: RegExp };
 }
 
 const page = String.raw`(?:home|about(?: us)?|menu|contact(?: us)?|services|products|portfolio|gallery|faq|pricing|testimonials|blog)`;
 const month = String.raw`(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)`;
 const day = String.raw`(?:3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?`;
 const date = String.raw`(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])|${day}[\s-]+${month}(?:[,\s]+\d{4})?|${month}\s+${day}(?:[,\s]+\d{4})?)`;
-const dateAnswer = new RegExp(String.raw`\b(?:by|before|on or before|no later than|due(?: on)?|deadline(?: is|:)?|zaroorat hai)\s+${date}\b|\b${date}\s+(?:tak|ke pehle)\b|\b(?:in|within)\s+\d+\s+(?:days?|weeks?|months?)\b`, "i");
+const dateAnswer = new RegExp(String.raw`\b(?:by|before|on(?: or before)?|no later than|due(?: on)?|deadline(?: is|:)?|zaroorat hai)\s+(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,?\s+)?${date}\b|\b${date}\s+(?:tak|ke pehle)\b|\b(?:in|within)\s+\d+\s+(?:days?|weeks?|months?)\b`, "i");
 const amount = String.raw`(?:₹|\$|£|€|(?:rs\.?|inr|usd)\s*)\s*\d+(?:,\d+)*(?:\.\d+)?(?:\s*(?:k|lakh|lac|crore))?\b|\b\d+(?:,\d+)*(?:\.\d+)?\s*(?:rupees|dollars|(?:k\s*)?(?:inr|usd)|lakh|lac|crore)\b`;
 const money = String.raw`(?:${amount}|\d+(?:,\d+)*(?:\.\d+)?(?:\s*k\b)?)`;
 
 const rules: Rule[] = [
   {
     type: "pages",
-    mention: /\b(?:web\s?site|landing page|webpages?|pages?|one[- ]pager|site(?=\s+(?:banana|chahiye)\b))\b/i,
+    mention: workTerms.pages,
     answer: {
       id: "pages.list",
       pattern: new RegExp(String.raw`\b(?:one|single|1|(?:bas|sirf)\s+ek)[- ]page\b(?!\s+(?:each|per)\b)(?:\s+(?:web\s?site|site)\b)?|\b(?:one[- ]pager|landing page only)\b|\b${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+|\s*,\s*)${page}\s+pages?\b|\b(?:pages?\s*:\s*|pages?\s+(?:are|chahiye)\s+)${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+${page})?\b`, "i"),
@@ -74,7 +75,7 @@ const rules: Rule[] = [
   },
   {
     type: "logo",
-    mention: /\blogos?\b/i,
+    mention: workTerms.logo,
     answer: {
       id: "logo.exists",
       pattern: /\b(?:(?:I|we)\s+(?:already\s+)?have\s+(?:an?\s+|our\s+|the\s+)?logo|(?:our|my|the)\s+existing logo|(?:I|we)(?:['’]ll| will)\s+(?:send|provide)\s+(?:the|our|my)\s+logo|(?:please|need you to|need to)\s+(?:create|design|make)\s+(?:us\s+)?(?:an?\s+|a new\s+)?logo|logo\s+(?:hamare paas hai|hum denge|aap bana do|banana hai))\b/i,
@@ -82,7 +83,7 @@ const rules: Rule[] = [
   },
   {
     type: "deadline",
-    mention: /\b(?:deadline|due|launch date|ASAP|as soon as possible|urgent(?:ly)?|jaldi|soon|delivery date|deliver by|quickly|before (?:the |next )?(?:festival|holidays?|launch|opening|weekend|next week)|next (?:week|month)|end of (?:the |this )?(?:week|month)|(?:in|within) \d+ (?:days?|weeks?|months?)|\d+ (?:din|hafte|mahine) (?:mein|me))\b/i,
+    mention: new RegExp(relativeDeadline.source + String.raw`|\b(?:deadline|due|launch date|ASAP|as soon as possible|urgent(?:ly)?|jaldi|soon|delivery date|deliver by|quickly|before (?:the |next )?(?:festival|holidays?|launch|opening|weekend)|(?:in|within) \d+ (?:days?|weeks?|months?)|\d+ (?:din|hafte|mahine) (?:mein|me))\b`, "iu"),
     answer: { id: "deadline.date", pattern: dateAnswer },
   },
   {
@@ -111,7 +112,7 @@ const rules: Rule[] = [
   },
   {
     type: "app",
-    mention: /\b(?:apps?|Android|iOS|iPhone)\b/i,
+    mention: new RegExp(workTerms.app.source + String.raw`|\b(?:Android|iOS|iPhone)\b`, "iu"),
     answer: {
       id: "app.platform",
       pattern: /\b(?:Android(?:\s+(?:and|aur|&)\s+(?:iOS|iPhone))?\s+apps?|(?:iOS|iPhone)(?:\s+(?:and|aur|&)\s+Android)?\s+apps?|apps?\s+(?:on|for|chahiye)\s+(?:Android|iOS|iPhone)(?:\s+(?:and|aur|&)\s+(?:Android|iOS|iPhone))?|(?:browser-only|web-only)\s+app|app\s+(?:for the web only|sirf Android ke liye)|(?:Android\s+(?:and|aur|&)\s+(?:iOS|iPhone)|(?:iOS|iPhone)\s+(?:and|aur|&)\s+Android)\s+(?:dono|both))\b/i,
@@ -127,12 +128,22 @@ const rules: Rule[] = [
   },
   {
     type: "social",
-    mention: /\b(?:social media|Instagram|Facebook|LinkedIn|posts?|TikTok)\b/i,
+    mention: workTerms.social,
     answer: {
       id: "social.count",
       pattern: /\b(?:(?:\d+|one|two|three|four|five|six|ek|do|teen)\s+(?:social media\s+)?posts?\s+(?:for|on)\s+(?:Instagram|Facebook|LinkedIn|TikTok)|(?:\d+|one|two|three|four|five|six|ek|do|teen)\s+(?:Instagram|Facebook|LinkedIn|TikTok)\s+posts?)\b/i,
     },
   },
+  {
+    type: "writing",
+    mention: workTerms.writing,
+  },
+  {
+    type: "photo",
+    mention: workTerms.photo,
+  },
+  { type: "document", mention: workTerms.document },
+  { type: "translation", mention: workTerms.translation },
 ];
 
 const clause = /[^\r\n;!?]+?(?:[.!?](?=\s|$)|(?=[\r\n;!?]|$))/g;
@@ -168,6 +179,7 @@ function answerTitle(type: ItemType, quote: string): string {
 
 export function extractWithRules(source: string): ExtractedPoint[] {
   const points: ExtractedPoint[] = [];
+  const mentionsOfWork = workMentions(source);
   for (const match of source.matchAll(clause)) {
     const offset = match.index + match[0].length - match[0].trimStart().length;
     const text = match[0].trim();
@@ -188,17 +200,24 @@ export function extractWithRules(source: string): ExtractedPoint[] {
 
     let recognized = false;
     for (const rule of rules) {
-      const answers = [...text.matchAll(new RegExp(rule.answer.pattern, rule.answer.pattern.flags + "g"))];
+      const isWork = (match: RegExpMatchArray) => {
+        const start = offset + match.index!;
+        return !isSubjectPoint(rule.type, { quote: match[0], start, end: start + match[0].length }, mentionsOfWork);
+      };
+      const answers = rule.answer ? [...text.matchAll(new RegExp(rule.answer.pattern, rule.answer.pattern.flags + "g"))] : [];
       const mentions = [...text.matchAll(new RegExp(rule.mention, rule.mention.flags + "g"))];
       recognized ||= Boolean(answers.length || mentions.length);
+      const supportedAnswers = answers.filter(isWork);
       const canSettle = unambiguous && !(rule.type === "pages" && openList.test(text));
 
-      for (const answer of answers) {
-        add(rule.type, answer[0], answer.index, canSettle ? rule.answer.id : undefined, answerTitle(rule.type, answer[0]));
+      for (const answer of supportedAnswers) {
+        add(rule.type, answer[0], answer.index, canSettle ? rule.answer?.id : undefined, answerTitle(rule.type, answer[0]));
       }
-      for (const mention of mentions) {
-        if (answers.length && (rule.type !== "style" || !styleWord.test(mention[0]))) continue;
+      for (const mention of mentions.filter(isWork)) {
+        if (supportedAnswers.length && (rule.type !== "style" || !styleWord.test(mention[0]))) continue;
         if (rule.type === "form" && /^order forms?$/i.test(mention[0])) continue;
+        if (rule.type === "deadline" && relativeDeadline.test(mention[0]) &&
+            /\b(?:talk|call|meet|chat|reply|respond|get back|pay)\s*(?:you|us)?\s*$/iu.test(text.slice(0, mention.index))) continue;
         if (rule.type === "deadline" && /^(?:quickly|soon)$/i.test(mention[0]) &&
             !/^(?:quickly|soon)\b|\b(?:build|make|need|want|deliver|finish|launch|send|ready|due|get .* done)\b/i.test(text)) continue;
         add(rule.type, mention[0], mention.index, undefined, rule.type === "approval" ? "Final approval" : undefined);

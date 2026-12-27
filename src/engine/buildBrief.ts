@@ -1,13 +1,16 @@
-import { ALWAYS_NEEDED, ANSWERS, DECISIONS, ONE_ITEM, PER_ITEM, SINGLE_VALUE, decisionsFor } from "./decisions";
+import { ALWAYS_NEEDED, ANSWERS, DECISIONS, DECISION_PARTS, ONE_ITEM, PER_ITEM, SCOPE_ANSWERS, SINGLE_VALUE, decisionsFor, designFile, languageAnswer, platformAnswer, recurrence } from "./decisions";
 import { locateAll } from "./quote";
 import { checkSupport, clientDoesIt, overlaps, sentences } from "./support";
 import type { Brief, ExtractedPoint, Item, ItemType, RejectedPoint, Span } from "./types";
+import { deadlinePressure, isSubjectPoint, relativeDeadline, requestedWork, workMentions } from "./work";
 
 const vague = ["modern", "simple", "clean", "asap", "quickly", "soon", "reasonable", "nice", "professional",
   "minimal", "minimalist", "sleek", "stylish", "elegant", "beautiful", "fast", "urgent", "affordable", "good",
-  "basic", "user-friendly", "high quality", "as soon as possible", "within budget", "at the earliest"];
+  "basic", "user-friendly", "high quality", "as soon as possible", "within budget", "at the earliest",
+  "short", "long", "premium", "aesthetic", "jaldi", "sundar", "achha", "accha", "thoda", "kuch", "someone", "somewhere", "anywhere"];
 const filler = new Set("a an the and or it is be to of for in on with so as very really quite more just some something stuff things bit looking we i you they our my your want need needs should can could would please make build design do get done look looks keep prefer feel deliver finish style layout website web site page pages app project budget deadline price cost possible by time over relatively".split(" "));
 const missingTitles: Partial<Record<ItemType, string>> = { content: "Content", deadline: "Deadline", approval: "Approval" };
+const vagueDetail = /\b(?:short|long|nice|good|simple|premium|clean|modern|something|some|a few|somewhere|anywhere|wherever|someone|whatever|kuch|thoda|baad mein)\b/iu;
 
 function uniqueSpans(spans: Span[]): Span[] {
   return spans.filter((span, index) => spans.findIndex((other) => other.start === span.start && other.end === span.end) === index)
@@ -42,8 +45,18 @@ interface Candidate {
   doubted?: boolean;
 }
 
-/** "Send photos on WhatsApp" names a channel, not how to order. A channel counts only beside the order itself. */
+/** Check what a quoted detail refers to before using it to settle a decision. */
 function answersTheWork(source: string, decisionId: string, evidence: Span): boolean {
+  if (decisionId === "translation.scope") {
+    const sentence = sentences(source).find((part) => overlaps(part, evidence))!.quote;
+    return !/\b(?:etc|and more|among others|for example|such as)\b|\.{3}/iu.test(sentence);
+  }
+  if (decisionId === "photo.count") {
+    const sentence = sentences(source).find((part) => overlaps(part, evidence))!.quote;
+    return /\b(?:photo\w*|tasveer\w*|shoot\w*|capture|click|kheench\w*|khich\w*)\b/iu.test(sentence) ||
+      /^[\s:;,.-]*(?:products?\s*:\s*)?(?:\d+|\w+)\s+(?:different\s+)?(?:products?|items?|SKUs?|people|models?|subjects?|log|cheezein)(?:\s+(?:in total|total))?[\s.,!]*$/iu.test(sentence);
+  }
+  // “Send photos on WhatsApp” names a channel, not how to order.
   if (decisionId !== "ordering.how" || /\b(?:form|cart|checkout)\b/iu.test(evidence.quote)) return true;
   const ordering = /\b(?:order\w*|buy\w*|purchas\w*|shop\w*|mangwa\w*)\b/iu;
   const sentence = sentences(source).find((part) => overlaps(part, evidence))!;
@@ -65,23 +78,15 @@ function coversContent(group: Candidate[]): boolean {
   return kinds(group.flatMap(({ evidence }) => evidence)).every((kind) => kind === "content" ? has("text") : has(kind));
 }
 
-/** A count "per week" does not say how many weeks. */
-function openEnded(source: string, decisionId: string, evidence: Span): boolean {
-  if (decisionId !== "social.count" && decisionId !== "video.length") return false;
-  const sentence = sentences(source).find((part) => overlaps(part, evidence))!.quote;
-  return /\b(?:per|a|every|each)\s+(?:week|month|day)\b|\b(?:weekly|monthly|daily)\b|\bhar\s+(?:hafte|mahine|din)\b/iu.test(sentence) &&
-    !/\bfor\s+(?:\d+|one|two|three|four|five|six)\s+(?:days?|weeks?|months?)\b/iu.test(sentence);
-}
-
 /** A date that needs a question first: one not on the calendar, or the date of their event rather than of our work. */
 function dateDoubt(source: string, span: Span): string | undefined {
   const sentence = sentences(source).find((part) => overlaps(part, span))!.quote;
-  if (/\b(?:our|the|my)\s+(?:event|wedding|function|festival|exhibition|conference)\s+is\s+(?:on|by)\b/iu.test(sentence)) {
+  if (/\b(?:event|wedding|function|festival|exhibition|conference|launch|opening)\s+(?:is|will be|takes place)\s+(?:on|by)\b/iu.test(sentence)) {
     return "This is the date of their event. They may need the work earlier.";
   }
   const month = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
   const found = new RegExp(`\\b(?:(\\d{1,2})(?:st|nd|rd|th)?[\\s-]+${month}|${month}\\s+(\\d{1,2}))\\b`, "iu").exec(span.quote);
-  if (!found) return undefined;
+  if (!found) return relativeDeadline.test(span.quote) ? "The client gave a relative deadline. It needs a calendar date." : undefined;
   const day = Number(found[1] ?? found[4]);
   const index = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ").indexOf((found[2] ?? found[3])!.toLowerCase());
   return day > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][index]! ? "That date is not on the calendar." : undefined;
@@ -97,12 +102,17 @@ function stated(source: string, quote: string): Span | null {
   return asked && checkSupport(source, last) === "ok" ? last : first;
 }
 
-function assess(source: string, point: ExtractedPoint): Candidate | RejectedPoint {
-  const span = stated(source, point.quote);
+function assess(source: string, point: ExtractedPoint, mentions: ReturnType<typeof workMentions>): Candidate | RejectedPoint {
+  const first = stated(source, point.quote);
+  const isSubject = (span: Span) => isSubjectPoint(point.type, span, mentions);
+  const span = first && isSubject(first)
+    ? locateAll(source, point.quote).find((match) => !isSubject(match) && checkSupport(source, match) === "ok") ?? first
+    : first;
   if (!span) return { point, reason: "quote-not-found" };
   const support = checkSupport(source, span);
   if (support === "negated") return { point, reason: "negated" };
   if (clientDoesIt(source, span, point.type)) return { point, reason: "client-does-it" };
+  if (isSubject(span)) return { point, reason: "subject" };
 
   const vagueWords = vagueSpans(span);
   const candidate: Candidate = { point, span, evidence: [span], vagueWords, settled: [] };
@@ -120,10 +130,11 @@ function assess(source: string, point: ExtractedPoint): Candidate | RejectedPoin
 
   const ids = new Set(decisionsFor(point.type).map(({ id }) => id));
   for (const answer of point.settles) {
-    if (!ids.has(answer.decisionId)) continue;
+    if (!ids.has(answer.decisionId) || Object.hasOwn(DECISION_PARTS, answer.decisionId)) continue;
     const evidence = stated(source, answer.quote);
     if (evidence && ANSWERS[answer.decisionId]?.test(evidence.quote) && checkSupport(source, evidence) === "ok" && !onlyVague(evidence, vagueSpans(evidence)) &&
-        answersTheWork(source, answer.decisionId, evidence) && !openEnded(source, answer.decisionId, evidence)) {
+        !(SCOPE_ANSWERS[answer.decisionId] && vagueDetail.test(evidence.quote)) &&
+        answersTheWork(source, answer.decisionId, evidence)) {
       candidate.settled.push(answer.decisionId);
       candidate.evidence.push(evidence);
     }
@@ -159,6 +170,84 @@ function merge(candidates: Candidate[]): [Candidate, ...Candidate[]][] {
   return groups;
 }
 
+/** An exact match can fill in an adjacent job, or a single matching job when given separately. */
+function scopedMatches(
+  source: string, group: Candidate[], groups: Candidate[][], work: ReadonlySet<ItemType>,
+  pattern: RegExp, accepts: (span: Span) => boolean,
+): Span[] {
+  const type = group[0]!.point.type;
+  const sameTrade = groups.filter(([candidate]) => candidate!.point.type === type);
+  return sentences(source).flatMap((part) => {
+    const competing = groups.filter((job) => job !== group && work.has(job[0]!.point.type) &&
+      job.some(({ span }) => overlaps(span, part)));
+    const local = group.filter(({ span }) => overlaps(span, part));
+    if (!local.length && (sameTrade.length !== 1 || competing.length)) return [];
+    return [...part.quote.matchAll(new RegExp(pattern.source, pattern.flags + "g"))].flatMap((answer) => {
+      const start = part.start + answer.index;
+      const span = { start, end: start + answer[0].length, quote: answer[0] };
+      const distance = (job: Candidate[]) => Math.min(...job.filter((entry) => overlaps(entry.span, part))
+        .map((entry) => Math.max(entry.span.start - span.end, span.start - entry.span.end, 0)));
+      if (competing.some((job) => distance(job) <= distance(group))) return [];
+      return checkSupport(source, span) === "ok" && accepts(span) ? [span] : [];
+    });
+  });
+}
+
+/** A detail in its own sentence can fill in a single matching job. When there are several jobs
+ *  of that type, require the detail beside the deliverable to avoid applying it to all of them. */
+function addScopeEvidence(source: string, groups: [Candidate, ...Candidate[]][], work: ReadonlySet<ItemType>): void {
+  for (const group of groups) {
+    const first = group[0];
+    const type = first.point.type;
+    if (group.every(({ doubted }) => doubted)) continue;
+    for (const { id } of decisionsFor(type)) {
+      const pattern = SCOPE_ANSWERS[id];
+      if (!pattern || group.some(({ settled }) => settled.includes(id))) continue;
+      const [span] = scopedMatches(source, group, groups, work, pattern,
+        (evidence) => !vagueSpans(evidence).length && !vagueDetail.test(evidence.quote) && answersTheWork(source, id, evidence));
+      if (!span) continue;
+      first.settled.push(id);
+      first.evidence.push(span);
+    }
+  }
+}
+
+const partQuestions: Record<string, Record<string, string>> = {
+  "video.length": { count: "How many videos do you need?", length: "How long should each video be?" },
+  "writing.length": { count: "How many pieces do you need?", length: "How long should each piece be?" },
+  "social.count": { count: "How many posts do you need?", platforms: "Which platforms are the posts for?", run: "How many weeks or months should the posts run for?" },
+};
+
+function compoundDecisions(source: string, group: Candidate[], groups: Candidate[][], work: ReadonlySet<ItemType>): Record<string, string[]> {
+  const first = group[0]!;
+  const open: Record<string, string[]> = {};
+  if (group.some(({ doubted }) => doubted)) return open;
+  for (const { id } of decisionsFor(first.point.type)) {
+    const parts: Record<string, RegExp> | undefined = Object.hasOwn(DECISION_PARTS, id)
+      ? DECISION_PARTS[id as keyof typeof DECISION_PARTS] : undefined;
+    if (!parts) continue;
+    const recurring = id === "social.count" && scopedMatches(source, group, groups, work, recurrence, () => true).length > 0;
+    const required = Object.keys(parts).filter((part) => part !== "run" || recurring);
+    const missing = required.filter((part) => {
+      const [matched] = scopedMatches(source, group, groups, work, parts[part]!, (span) => {
+        const sentence = sentences(source).find((line) => overlaps(line, span))!;
+        const lead = source.slice(sentence.start, span.start).split(/[,;]|\b(?:and|but|aur|lekin)\b/iu).at(-1)!;
+        if (/\b(?:(?:i|we)\s+(?:already\s+)?(?:have|made)|(?:i|we)(?:['’]ll| will)\s+(?:send|provide|share|supply)|existing|old|previous)\b/iu.test(lead)) return false;
+        if (part !== "count") return true;
+        // “Do 30-second reels” can be an instruction or the number two.
+        return !/^do\b/iu.test(span.quote) || /\b(?:bana|bna|chah(?:i)?ye|kar do|karo)\b/iu.test(sentence.quote) ||
+          /\b(?:need|want|chah(?:i)?ye|bana|bna|around|about|roughly|approx(?:imately)?)\b/iu.test(lead);
+      });
+      if (matched && !group.some(({ evidence }) => evidence.some(({ start, end }) =>
+        start <= matched.start && end >= matched.end))) first.evidence.push(matched);
+      return !matched;
+    });
+    if (!missing.length) first.settled.push(id);
+    else if (missing.length !== required.length || recurring) open[id] = missing;
+  }
+  return open;
+}
+
 /** The value without lead-in words, so "by 10 January" and "10 January" agree. */
 function valueOf(item: Item): string {
   return item.evidence[0]!.quote.toLowerCase().replace(/\b(?:by|before|on|within|in|under|around|need|it|is|the|budget|deadline)\b|[^\p{L}\p{N}]/gu, "");
@@ -180,12 +269,39 @@ function finalize(brief: Brief, inputItems: Item[]): Brief {
       : "The client request settles every decision for this item." };
   });
 
+  const website = items.some(({ type }) => type === "pages");
+  const logo = items.some(({ type, evidence }) => type === "logo" && evidence.some(({ quote }) => /\blogos?\b/iu.test(quote)));
+  const hasAssetsQuestion = items.some(({ openDecisions }) => openDecisions.includes("content.who"));
+  const urgent = hasAssetsQuestion && deadlinePressure.test(brief.source);
+  const dates = [...new Set(items.filter(({ type, openDecisions }) => type === "deadline" && openDecisions.includes("deadline.date"))
+    .flatMap(({ evidence }) => evidence.map(({ quote }) => relativeDeadline.exec(quote)?.[0])).filter(Boolean))];
+  const dateQuestion = dates.length === 1 ? "You said “" + dates[0] + "”. Which date is that?" : undefined;
+  const priority = ({ id, rework }: { id: string; rework: number }) => {
+    if (id === "deadline.date" && dateQuestion) return 3;
+    if (id === "deadline.date" && urgent) return 2.5;
+    if (id === "style.reference" && !website) return 1;
+    return rework;
+  };
   // Stable sorting preserves table order when priority and item count tie.
-  const questions = DECISIONS.map((decision) => ({
-    ...decision, options: [...decision.options],
-    itemIds: items.filter((item) => item.openDecisions.includes(decision.id)).map(({ id }) => id),
-  })).filter(({ itemIds }) => itemIds.length > 0)
-    .sort((a, b) => b.rework - a.rework || b.itemIds.length - a.itemIds.length);
+  const questions = DECISIONS.map((decision) => {
+    const pending = items.filter((item) => item.openDecisions.includes(decision.id));
+    const parts = partQuestions[decision.id];
+    const needed = parts && Object.keys(parts).filter((part) => pending.some((item) =>
+      item.questionParts?.[decision.id]?.includes(part) ?? part !== "run"));
+    const narrower = needed && pending.some((item) => item.questionParts?.[decision.id])
+      ? needed.map((part) => parts[part]).join(" ") : undefined;
+    const ask = decision.id === "deadline.date" ? dateQuestion : narrower;
+    return {
+      ...decision,
+      ...(decision.id === "style.reference" && !website ? { question: "What look do you like?", ask: "Is there a design whose look you like? A name or a link is enough." } : {}),
+      ...(decision.id === "logo.use" && !logo ? { question: "Where will the design be used?", ask: "Where will you use the design: online, in print, or somewhere else?" } : {}),
+      ...(decision.id === "logo.reference" && !logo ? { question: "Which designs or brands do you like?", ask: "Are there any designs or brands you like? A name or a link is enough." } : {}),
+      ...(ask ? { question: ask, ask } : {}),
+      options: [...decision.options],
+      itemIds: pending.map(({ id }) => id),
+    };
+  }).filter(({ itemIds }) => itemIds.length > 0)
+    .sort((a, b) => priority(b) - priority(a) || b.itemIds.length - a.itemIds.length);
   const unused = sentences(brief.source).filter((part) =>
     !items.some(({ evidence }) => evidence.some((span) => overlaps(span, part))));
   return { ...brief, items, questions: questions.slice(0, 3), laterQuestions: questions.slice(3), unused };
@@ -194,14 +310,30 @@ function finalize(brief: Brief, inputItems: Item[]): Brief {
 export function buildBrief(source: string, points: readonly ExtractedPoint[]): Brief {
   const rejected: RejectedPoint[] = [];
   const candidates: Candidate[] = [];
+  const mentions = workMentions(source);
+  const work = requestedWork(source, mentions);
   for (const point of points) {
-    const result = assess(source, point);
+    const result = assess(source, point, mentions);
     if ("reason" in result) rejected.push(result);
-    else candidates.push(result);
+    else if (point.type !== "content" || work.has("app") || work.has("pages") ||
+        !work.has("document") && (!work.has("logo") || work.size > 1 || result.settled.includes("content.who"))) candidates.push(result);
+  }
+  // A model may miss a deliverable or file it under generic content.
+  for (const type of work) {
+    if (candidates.some(({ point }) => point.type === type)) continue;
+    for (const { quote } of mentions.filter((mention) => mention.type === type && !mention.subject)) {
+      const title = quote.charAt(0).toUpperCase() + quote.slice(1);
+      const result = assess(source, { type, title, quote, settles: [] }, mentions);
+      if (!("reason" in result) && !candidates.some(({ point }) => point.type === type && point.quote === quote)) candidates.push(result);
+    }
   }
 
-  const items = merge(candidates).map((group, index): Item => {
+  const groups = merge(candidates);
+  addScopeEvidence(source, groups, work);
+
+  const items = groups.map((group, index): Item => {
     const [first] = group;
+    const questionParts = compoundDecisions(source, group, groups, work);
     // The mention that settles most is the most useful title. A doubt anywhere keeps the whole item open.
     const best = [...group].sort((a, b) => Number(!!a.uncertainty) - Number(!!b.uncertainty) || b.settled.length - a.settled.length)[0]!;
     const doubt = group.find(({ doubted }) => doubted)?.uncertainty ?? best.uncertainty;
@@ -211,8 +343,14 @@ export function buildBrief(source: string, points: readonly ExtractedPoint[]): B
       label: doubt ? "unclear" : "confirmed", place: "waiting", origin: "client",
       evidence: uniqueSpans(group.flatMap(({ evidence }) => evidence)),
       vagueWords: uniqueSpans(group.flatMap(({ vagueWords }) => vagueWords)),
-      openDecisions: decisionIds(type).filter((id) => !group.some(({ settled }) => settled.includes(id)) ||
-        id === "content.who" && !coversContent(group)),
+      ...(Object.keys(questionParts).length ? { questionParts } : {}),
+      openDecisions: decisionIds(type).filter((id) => {
+        if (id === "logo.exists" && work.has("logo") && !group.some(({ doubted }) => doubted)) return false;
+        if (id === "logo.reference" || id === "logo.deliverables") {
+          if (!work.has("logo")) return false;
+        }
+        return !group.some(({ settled }) => settled.includes(id)) || id === "content.who" && !coversContent(group);
+      }),
       reason: doubt ?? "The client request supports this item.",
     };
   });
@@ -227,7 +365,24 @@ export function buildBrief(source: string, points: readonly ExtractedPoint[]): B
     }
   }
 
+  // A specified video or post count can be clear while its production details still need answers.
+  for (const item of [...items]) {
+    if (item.type !== "social" && item.type !== "video") continue;
+    const core = item.type === "social" ? "social.count" : "video.length";
+    const open = item.openDecisions.filter((id) => id !== core);
+    if (item.label !== "confirmed" || item.openDecisions.includes(core) || !open.length) continue;
+    item.openDecisions = [];
+    items.push({
+      id: item.id + "-details", type: item.type, title: item.type === "video" ? "Video production details" : "Captions",
+      label: "missing", place: "waiting", origin: "client", evidence: [], vagueWords: [], openDecisions: open,
+      reason: "The client request provides no evidence for this item.",
+    });
+  }
+
+  const hasStandaloneWork = [...work].some((type) => type !== "app" && type !== "pages") || items.some(({ type }) => type === "other");
   for (const type of ALWAYS_NEEDED) {
+    if (type === "content" && hasStandaloneWork && !work.has("app") && !work.has("pages") &&
+        !items.some((item) => item.type === "pages" || item.type === "app")) continue;
     if (items.some((item) => item.type === type)) continue;
     items.push({
       id: `missing-${type}`, type, title: missingTitles[type] ?? type,
@@ -252,7 +407,10 @@ export function editItem(brief: Brief, itemId: string, changes: ItemChanges): Br
       openDecisions: allowed.filter((id) => open.includes(id)) };
     const nextCondition = changes.condition === undefined ? condition : changes.condition?.trim();
     if (nextCondition) updated.condition = nextCondition;
-    if (typeChanged) delete updated.answers;
+    if (typeChanged) {
+      delete updated.answers;
+      delete updated.questionParts;
+    }
     if (typeChanged && updated.label !== "missing") {
       updated.label = "unclear";
       updated.reason = "The item type changed after the client request was assessed.";
@@ -267,11 +425,29 @@ export function editItem(brief: Brief, itemId: string, changes: ItemChanges): Br
 }
 
 /** Decisions whose typed answer must contain a date or a number. */
-const NEEDS_VALUE = new Set(["deadline.date", "budget.range", "video.length", "social.count"]);
+const NEEDS_VALUE = new Set(["deadline.date", "budget.range"]);
 const notAnAnswer = /^\W*(?:no|none|nope|nahi+n?|not\s+needed|don['’]?t\s+need\b.*|ok(?:ay)?|yes|sure|fine)\W*$|\b(?:not\s+sure|don['’]?t\s+know|no\s+idea|you\s+decide|up\s+to\s+you|your\s+call|whatever|anything|any|maybe|later|tbd|will\s+(?:tell|let)\s+you|dekhte|pata\s+nahi)\b/iu;
 
 /** A wish about how it should feel, not a choice: "make it easy", "the usual way". */
 const onlyAWish = /\b(?:eas(?:y|ier|iest)|usual|normal|standard|best|convenient|nothing\s+fancy|as\s+discussed|same\s+as|like\s+(?:others|everyone))\b/iu;
+const detailChoice: Record<string, RegExp> = {
+  "logo.deliverables": new RegExp(String.raw`^${designFile}(?:(?:\s*[,/]|\s+(?:and|aur))\s*${designFile})*$`, "iu"),
+  "logo.reference": /^(?:https?:\/\/\S+|www\.\S+|[A-Z][\p{L}\d&.-]+(?:[ &-]+[A-Z][\p{L}\d&.-]+)*)$/u,
+  "video.footage": /^(?:me|us|you|hum|main|aap|the client)$/iu,
+  "video.channel": /\b(?:Instagram|Insta|YouTube|Facebook|LinkedIn|TikTok|website|app|cinema|TV|event|launch|opening|trade show)\b/iu,
+  "social.captions": /^(?:me|us|you|hum|main|aap|the client)$/iu,
+  "writing.topics": /\b[\p{L}]{3,}\b/iu,
+  "writing.reviewer": /^(?:(?:Dr\.?\s+)?[A-Z][\p{L}'’-]+(?:\s+[A-Z][\p{L}'’-]+)*|(?:my|our|the)\s+(?:doctor|editor|medical team|manager|dietitian|vet)|me|us|hum|main)$/u,
+  "photo.count": /^\d+$/u,
+  "photo.location": /^(?:(?:our|my|your|the|a)\s+(?:studio|shop|store|factory|warehouse|office|clinic|gym|home)|[A-Z][\p{L}'’-]+(?:\s+[A-Z][\p{L}'’-]+)*)$/u,
+  "photo.use": /\b(?:Instagram|Insta|website|app|online shop|product listings|catalogue|catalog|print|packaging|ads?)\b/iu,
+  "document.count": /^[1-9]\d*$/u,
+  "document.content": /^(?:me|us|you|hum|main|aap|the client)$/iu,
+  "document.use": /^(?:live presentation|printing|email distribution|internal use|classroom|board meeting)$/iu,
+  "translation.languages": languageAnswer,
+  "translation.scope": /^(?:all (?:pages|files|slides)|(?:the )?(?:home ?page|contact page|about page)(?:\s*(?:,|and|&)\s*(?:the )?(?:home ?page|contact page|about page))*)$/iu,
+  "translation.reviewer": /^(?:me|us|hum|main|(?:our|my|the)\s+(?:editor|reviewer|translator|manager|language team))$/iu,
+};
 
 /** Whether an answer settles a decision. A tapped option does. A typed "soon" or "you decide" does not. */
 export function settlesDecision(decisionId: string, text: string): boolean {
@@ -281,8 +457,27 @@ export function settlesDecision(decisionId: string, text: string): boolean {
   if (decision.options.includes(answer)) return true;
   const span = { start: 0, end: answer.length, quote: answer };
   if (notAnAnswer.test(answer) || onlyVague(span, vagueSpans(span)) || /\?\s*$/u.test(answer)) return false;
+  if (Object.hasOwn(partQuestions, decisionId)) return !onlyAWish.test(answer) &&
+    (matchedAnswerParts(decisionId, answer).length > 0 || /^[1-9]\d*$/u.test(answer));
   const names = Boolean(ANSWERS[decisionId]?.test(answer));
+  if (SCOPE_ANSWERS[decisionId]) return !vagueDetail.test(answer) && !onlyAWish.test(answer) &&
+    (names || Boolean(detailChoice[decisionId]?.test(answer)));
   return names || (!NEEDS_VALUE.has(decisionId) && !onlyAWish.test(answer));
+}
+
+/** Free-text replies can fill individual parts too. Bare numbers need a count-only question. */
+function matchedAnswerParts(id: string, text: string): string[] {
+  const patterns = DECISION_PARTS[id as keyof typeof DECISION_PARTS];
+  if (!patterns) return [];
+  const parts = Object.entries(patterns).filter(([, pattern]) => {
+    const match = pattern.exec(text);
+    return match && checkSupport(text, { start: match.index, end: match.index + match[0].length, quote: match[0] }) === "ok";
+  }).map(([part]) => part);
+  if (id === "video.length" && /^[1-9]\d*\s*(?:seconds?|minutes?|secs?|mins?)(?: each)?$/iu.test(text)) parts.push("length");
+  if (id === "writing.length" && /^[1-9]\d*\s*words?(?: each)?$/iu.test(text)) parts.push("length");
+  if (id === "social.count" && platformAnswer.test(text)) parts.push("platforms");
+  if (id === "social.count" && /^[1-9]\d*\s*(?:days?|weeks?|months?)$/iu.test(text)) parts.push("run");
+  return parts;
 }
 
 /** Record the client's answer. Items it settles cross the line; the label still describes the original message. */
@@ -304,11 +499,25 @@ export function answerDecision(brief: Brief, decisionId: string, text: string): 
   const open = brief.items.filter((item) => item.openDecisions.includes(decisionId));
   // The question sits under the first of these items on screen, so that is the one being answered.
   const answered = new Set(open.filter((item) => !PER_ITEM.includes(item.type) || item === open[0]).map(({ id }) => id));
-  return finalize(withoutSuggestion(brief, decisionId), brief.items.map((item) => answered.has(item.id) ? {
-    ...item,
-    openDecisions: item.openDecisions.filter((id) => id !== decisionId),
-    answers: [...(item.answers ?? []), { decisionId, text: text.trim() }],
-  } : item));
+  let changed = false;
+  const items = brief.items.map((item) => {
+    if (!answered.has(item.id)) return item;
+    const compound = partQuestions[decisionId];
+    const pending = compound && (item.questionParts?.[decisionId] ?? Object.keys(compound).filter((part) => part !== "run"));
+    const answer = text.trim();
+    const explicit = matchedAnswerParts(decisionId, answer);
+    if (pending?.length === 1 && pending[0] === "count" && /^[1-9]\d*$/u.test(answer)) explicit.push("count");
+    const remaining = pending?.filter((part) => !explicit.includes(part));
+    if (pending && remaining?.length === pending.length) return item;
+    changed = true;
+    return {
+      ...item,
+      ...(remaining ? { questionParts: { ...item.questionParts, [decisionId]: remaining } } : {}),
+      openDecisions: remaining?.length ? item.openDecisions : item.openDecisions.filter((id) => id !== decisionId),
+      answers: [...(item.answers ?? []), { decisionId, text: answer }],
+    };
+  });
+  return changed ? finalize(withoutSuggestion(brief, decisionId), items) : brief;
 }
 
 export function withCondition(brief: Brief, itemId: string, condition: string): Brief {

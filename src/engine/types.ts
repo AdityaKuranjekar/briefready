@@ -1,7 +1,7 @@
 /** Shared contract. An extractor (rules or a model) proposes points; only the engine sets labels. */
 export type Label = "confirmed" | "unclear" | "missing";
 export type Place = "clear" | "clear-if" | "waiting";
-export type ItemType = "pages" | "ordering" | "payments" | "booking" | "form" | "content" | "style" | "logo" | "deadline" | "budget" | "approval" | "hosting" | "app" | "video" | "social" | "other";
+export type ItemType = "pages" | "ordering" | "payments" | "booking" | "form" | "content" | "style" | "logo" | "deadline" | "budget" | "approval" | "hosting" | "app" | "video" | "social" | "writing" | "photo" | "document" | "translation" | "other";
 
 /** Offsets are UTF-16 indexes into the original request. `quote` equals source.slice(start, end). */
 export interface Span { start: number; end: number; quote: string }
@@ -41,6 +41,8 @@ export interface Item {
   evidence: Span[];
   vagueWords: Span[];
   openDecisions: string[];
+  /** The remaining parts of a compound decision, after checking client evidence. */
+  questionParts?: Record<string, string[]>;
   answers?: Answer[];
   /** One plain sentence saying why the item is where it is. */
   reason: string;
@@ -49,7 +51,7 @@ export interface Item {
 }
 
 export interface Question extends Decision { itemIds: string[] }
-export interface RejectedPoint { point: ExtractedPoint; reason: "quote-not-found" | "negated" | "client-does-it" }
+export interface RejectedPoint { point: ExtractedPoint; reason: "quote-not-found" | "negated" | "client-does-it" | "subject" }
 
 export interface Brief {
   source: string;

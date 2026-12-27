@@ -86,7 +86,9 @@ const scenarios: Scenario[] = [
     ],
     reply: [
       clarify, "", threeQuestions,
-      "1. " + contentQuestion, "2. Where will you use the logo: only on screens, or in print and on a signboard too?", "3. " + deadlineQuestion,
+      "1. Where will you use the logo: only on screens, or in print and on a signboard too?",
+      "2. Which files or items do you need, such as PNGs, a vector file, or print-ready artwork?",
+      "3. Are there any logos or brands you like? A name or a link is enough.",
       "", notSure,
     ],
   },

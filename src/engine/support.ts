@@ -3,7 +3,7 @@ import type { Span } from "./types";
 const negation = /\b(?:no|not|never|without|don['’]?t|doesn['’]?t|didn['’]?t|won['’]?t|can['’]?t|cannot|isn['’]?t|aren['’]?t|nah[iy]+n?|nai|nhi|mat|(?:hata|nikal)\s*(?:do|dijiye|dein)|hatao|(?:abhi|filhal)\s+rehne\s+(?:do|dijiye|dein))\b|नहीं|मत/iu;
 const hedge = /\b(?:maybe|unless|if\s+possible|might|not\s+sure|perhaps|possibly|shayad|shaayad|agar\s+(?:possible|ho\s+sake|budget)|only\s+if|if\s+(?:the\s+|my\s+|our\s+)?(?:budget|price|cost)|if\s+it(?:['’]?s|\s+is)|later(?!\s+than)|(?:next|second)\s+(?:phase|version)|phase\s+(?:2|two)|baad\s+me(?:i)?n?)\b|शायद/iu;
 const correction = /\b(?:actually|instead|scrap\s+that|scratch\s+that|forget\s+that|correction|uski\s+jagah|iske\s+bajay)\b|उसकी जगह|इसके बजाय/iu;
-const refersBack = /\b(?:scrap\s+that|scratch\s+that|forget\s+that|actually\s*[,–—-]?\s*(?:no|nahi)|(?:do|use|make|go\s+with|remove|drop|skip|cancel|delete)\s+(?:it|that|\w+\s+instead|an?\s+\w+\s+one))\b/iu;
+const refersBack = /\b(?:scrap\s+that|scratch\s+that|forget\s+that|actually\s*[,–—-]?\s*(?:no|nahi)|(?:remove|drop|skip|cancel|delete)\s+(?:it|that)|(?:do|use|make|go\s+with)\s+(?:\w+\s+instead|an?\s+\w+\s+one|(?:it|that)\b[^.!?]*\binstead)|(?:actually|correction)\s*[,–—-]?\s*(?:use|make)\s+(?:it|that))\b/iu;
 const common = new Set("the and for with from this that these those please need needs want wants make have will should would could about actually instead scrap scratch forget correction project website site work build add use put give send some must our your but also then just change switch replace keep only date due deliver finish don doesn didn won isn aren any all yes thanks thank thing okay chahiye nahi hai".split(" "));
 
 export function overlaps(a: Span, b: Span): boolean {
@@ -39,6 +39,7 @@ function topics(text: string): string[] {
 
 const cancel = /\b(?:no|without|cancel|drop|skip|remove|forget|scrap|scratch|leave\s+out|(?:do\s+not|don['’]?t|not)\s+(?:want|need|required)|not\s+needed|on\s+second\s+thoughts?|changed\s+my\s+mind|nah[iy]+n?\s+chahiye|mat|(?:hata|nikal)\s*(?:do|dijiye|dein)|hatao|(?:abhi|filhal)\s+rehne\s+(?:do|dijiye|dein))\b|नहीं चाहिए/iu;
 const secondThought = /\b(?:on\s+second\s+thoughts?|changed\s+(?:my|our)\s+mind)\b/iu;
+const omission = /\b(?:skip|omit|exclude|drop|leave out|remove|forget)\s+(?:(?:any|all|the|an?|our)\s+)?$/iu;
 /** A dislike or a past event is not a request: "payments would be a headache", "our last developer promised 1 March". */
 const notARequest = /\b(?:headache|nightmare|hated?|useless|tried|avoid|worried|scared|too\s+(?:much|complicated|expensive)|not\s+a\s+fan|(?:our|my|the)\s+(?:last|previous|old|ex)\W+(?:\w+\s+)?(?:developer|designer|agency|freelancer|vendor|guy|site|website|person|team)|promised|vanished|disappeared|ran\s+away|bhaag\s+gaya)\b/iu;
 const wants = /\b(?:want|need|please|add|include|chahiye|looking\s+for|but|just|only)\b/iu;
@@ -53,13 +54,15 @@ export const aboutSomeoneElse = (sentence: string): boolean => notTheirs.test(se
 
 const themselves = /\b(?:myself|ourselves|on\s+(?:my|our)\s+own|khud)\b/iu;
 const payingUs = /\b(?:advance|(?:send|make|do|transfer)\s+(?:you\s+)?(?:the\s+|a\s+)?(?:payment|money|amount)|pay\s+(?:you|u)|payment\s+to\s+(?:you|u))\b/iu;
+const clientProduces = /\b(?:I|we)(?:['’]ll| will| can)\s+(?:write|film|shoot|edit|take|click|design|create|make)\b|\b(?:hum|main)\s+(?:hi\s+)?(?:likh\w*|bana\w*|(?:shoot|edit|click)\s+kar\w*)\b/iu;
 /** "I will do the order form myself" and "I will send the advance by UPI" are the client's side, not work to build. */
 export function clientDoesIt(source: string, span: Span, type: string): boolean {
   if (type === "content") return false;
   const sentence = sentences(source).find((part) => overlaps(part, span));
   if (!sentence) return false;
   const own = clauses(sentence).filter((clause) => overlaps(clause, span)).map(({ quote }) => quote).join(" ");
-  return themselves.test(own) || ((type === "payments" || type === "deadline") && payingUs.test(own));
+  return themselves.test(own) || ((type === "payments" || type === "deadline") && payingUs.test(own)) ||
+    (["writing", "photo", "video", "social", "logo"].includes(type) && clientProduces.test(own));
 }
 
 /** Clauses, so "Home and menu page, no blog" does not cancel the pages. */
@@ -89,6 +92,7 @@ export function checkSupport(source: string, span: Span): "ok" | "negated" | "he
     const own = all.filter((clause) => overlaps(clause, span));
     const ownText = own.map(({ quote }) => quote).join(" ");
     if (saysNo(ownText)) return "negated";
+    if (omission.test(source.slice(own[0]?.start ?? sentence.start, span.start))) return "negated";
     const after = all[all.indexOf(own[own.length - 1]!) + 1];
     if (after && saysNo(after.quote) && !topics(after.quote).length) return "negated";
     // "We don't need a blog, shop, orders": the "no" may cover the whole list.

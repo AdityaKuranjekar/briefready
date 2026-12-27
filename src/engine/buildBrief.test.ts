@@ -94,7 +94,9 @@ test("keeps same-type points with distinct evidence and ranks the questions by r
   ]);
   expect(brief.questions.map(({ id }) => id)).toEqual(["video.length", "pages.list", "payments.how"]);
   expect(brief.questions[0]?.itemIds).toHaveLength(2);
-  expect(brief.laterQuestions.map(({ id }) => id)).toEqual(["content.who", "logo.exists", "logo.use", "deadline.date", "approval.who"]);
+  expect(brief.laterQuestions.map(({ id }) => id)).toEqual([
+    "logo.use", "deadline.date", "video.footage", "video.channel", "content.who", "logo.deliverables", "logo.reference", "approval.who",
+  ]);
 });
 
 test("keeps a stated date clear, as a wish, while other work is open", () => {
