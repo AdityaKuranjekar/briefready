@@ -1,15 +1,49 @@
 # BriefReady
 
-Paste a client's project request. Get an editable brief that shows which items are clear enough to promise, which wait for an answer, and the client's own words behind each one.
+BriefReady turns a pasted client message into an editable project brief, checklist, and reply. It quotes the request and separates work you can include from decisions that still need an answer.
 
-Built for CodeOfDuty, 27 Dec 2026 to 6 Jan 2027. **Status: planning. Nothing runs yet.** Run steps and a live link will be added when they work.
+## Run locally
 
+With Node.js 22, run these from the project folder and open the URL Vite prints.
+
+```sh
+npm ci
+npm run typecheck
+npm run dev
+```
+
+## How it works
+
+Paste a message or try the bakery example. Read it, check the quoted evidence, then answer questions or edit the items. You can add conditions and copy the reply, brief, or checklist. Your draft and hand-edited reply are saved in this browser.
+
+The browser masks recognised sensitive text before sending an extraction request. The deployed Worker can call Google Gemini. The browser checks the returned quotes against your message and uses local rules if the API is unavailable, including in local Vite.
+
+## Tests
+
+- `npm run typecheck` checks TypeScript.
+- `npm test` runs the unit tests.
+- `npm run build` builds the production frontend into `dist/`.
+- `npm run e2e` builds and checks it in headless Chrome through DevTools using Node 22. It uses the standard Windows Chrome path or `CHROME_PATH` and starts and stops its own Vite preview.
+
+If an isolated test environment prevents Chrome's own sandbox from starting, set `E2E_CHROME_NO_SANDBOX=1` for the e2e command in that environment only.
+
+## Limits
+
+The editor accepts up to 6,000 JavaScript string units per message. The deployed API admits up to 10 requests per connecting IP per UTC minute and 500 across the Worker per UTC day. Masking and extraction use heuristics. Review the result before sending it. Price, effort, and delivery commitments are yours to decide.
+
+## AI assistance
+
+AI agents helped research the problem, plan the project, write and review code, and sketch the mascot. People chose the scope, reviewed the work, and decided what shipped. See the [project disclosures](docs/DISCLOSURES.md).
+
+## Docs
+
+- [Architecture and data flow](docs/ARCHITECTURE.md)
+- [Deployment and incident runbook](docs/RUNBOOK.md)
+- [Threat model](docs/THREATS.md)
+- [Quality targets and measurements](docs/QUALITY.md)
 - [Problem statement](docs/PROBLEM.md)
-- [Disclosures](docs/DISCLOSURES.md): AI tools, reused material and services
 
-## How we use AI to build this
-
-- People choose the problem, the scope and what ships. AI agents help with research, code and review.
-- Independent research questions went to separate agents in parallel, each with its own file and source links.
-- Planned: a set of client requests labelled by people, to measure how often the product calls something clear when it is not.
-- The agent skills we use are on the [`skills`](../../tree/skills) branch, with their licences.
+<!-- Screenshot slots
+- Paste screen with the bakery example
+- Reviewed brief with an example reply
+-->
