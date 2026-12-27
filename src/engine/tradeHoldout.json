@@ -1,0 +1,123 @@
+[
+  [
+    "Could you make a web site before we re-open?",
+    "pages",
+    "content.who pages.list",
+    "app.features"
+  ],
+  [
+    "Could you build an Android app for the volunteers?",
+    "app",
+    "app.features",
+    "app.platform pages.list"
+  ],
+  [
+    "our brand identity naya bana do, by Saturday.",
+    "logo",
+    "logo.reference deadline.date",
+    "content.who logo.exists"
+  ],
+  [
+    "the new ceramics ki pictures kheench do pls",
+    "photo",
+    "photo.location photo.count",
+    "content.who"
+  ],
+  [
+    "Edit 4 short films. I will share the clips.",
+    "video",
+    "video.length /how long/",
+    "/how many videos/ video.footage"
+  ],
+  [
+    "6 posts on a weekly basis, please.",
+    "social",
+    "social.count /how many weeks/",
+    "/how many posts/"
+  ],
+  [
+    "Could you draft nine scripts for our science team?",
+    "writing",
+    "writing.length /how long/",
+    "/how many pieces/ social.count"
+  ],
+  [
+    "Please design a slide deck for the annual meeting.",
+    "document",
+    "document.content document.use",
+    "other.done content.who"
+  ],
+  [
+    "the slides ka Punjabi mein translation chahiye",
+    "translation",
+    "translation.scope translation.reviewer",
+    "translation.languages pages.list logo.use document.count"
+  ],
+  [
+    "a fees calculator chahiye membership ke liye",
+    "other",
+    "other.done",
+    "content.who pages.list"
+  ],
+  [
+    "Ek website bana do, aur design a poster bhi",
+    "pages logo",
+    "pages.list logo.use",
+    "app.features"
+  ],
+  [
+    "Write seven scripts and shoot photos of the stock.",
+    "photo writing",
+    "photo.count /how long/",
+    "/how many pieces/ content.who"
+  ],
+  [
+    "Ek film bana do our website ke baare mein.",
+    "video",
+    "video.footage video.length",
+    "app.features pages.list logo.use"
+  ],
+  [
+    "Can you lay out a deck about our web app?",
+    "document",
+    "document.count document.content",
+    "app.features ordering.how logo.use"
+  ],
+  [
+    "Create a website about our photo studio.",
+    "pages",
+    "pages.list content.who",
+    "video.length photo.count app.features"
+  ],
+  [
+    "Make an app and translate our terms.",
+    "app translation",
+    "app.platform translation.languages",
+    "writing.length logo.use"
+  ],
+  [
+    "Logo bana do. Delivery this weekend.",
+    "logo",
+    "logo.use deadline.date",
+    "content.who",
+    "this weekend"
+  ],
+  [
+    "Please make three reels. Maybe we'll send the footage.",
+    "video",
+    "video.footage video.length",
+    "content.who"
+  ],
+  [
+    "Could you design a slide deck and edit a reel?",
+    "video document",
+    "video.footage document.use",
+    "other.done content.who"
+  ],
+  [
+    "Ek article likh do about app and site builders.",
+    "writing",
+    "writing.length writing.reviewer",
+    "app.features pages.list logo.use photo.count video.length"
+  ]
+]
