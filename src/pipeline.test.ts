@@ -76,13 +76,13 @@ const scenarios: Scenario[] = [
     name: "logo with a corrected budget",
     message: "Hello! Logo aap bana do. Budget 5000. Actually budget is 8000 max.",
     items: [
-      ["logo", "Logo aap bana do", "clear", ["Logo aap bana do"]],
+      ["logo", "Logo aap bana do", "waiting", ["Logo aap bana do"]],
       ["budget", "Budget 5000", "waiting", ["Budget 5000"]],
       ["budget", "Budget is 8000 max", "clear", ["budget is 8000 max"]],
     ],
     reply: [
-      include, "- Logo aap bana do", "", threeQuestions,
-      "1. " + contentQuestion, "2. " + deadlineQuestion, "3. " + approvalQuestion,
+      clarify, "", "Still open before I can price it: logo aap bana do.", threeQuestions,
+      "1. " + contentQuestion, "2. Where will the logo be used? (Phone and web only / Print or signboard too / something else / not sure)", "3. " + deadlineQuestion,
     ],
   },
   {
@@ -173,7 +173,7 @@ const scenarios: Scenario[] = [
     message: "Hi Morgan! Please write the text. We already have a logo.",
     items: [
       ["content", "Text to create", "clear", ["Please write the text"]],
-      ["logo", "We already have a logo", "clear", ["We already have a logo"]],
+      ["logo", "We already have a logo", "waiting", ["We already have a logo"]],
     ],
   },
   {
