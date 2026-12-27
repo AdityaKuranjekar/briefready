@@ -1,4 +1,4 @@
-import { addUserItem, answerDecision, buildBrief, editItem, removeItem, withCondition } from "../engine/buildBrief";
+import { addUserItem, answerDecision, buildBrief, editItem, removeItem, suggestDecision, withCondition } from "../engine/buildBrief";
 import { DECISIONS } from "../engine/decisions";
 import type { Brief, ExtractedPoint, ItemType } from "../engine/types";
 
@@ -12,7 +12,8 @@ type ItemEdit =
   | { type: "condition"; id: string; condition: string }
   | { type: "add"; itemType: ItemType; title: string };
 
-type AnswerEdit = { type: "answer"; id: string; value: string | null };
+/** `mine` marks the user's own suggestion, which the client has not agreed to. */
+type AnswerEdit = { type: "answer"; id: string; value: string | null; mine?: boolean };
 type Edit = ItemEdit | AnswerEdit;
 
 interface Draft {
@@ -53,14 +54,20 @@ export function applyItemEdit(brief: Brief, edit: ItemEdit): Brief {
   }
 }
 
+function applyAnswer(brief: Brief, { id, value, mine }: AnswerEdit): Brief {
+  if (mine || value === null) return suggestDecision(brief, id, value);
+  return answerDecision(brief, id, value);
+}
+
 function openDraft(draft: Draft): State {
   let brief = draft.points === null ? null : buildBrief(draft.message, draft.points);
   const answers: State["answers"] = {};
   if (brief) {
     for (const edit of draft.edits) {
       if (edit.type === "answer") {
-        answers[edit.id] = edit.value;
-        if (edit.value !== null) brief = answerDecision(brief, edit.id, edit.value);
+        if (edit.mine) delete answers[edit.id];
+        else answers[edit.id] = edit.value;
+        brief = applyAnswer(brief, edit);
       }
       else brief = applyItemEdit(brief, edit);
     }
@@ -100,15 +107,17 @@ export function reducer(state: State, action: Action): State {
     case "answer":
       if (!brief?.questions.some(({ id }) => id === action.id) || action.value === "") return state;
       {
-        const next = action.value === null ? brief : answerDecision(brief, action.id, action.value);
+        const next = applyAnswer(brief, action);
+        const { [action.id]: _, ...otherAnswers } = state.answers;
         const moved = next.items.filter((item) => item.place === "clear" &&
           brief.items.some((before) => before.id === item.id && before.place === "waiting"));
         return {
           ...state,
           brief: next,
           draft: { ...draft, edits: [...draft.edits, action] },
-          answers: { ...state.answers, [action.id]: action.value },
-          notice: action.value === null ? "Marked as not sure. It stays open."
+          answers: action.mine ? otherAnswers : { ...state.answers, [action.id]: action.value },
+          notice: action.mine ? "Saved as your suggestion. It stays open until they agree."
+            : action.value === null ? "Marked as not sure. It stays open."
             : next === brief ? "That answer is still open, so nothing moved. Ask for something more exact."
             : moved.length ? `Now clear: ${moved.map(({ title }) => title).join(", ")}.` : "Answer saved. This item still needs another answer.",
         };
@@ -154,7 +163,8 @@ function edit(value: unknown): value is Edit {
   if (typeof value.id !== "string") return false;
   switch (value.type) {
     case "answer": return DECISIONS.some(({ id }) => id === value.id) &&
-      (value.value === null || typeof value.value === "string");
+      (value.value === null || typeof value.value === "string") &&
+      (value.mine === undefined || typeof value.mine === "boolean");
     case "rename": return typeof value.title === "string";
     case "condition": return typeof value.condition === "string";
     case "remove": return true;

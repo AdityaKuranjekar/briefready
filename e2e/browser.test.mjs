@@ -32,7 +32,7 @@ async function expectItem(page, title, region) {
 async function answerOrder(page, value) {
   await page.click(by("button", "Something else", orderQuestion));
   await page.type(value);
-  assert.equal(await page.value(by("textbox", "Your answer", orderQuestion)), value);
+  assert.equal(await page.value(by("textbox", "Their answer", orderQuestion)), value);
   await page.click(by("button", "Save answer", orderQuestion));
 }
 

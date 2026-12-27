@@ -161,7 +161,10 @@ function renderReply(brief: Brief, format: Format): string {
     .slice(0, Math.min(brief.questions.length, 3));
   if (questions.length) {
     lines.push("", "Before I price it, could you help me with " + ["", "one thing", "two things", "three things"][questions.length]! + "?");
-    questions.forEach((question, index) => lines.push((index + 1) + ". " + text(question.ask)));
+    questions.forEach((question, index) => {
+      const mine = brief.suggestions?.[question.id];
+      lines.push((index + 1) + ". " + text(question.ask) + (mine ? " My suggestion: " + text((inReply[mine] ?? mine).replace(/[.\s]+$/, "")) + ". Does that work for you?" : ""));
+    });
   }
   // Anything open that no question above covers is still said out loud, so silence never reads as agreement.
   const asked = new Set(questions.flatMap(({ itemIds }) => itemIds));
@@ -197,6 +200,8 @@ function renderBrief(brief: Brief, format: Format): string {
       if (condition) lines.push("  - Your condition: " + text(condition));
       for (const id of item.openDecisions) {
         lines.push("  - To be confirmed: " + text(questions.get(id) ?? id));
+        const mine = brief.suggestions?.[id];
+        if (mine) lines.push("  - Your suggestion, not agreed yet: " + text(mine));
       }
     }
     sections.push(lines.join("\n"));

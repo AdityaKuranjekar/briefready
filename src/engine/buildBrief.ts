@@ -216,9 +216,22 @@ export function settlesDecision(decisionId: string, text: string): boolean {
 }
 
 /** Record the client's answer. Items it settles cross the line; the label still describes the original message. */
+function withoutSuggestion(brief: Brief, decisionId: string): Brief {
+  if (brief.suggestions?.[decisionId] === undefined) return brief;
+  const { [decisionId]: _, ...rest } = brief.suggestions;
+  const { suggestions: __, ...without } = brief;
+  return Object.keys(rest).length ? { ...without, suggestions: rest } : without;
+}
+
+/** The user's own idea. The decision stays open until the client agrees. */
+export function suggestDecision(brief: Brief, decisionId: string, text: string | null): Brief {
+  if (!text?.trim()) return withoutSuggestion(brief, decisionId);
+  return { ...brief, suggestions: { ...brief.suggestions, [decisionId]: text.trim() } };
+}
+
 export function answerDecision(brief: Brief, decisionId: string, text: string): Brief {
   if (!settlesDecision(decisionId, text)) return brief;
-  return finalize(brief, brief.items.map((item) => item.openDecisions.includes(decisionId) ? {
+  return finalize(withoutSuggestion(brief, decisionId), brief.items.map((item) => item.openDecisions.includes(decisionId) ? {
     ...item,
     openDecisions: item.openDecisions.filter((id) => id !== decisionId),
     answers: [...(item.answers ?? []), { decisionId, text: text.trim() }],

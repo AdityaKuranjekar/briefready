@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { briefText, checklistText, replyText } from "../reply";
 import { extractMessage } from "./extract";
 import { MESSAGE_LIMIT, initialState, reducer, replyNeedsReview, restoreDraft } from "./state";
 
@@ -19,6 +20,28 @@ describe("BriefReady state", () => {
     expect(undone.answers).toEqual({});
     expect(undone.brief).toEqual(state.brief);
     expect(restoreDraft(JSON.stringify(answered.draft)).brief).toEqual(answered.brief);
+  });
+
+  it("never records the user's own suggestion as the client's answer", async () => {
+    const state = await draftWithItems();
+    const suggested = reducer(state, { type: "answer", id: "ordering.how", value: "Message on WhatsApp", mine: true });
+    const ordering = (from: typeof state) => from.brief!.items.find(({ type }) => type === "ordering")!;
+    expect(ordering(suggested).place).toBe("waiting");
+    expect(ordering(suggested).answers).toBeUndefined();
+    expect(suggested.answers).toEqual({});
+    expect(replyText(suggested.brief!)).toContain("My suggestion: a message on WhatsApp. Does that work for you?");
+    expect(briefText(suggested.brief!)).toContain("Your suggestion, not agreed yet: Message on WhatsApp");
+    expect(briefText(suggested.brief!)).not.toContain("Client's answer");
+    expect(checklistText(suggested.brief!)).not.toContain("WhatsApp");
+    expect(restoreDraft(JSON.stringify(suggested.draft)).brief).toEqual(suggested.brief);
+
+    const agreed = reducer(suggested, { type: "answer", id: "ordering.how", value: "Message on WhatsApp" });
+    expect(ordering(agreed).place).toBe("clear");
+    expect(agreed.brief!.suggestions).toBeUndefined();
+    expect(briefText(agreed.brief!)).toContain("Client's answer: Message on WhatsApp");
+    const unsure = reducer(suggested, { type: "answer", id: "ordering.how", value: null });
+    expect(unsure.brief!.suggestions).toBeUndefined();
+    expect(reducer(suggested, { type: "undo" }).brief).toEqual(state.brief);
   });
 
   it("keeps an unsure or open-ended answer waiting", async () => {

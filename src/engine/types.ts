@@ -61,4 +61,6 @@ export interface Brief {
   /** Sentences no item used. */
   unused: Span[];
   rejected: RejectedPoint[];
+  /** What the user proposes for a decision the client has not made. It never settles anything. */
+  suggestions?: Record<string, string>;
 }

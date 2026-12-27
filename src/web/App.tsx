@@ -123,10 +123,11 @@ function ItemRow({ item, selected, select, dispatch, requestFocus, children }: {
   </li>;
 }
 
-function Ask({ question, number, answer, dispatch }: {
-  question: Question; number: number; answer: string | null | undefined; dispatch: (action: Action) => void;
+function Ask({ question, number, answer, suggestion, dispatch }: {
+  question: Question; number: number; answer: string | null | undefined; suggestion?: string; dispatch: (action: Action) => void;
 }) {
   const [custom, setCustom] = useState(false);
+  const [mine, setMine] = useState(suggestion !== undefined);
   const customButton = useRef<HTMLButtonElement>(null);
   const heading = `question-${question.id}`;
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -135,15 +136,16 @@ function Ask({ question, number, answer, dispatch }: {
     if (!value) return;
     setCustom(false);
     customButton.current?.focus();
-    dispatch({ type: "answer", id: question.id, value });
+    dispatch({ type: "answer", id: question.id, value, ...(mine && { mine }) });
   }
   return <div className="ask" role="group" aria-labelledby={heading}>
     <h4 id={heading}><span className="number">{number}</span>{question.question}</h4>
+    <label className="mine"><input type="checkbox" checked={mine} onChange={() => setMine(!mine)} />They haven’t said. This is my suggestion.</label>
     <div className="actions">
       {question.options.map((value) => <button className="choice" key={value} type="button"
-        aria-pressed={answer === value} onClick={() => {
+        aria-pressed={answer === value || suggestion === value} onClick={() => {
           setCustom(false);
-          dispatch({ type: "answer", id: question.id, value });
+          dispatch({ type: "answer", id: question.id, value, ...(mine && { mine }) });
         }}>{value}</button>)}
       <button ref={customButton} className="choice" type="button" aria-expanded={custom}
         onClick={() => setCustom(!custom)}>{question.options.length ? "Something else" : "Type their answer"}</button>
@@ -153,9 +155,11 @@ function Ask({ question, number, answer, dispatch }: {
       }}>Not sure</button>
     </div>
     {custom && <form className="edit-form" onSubmit={submit}>
-      <label>Your answer<input autoFocus name="answer" required /></label>
-      <button className="choice" type="submit">Save answer</button>
+      <label>{mine ? "Your suggestion" : "Their answer"}<input autoFocus name="answer" required /></label>
+      <button className="choice" type="submit">{mine ? "Save suggestion" : "Save answer"}</button>
     </form>}
+    {suggestion !== undefined && <div className="actions"><p>You suggest <strong>{suggestion}</strong>. It stays open until they agree.</p>
+      <button className="choice" type="button" onClick={() => dispatch({ type: "answer", id: question.id, value: suggestion })}>They agreed</button></div>}
     {answer !== undefined && <p>{answer === null ? "Not sure, so it stays open." : `“${answer}” is still too open to settle this.`}</p>}
   </div>;
 }
@@ -367,7 +371,7 @@ export function App() {
     dispatch(action);
   };
   const ask = ({ question, number }: { question: Question; number: number }) =>
-    <Ask key={question.id} question={question} number={number} answer={state.answers[question.id]} dispatch={answerAnd} />;
+    <Ask key={question.id} question={question} number={number} answer={state.answers[question.id]} suggestion={brief?.suggestions?.[question.id]} dispatch={answerAnd} />;
   const row = (item: Item) => <ItemRow key={item.id} item={item} selected={selected.includes(item.id)} dispatch={dispatch}
     requestFocus={requestFocus} select={() => {
       setSelected([item.id]);
