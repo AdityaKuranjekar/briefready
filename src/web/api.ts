@@ -3,13 +3,22 @@ import { ExtractionError, parsePoints, type Extractor, type FetchLike } from "..
 interface ServerExtractorOptions {
   fetch?: FetchLike;
   timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
-export function createServerExtractor({ fetch: fetchFn = globalThis.fetch.bind(globalThis), timeoutMs = 25_000 }: ServerExtractorOptions = {}): Extractor {
+export const serverProblems = {
+  offline: "Server extraction is unavailable over the network.",
+  notSetUp: "Server extraction is not set up.",
+  limit: "Server extraction limit reached.",
+  timeout: "Server extraction timed out.",
+  unavailable: "Server extraction is unavailable.",
+};
+
+export function createServerExtractor({ fetch: fetchFn = globalThis.fetch.bind(globalThis), timeoutMs = 25_000, signal }: ServerExtractorOptions = {}): Extractor {
   return {
     async extract(maskedText) {
       const controller = new AbortController();
-      const timeoutError = new ExtractionError("timeout", "Server extraction timed out.");
+      const timeoutError = new ExtractionError("timeout", serverProblems.timeout);
       let timer: ReturnType<typeof setTimeout> | undefined;
       const deadline = new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
@@ -26,14 +35,15 @@ export function createServerExtractor({ fetch: fetchFn = globalThis.fetch.bind(g
             mode: "same-origin",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ text: maskedText }),
-            signal: controller.signal,
+            signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
           });
         } catch {
-          throw new ExtractionError("unavailable", "Server extraction is unavailable.");
+          throw new ExtractionError("unavailable", serverProblems.offline);
         }
-        if (response.status === 429) throw new ExtractionError("rate-limited", "Server extraction limit reached.");
+        if (response.status === 404) throw new ExtractionError("unavailable", serverProblems.notSetUp);
+        if (response.status === 429) throw new ExtractionError("rate-limited", serverProblems.limit);
         if (response.status === 504) throw timeoutError;
-        if (!response.ok) throw new ExtractionError("unavailable", "Server extraction is unavailable.");
+        if (!response.ok) throw new ExtractionError("unavailable", serverProblems.unavailable);
 
         try {
           const payload: unknown = await response.json();

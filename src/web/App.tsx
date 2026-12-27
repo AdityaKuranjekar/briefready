@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent, ReactNode } from "react";
 import type { Brief, Item, Question } from "../engine/types";
-import { briefText, checklistText, displayLabel, replyText, rowTitle } from "../reply";
-import { extractMessage } from "./extract";
-import { DRAFT_KEY, MESSAGE_LIMIT, initialState, reducer, restoreDraft } from "./state";
+import { briefText, checklistText, displayLabel, replyText, rowTitle, unsupportedFacts } from "../reply";
+import { startReading } from "./extract";
+import { DRAFT_KEY, MESSAGE_LIMIT, initialState, reducer, replyNeedsReview, restoreDraft } from "./state";
 import type { Action } from "./state";
 import { Settled, Open, Seam } from "./stitch";
 import tankaEmpty from "./tanka/empty.webp";
@@ -40,8 +40,8 @@ function Work({ brief, children }: { brief: Brief; children: ReactNode }) {
   </div>;
 }
 
-function Letter({ source, items, selected, onSelect }: {
-  source: string; items: Item[]; selected: string[]; onSelect: (ids: string[]) => void;
+function Letter({ source, items, readingNote, selected, onSelect }: {
+  source: string; items: Item[]; readingNote: string; selected: string[]; onSelect: (ids: string[]) => void;
 }) {
   const evidence = items.flatMap((item) => item.evidence.map((span) => ({ ...span, id: item.id })));
   const boundaries = [...new Set([0, source.length, ...evidence.flatMap(({ start, end }) => [start, end])])]
@@ -62,6 +62,7 @@ function Letter({ source, items, selected, onSelect }: {
           onSelect(ids);
         }}>{value}</span> : <span key={start}>{value}</span>;
     })}</p>
+    {readingNote && <p className="fine reading-note">{readingNote}</p>}
   </section>;
 }
 
@@ -160,9 +161,9 @@ function Ask({ question, number, answer, dispatch }: {
 }
 
 const tabs = ["Reply", "Brief", "Checklist"] as const;
-function Output({ brief, handReply, dispatch }: {
+function Output({ brief, handReply, stale, answers, dispatch }: {
   brief: Brief;
-  handReply: string | null; dispatch: (action: Action) => void;
+  handReply: string | null; stale: boolean; answers: Record<string, string | null>; dispatch: (action: Action) => void;
 }) {
   const [tab, setTab] = useState<typeof tabs[number]>("Reply");
   const [copy, setCopy] = useState<"copied" | "manual" | null>(null);
@@ -172,6 +173,8 @@ function Output({ brief, handReply, dispatch }: {
   const copyAttempt = useRef(0);
   const generated = replyText(brief);
   const value = tab === "Reply" ? handReply ?? generated : tab === "Brief" ? briefText(brief) : checklistText(brief);
+  const edited = tab === "Reply" && handReply !== null;
+  const unsupported = edited ? unsupportedFacts({ ...brief, recordedAnswers: Object.values(answers) }, handReply) : [];
   const lastCopy = useRef<{ tab: typeof tab; value: string } | null>(null);
   const status = lastCopy.current?.tab === tab && lastCopy.current.value === value ? copy : null;
 
@@ -227,11 +230,16 @@ function Output({ brief, handReply, dispatch }: {
           aria-controls="output-panel" tabIndex={tab === name ? 0 : -1} onClick={() => switchTab(name)}
           onKeyDown={(event) => navigate(event, index)}>{name}</button>)}
       </div>
-      <button className="primary" type="button" onClick={copyText} aria-label={`Copy ${tab.toLowerCase()}`}>{status === "copied" ? "Copied" : "Copy"}</button>
+      <div className="actions">
+        {edited && <button className="quiet" type="button" aria-expanded={replace}
+          onClick={() => setReplace(!replace)}>Use the suggested reply</button>}
+        <button className="primary" type="button" onClick={copyText} aria-label={`Copy ${tab.toLowerCase()}`}>{status === "copied" ? "Copied" : "Copy"}</button>
+      </div>
     </div>
     <div role="tabpanel" id="output-panel" aria-labelledby={`tab-${tab}`}>
-      {tab === "Reply" && handReply !== null && <div className="reply-note">
-        {replace ? <><p>Replace your edits with the latest suggested reply?</p><div className="actions">
+      {edited && <>
+        <p className="fine">{stale ? "Your brief changed after you edited this reply." : "Your edits are saved here."}</p>
+        {replace && <div className="reply-note"><p>Replace your edits with the latest suggested reply?</p><div className="actions">
           <button className="choice" type="button" onClick={() => {
             dispatch({ type: "reply", value: null });
             setReplace(false);
@@ -241,9 +249,9 @@ function Output({ brief, handReply, dispatch }: {
             setReplace(false);
             field.current?.focus();
           }}>Keep my edits</button>
-        </div></> : <><p>Your edits are saved here.</p>
-          <button className="quiet" type="button" onClick={() => setReplace(true)}>Use the suggested reply</button></>}
-      </div>}
+        </div></div>}
+        {unsupported.map((fact) => <p key={fact} className="fine">Check before you send: {fact} is not in their message or answers.</p>)}
+      </>}
       <textarea ref={field} aria-label={tab === "Reply" ? "Your reply, editable" : tab} rows={12}
         readOnly={tab !== "Reply"} value={value} onChange={(event) => {
           copyAttempt.current++;
@@ -262,14 +270,18 @@ export function App() {
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [quickAvailable, setQuickAvailable] = useState(false);
   const [adding, setAdding] = useState(false);
   const main = useRef<HTMLElement>(null);
   const focusTarget = useRef("");
-  const reading = useRef(false);
+  const reading = useRef<ReturnType<typeof startReading> | null>(null);
   const { brief, draft } = state;
   const requestFocus = (id: string) => { focusTarget.current = id; };
   const canUndo = Boolean(state.previousDraft || draft.edits.length);
   const tooLong = draft.message.length > MESSAGE_LIMIT;
+  const readingNote = draft.mode === "ai" ? "Read by AI. Our code checked every quote."
+    : draft.mode === "rules" && draft.reason ? `Read by our own rules, because ${draft.reason}.`
+    : draft.mode === "rules" ? "Read by our own rules." : "";
 
   useEffect(() => {
     try {
@@ -298,16 +310,17 @@ export function App() {
       return;
     }
     setError("");
-    reading.current = true;
     setBusy(true);
     try {
-      const { points, mode } = await extractMessage(draft.message);
+      reading.current = startReading(draft.message, () => setQuickAvailable(true));
+      const result = await reading.current.result;
       requestFocus("letter-title");
-      dispatch({ type: "read", source: draft.message, points, mode });
+      dispatch({ type: "read", source: draft.message, ...result });
     } catch {
       setError("The message could not be read. Try again.");
     } finally {
-      reading.current = false;
+      reading.current = null;
+      setQuickAvailable(false);
       setBusy(false);
     }
   }
@@ -381,6 +394,9 @@ export function App() {
         </p>
         <div className="actions">
           <button className="primary" type="submit" disabled={busy}>{busy ? "Reading…" : "Read the message"}</button>
+          {quickAvailable && <button className="quiet" type="button" onClick={() => reading.current?.useQuickReading()}>
+            Use the quick reading now
+          </button>}
           <span className="try">or try</span>
           {examples.map(([name, text]) => <button key={name} className="choice" type="button" disabled={busy} onClick={() => {
             changeMessage(text);
@@ -408,7 +424,7 @@ export function App() {
       </div>
     </header>
     <main ref={main}>
-      <Letter source={brief.source} items={brief.items} selected={selected} onSelect={(ids) => {
+      <Letter source={brief.source} items={brief.items} readingNote={readingNote} selected={selected} onSelect={(ids) => {
         setSelected(ids);
         requestFocus(`item-${ids[0]}`);
       }} />
@@ -420,6 +436,14 @@ export function App() {
         {loose.map(ask)}
         {settled.length > 0 && <><h3 className="group" id="clear-title">Clear, so it goes in your reply</h3>
           <ul aria-labelledby="clear-title">{settled.map(row)}</ul></>}
+        {brief.rejected.length > 0 && <details className="unused">
+          <summary>Not used ({brief.rejected.length})</summary>
+          <ul>{brief.rejected.map(({ point, reason }, index) => <li key={index}>
+            <strong>{point.title}</strong>
+            <p className="fine">“{point.quote}”</p>
+            <p>{reason === "quote-not-found" ? "These words are not in their message" : "They said no to this"}</p>
+          </li>)}</ul>
+        </details>}
         {adding ? <form className="edit-form" onSubmit={add}>
           <label>New item name<input autoFocus name="title" required /></label>
           <div className="actions"><button className="choice" type="submit">Add item</button>
@@ -430,7 +454,7 @@ export function App() {
         </form> : <button className="quiet" type="button" id="add-item" onClick={() => setAdding(true)}>Add an item</button>}
         <a className="jump" href="#output">See your reply</a>
       </section>
-      <Output brief={brief} handReply={draft.reply} dispatch={dispatch} />
+      <Output brief={brief} handReply={draft.reply} stale={replyNeedsReview(state)} answers={state.answers} dispatch={dispatch} />
     </main>
   </div>;
 }

@@ -2,7 +2,7 @@ import { buildBrief } from "./engine/buildBrief";
 import { extractWithRules } from "./extract/rules";
 import { describe, expect, it } from "vitest";
 import type { Brief, Item, Question } from "./engine/types";
-import { briefMarkdown, briefText, checklistMarkdown, checklistText, replyMarkdown, replyText } from "./reply";
+import { briefMarkdown, briefText, checklistMarkdown, checklistText, replyMarkdown, replyText, unsupportedFacts } from "./reply";
 
 const source = "Home and menu pages. Take orders online.";
 const item = (overrides: Partial<Item> = {}): Item => ({
@@ -75,6 +75,15 @@ describe("reply formats", () => {
     const brief = fixture();
     brief.items.push(item({ id: "duplicate", title: "home and menu pages", place: "waiting" }));
     expect(replyText(brief)).toContain("Still open before I can price it: online orders.");
+  });
+
+  it("compares duplicate work using the titles the client sees", () => {
+    const brief = fixture();
+    brief.items[0]!.title = "We handle orders";
+    brief.items.find(({ id }) => id === "ordering")!.title = "You handle orders";
+    expect(replyText(brief)).toContain("- You handle orders");
+    expect(replyText(brief)).not.toContain("Still open before I can price it: you handle orders");
+    expect(replyText(brief)).toContain("How should customers order?");
   });
 
   it("groups the brief and includes the evidence, conditions and decision questions", () => {
@@ -150,6 +159,35 @@ describe("reply formats", () => {
     expect(briefMarkdown(brief)).toContain("## Confirmed");
     expect(checklistText(brief)).toBe("");
     expect(checklistMarkdown(brief)).toBe("");
+  });
+});
+
+describe("unsupported facts in a reply", () => {
+  it("compares equivalent spellings of prices, dates and numbers", () => {
+    const brief = { ...fixture(), source: "Budget ₹१५,०००. Finish on February 15th. We need १२ pages and draft 2 by the 23rd." };
+    expect(unsupportedFacts(brief, "1. For ₹15k, I'll do 12 pages. Finish १५ Feb, on the 15th. Draft २ by the 23rd.\n2) Got it.")).toEqual([]);
+    expect(unsupportedFacts(brief, "New price ₹18,000. Finish 15 March. I can do 20 pages by the 24th.")).toEqual([
+      "₹18,000", "15 March", "20", "24th",
+    ]);
+  });
+
+  it("accepts answers, conditions and user titles, and checks whole dates and prices", () => {
+    const brief = { ...fixture(), source: "Finish 15 Feb 2026 or 25 March 2027. ₹5,000. Ask for 8 pages." };
+    const renamed = { ...item({ title: "25 layouts" }), renamed: true };
+    brief.items.push(
+      item({ answers: [{ decisionId: "pages.list", text: "6 pages" }], condition: "Only if 3 photos arrive" }),
+      item({ origin: "user", title: "10 extra photos" }),
+      renamed,
+      item({ title: "Unverified 90 layouts" }),
+    );
+    expect(unsupportedFacts(brief, "6 pages, 3 photos, 10 extra photos and 25 layouts. 90 layouts, $5,000, 25 Feb 2027, 15 Feb 2027."))
+      .toEqual(["90", "$5,000", "25 Feb 2027", "15 Feb 2027"]);
+  });
+
+  it("ignores list markers, keeps line-leading prices and dates, and reports each fact once", () => {
+    const brief = { ...fixture(), source: "" };
+    expect(unsupportedFacts(brief, "1. A heading\n  २) A second heading\n3.5 weeks and ३.५ weeks\n15. February\n₹15,000\n2026-02-15"))
+      .toEqual(["3.5", "15. February", "₹15,000", "2026-02-15"]);
   });
 });
 
