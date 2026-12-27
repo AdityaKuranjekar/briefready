@@ -5,6 +5,7 @@
 | Claude Code | AI tool | Research, planning, code and review |
 | Codex and Antigravity (Gemini) | AI tools | Code for separate modules, and the test runs of Gemini models. Reviewed and tested before merging |
 | OpenAI image generation | AI tool | Tanka the tailorbird, in every pose |
+| OpenAI image generation | AI tool | Redesign, 28 Dec: Dot the clay ink bottle and every clay and paper photo in `src/web/art/` |
 | Google Gemini 3.5 Flash-Lite | AI service | The server is built to call it. Not run live yet |
 | Agent skills from gstack, pstack, superpowers, agent-skills and others | Reused open-source instructions | Development process only, on the `skills` branch. Not part of the product |
 
