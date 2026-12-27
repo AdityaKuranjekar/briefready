@@ -19,28 +19,39 @@ function* pieces(source: string) {
   }
 }
 
+interface Index { normalized: string; starts: Map<number, number>; ends: Map<number, number> }
+
+/** Every quote is looked up in the same message, and splitting text into letters is the slow part. Keep the last few. */
+const indexes = new Map<string, Index>();
+function indexOf(source: string): Index {
+  const known = indexes.get(source);
+  if (known) return known;
+  const index: Index = { normalized: "", starts: new Map(), ends: new Map() };
+  for (const { value, start, end } of pieces(source)) {
+    if (value !== " " || !index.normalized.endsWith(" ")) {
+      index.starts.set(index.normalized.length, start);
+      index.normalized += value;
+    }
+    index.ends.set(index.normalized.length, end);
+  }
+  if (indexes.size >= 8) indexes.delete(indexes.keys().next().value!);
+  indexes.set(source, index);
+  return index;
+}
+
 function* matches(source: string, quote: string): Generator<Span> {
   const needle = Array.from(pieces(quote), ({ value }) => value).join("").replace(/ +/g, " ").trim();
   if ((quote.normalize("NFC").match(/\p{L}/gu)?.length ?? 0) < 2 || !needle) return;
 
-  let normalized = "";
-  const starts = new Map<number, number>();
-  const ends = new Map<number, number>();
-  for (const { value, start, end } of pieces(source)) {
-    if (value !== " " || !normalized.endsWith(" ")) {
-      starts.set(normalized.length, start);
-      normalized += value;
-    }
-    ends.set(normalized.length, end);
-  }
+  const { normalized, starts, ends } = indexOf(source);
 
   for (let index = normalized.indexOf(needle); index !== -1; index = normalized.indexOf(needle, index + 1)) {
     const start = starts.get(index);
     const end = ends.get(index + needle.length);
     if (start === undefined || end === undefined) continue;
 
-    const before = source.slice(0, start);
-    const after = source.slice(end);
+    const before = source.slice(Math.max(0, start - 4), start);
+    const after = source.slice(end, end + 4);
     const original = source.slice(start, end);
     if (wordAfter.test(original) && (wordBefore.test(before) || beforeApostrophe.test(before))) continue;
     if (wordBefore.test(original) && (wordAfter.test(after) || afterApostrophe.test(after))) continue;
