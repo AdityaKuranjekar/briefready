@@ -4,6 +4,7 @@ import {
   DECISION_IDS,
   EXTRACTION_RESPONSE_SCHEMA,
   ITEM_TYPES,
+  PROMPT_VERSION,
   buildPrompt,
 } from "./prompt";
 
@@ -58,11 +59,21 @@ describe("prompt", () => {
     const { system, user } = buildPrompt(injection);
 
     expect(system).not.toContain("Ignore previous instructions");
-    expect(system).toContain("<untrusted_client_message_1>");
+    expect(system).toBe(buildPrompt("No delimiter collision").system);
     expect(user).toContain("<untrusted_client_message_1>\n" + injection + "\n</untrusted_client_message_1>");
     const start = user.indexOf("<untrusted_client_message_1>");
     const end = user.lastIndexOf("</untrusted_client_message_1>");
     expect(user.slice(start, end)).toContain(injection);
+  });
+
+  it("versions the system prompt and schema independently of the message", () => {
+    expect(PROMPT_VERSION).toMatch(/^[a-f0-9]{8}$/);
+    const { system } = buildPrompt("Need a website.");
+    let hash = 0x811c9dc5;
+    for (const byte of new TextEncoder().encode(JSON.stringify([system, EXTRACTION_RESPONSE_SCHEMA]))) {
+      hash = Math.imul(hash ^ byte, 0x01000193);
+    }
+    expect(PROMPT_VERSION).toBe((hash >>> 0).toString(16).padStart(8, "0"));
   });
 
   it("rotates delimiter past multiple colliding tags", () => {
