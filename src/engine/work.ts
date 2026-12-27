@@ -31,6 +31,8 @@ const conjunction = /[,/&]|\b(?:and|aur|plus|also|but|lekin|then)\b/iu;
 const explicitRequest = /\b(?:needs?|want|please|build|develop|(?:re)?design|make|create|write|draft|edit|cut|format|lay out|shoot|take|capture|click|photograph(?:ing|ed)?|translat\w*|chah(?:i)?ye|(?:ba?n[an]\w*|likh\w*|kheench\w*|khich\w*))\b/iu;
 const contextOnly = /\b(?:already\s+(?:have|got)|existing|current|went live|we\s+(?:have|launched)|(?:I|we)(?:['’]ll| will)\s+(?:send|share|provide|supply))\b/iu;
 const assetVerb = /\b(?:send|share|provide|supply|attach|use|ready|denge|bhej\w*)\b/iu;
+/** “We'll send the clips and the logo”: everything after the verb is supplied, until a new request starts. */
+const suppliedList = /\b(?:I|we)(?:['’]ll| will)\s+(?:send|share|provide|supply)\b([^]*)$/iu;
 const photoAction = /\b(?:take|shoot|capture|click|photograph(?:ing|ed)?|kheench\w*|khich\w*)\b/iu;
 const genericPhoto = /^(?:photos?|pictures?|pics?|images?|tasveer(?:e?in)?)$/iu;
 const subjectLink = /\b(?:for|about|of|from|on|using|in|pe|par|featuring|covering|compar(?:e|ing)|showing|with screenshots from)\b/iu;
@@ -78,6 +80,9 @@ export function workMentions(source: string): WorkMention[] {
         later.type !== match.type && /^(?:\s*[-–—]?\s*|\s+(?:launch|release)\s+)$/iu.test(untilLater)));
       const incidental = Object.hasOwn(workTerms, match.type) && contextOnly.test(lead) &&
         !explicitRequest.test(lead.replace(contextOnly, ""));
+      const suppliedTail = before.match(suppliedList)?.[1];
+      const inSuppliedList = suppliedTail !== undefined && !explicitRequest.test(suppliedTail + " " + after) &&
+        !/\b(?:when|once|if|after|for)\b/iu.test(suppliedTail);
       const photoContext = lead + " " + after;
       const assetList = /^\s*(?:,|and|aur|&)\s+(?:(?:the|our)\s+)?(?:text|copy|content)\b/iu.test(line.slice(match.end));
       const suppliedPhoto = match.type === "photo" && (assetVerb.test(photoContext) ||
@@ -96,7 +101,7 @@ export function workMentions(source: string): WorkMention[] {
           /^\s+$/u.test(source.slice(previous.end, start + match.start))) && !explicitRequest.test(after));
       const postingVerb = match.type === "social" && /^post$/iu.test(match.quote) &&
         /^\s+(?:it|them|kar\w*)\b/iu.test(after);
-      const subject = covered || followsWork || reverseObject || qualifiesWork || incidental || joinsSubject || documentDetail || countedDetail ||
+      const subject = covered || followsWork || reverseObject || qualifiesWork || incidental || inSuppliedList || joinsSubject || documentDetail || countedDetail ||
         match.type === "translation" && translationReview.test(lead) ||
         postingVerb || suppliedPhoto || eventQualifier.test(after) || existingWork.test(after) || aboutSomeoneElse(line);
       const mention = { ...match, start: start + match.start, end: start + match.end, subject, inSubjectList: followsWork || joinsSubject };
