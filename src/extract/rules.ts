@@ -21,7 +21,7 @@ const rules: Rule[] = [
     mention: /\b(?:web\s?site|landing page|webpages?|pages?|one[- ]pager|site(?=\s+(?:banana|chahiye)\b))\b/i,
     answer: {
       id: "pages.list",
-      pattern: new RegExp(String.raw`\b(?:one|single|1)[- ]page\b(?!\s+(?:each|per)\b)(?:\s+(?:web\s?site|site)\b)?|\b(?:one[- ]pager|landing page only)\b|\b${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+|\s*,\s*)${page}\s+pages?\b|\b(?:pages?\s*:\s*|pages?\s+(?:are|chahiye)\s+)${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+${page})?\b`, "i"),
+      pattern: new RegExp(String.raw`\b(?:one|single|1|(?:bas|sirf)\s+ek)[- ]page\b(?!\s+(?:each|per)\b)(?:\s+(?:web\s?site|site)\b)?|\b(?:one[- ]pager|landing page only)\b|\b${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+|\s*,\s*)${page}\s+pages?\b|\b(?:pages?\s*:\s*|pages?\s+(?:are|chahiye)\s+)${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+${page})?\b`, "i"),
     },
   },
   {
@@ -45,7 +45,7 @@ const rules: Rule[] = [
     mention: /\b(?:bookings?|appointments?|reservations?)\b/i,
     answer: {
       id: "booking.how",
-      pattern: /\b(?:instant(?:ly)?[- ]confirmed bookings?|instant (?:booking|reservation) confirmation|(?:bookings?|appointments?|reservations?)\s+(?:(?:are|will be)\s+)?(?:confirmed (?:instantly|automatically|at once)|auto-confirmed)|(?:I|we)\s+(?:(?:will|must)\s+)?(?:manually\s+)?(?:confirm|approve)\s+(?:(?:all|every|each|the)\s+)?(?:booking|appointment|reservation)s?|(?:I|we)\s+(?:will\s+)?confirm each one|booking\s+hum\s+confirm\s+karenge)\b/i,
+      pattern: /\b(?:instant(?:ly)?[- ]confirmed bookings?|instant (?:booking|reservation) confirmation|(?:bookings?|appointments?|reservations?)\s+(?:(?:are|will be)\s+)?(?:confirmed (?:instantly|automatically|at once)|auto-confirmed)|(?:I|we)\s+(?:(?:will|must)\s+)?(?:manually\s+)?(?:confirm|approve)\s+(?:(?:all|every|each|the)\s+)?(?:booking|appointment|reservation)s?|(?:I|we)\s+(?:will\s+)?confirm each one|booking\s+hum\s+confirm\s+karenge|bookings?\s+auto(?:matic(?:ally)?)?\s+(?:ho\s+ja(?:ye|e|aye)|confirm(?:ed)?))\b/i,
     },
   },
   {
@@ -61,7 +61,7 @@ const rules: Rule[] = [
     mention: /\b(?:photos?|pictures?|images?|copywriting|website copy|(?:menu\s+)?text|content|tasveer(?:ein)?|matn)(?:\s+and\s+(?:the\s+)?(?:photos?|pictures?|images?|(?:menu\s+)?text|copy))?\b/i,
     answer: {
       id: "content.who",
-      pattern: /\b(?:(?:I|we|you)(?:['’]ll| will)\s+(?:send|provide|write|take|supply|create|give|share|shoot)\s+(?:(?:you|us|the|our|all|website)\s+){0,3}(?:(?:menu|website)\s+)?(?:text|photos?|copy|content|images?|pictures?)(?:\s+(?:and|aur)\s+(?:the\s+)?(?:(?:menu|website)\s+)?(?:text|photos?|copy|images?|pictures?))?|please\s+(?:write|take|create|provide)\s+(?:the\s+)?(?:text|photos?|copy|content|images?|pictures?)|(?:photos?|content|text|copy|images?)\s+(?:hum|main|aap)\s+(?:hi\s+)?(?:denge|dunga|dungi|doge|likhenge|likhoge|bhejenge))\b/i,
+      pattern: /\b(?:(?:I|we|you)(?:['’]ll| will)\s+(?:send|provide|write|take|supply|create|give|share|shoot)\s+(?:(?:you|us|the|our|all|website)\s+){0,3}(?:(?:menu|website)\s+)?(?:text|photos?|copy|content|images?|pictures?)(?:\s+(?:and|aur)\s+(?:the\s+)?(?:(?:menu|website)\s+)?(?:text|photos?|copy|images?|pictures?))?|please\s+(?:write|take|create|provide)\s+(?:the\s+)?(?:text|photos?|copy|content|images?|pictures?)|(?:photos?|content|text|copy|images?)\s+(?:hum|main|aap)\s+(?:hi\s+)?(?:denge|dunga|dungi|doge|likhenge|likhoge|bhejenge|bhejunga|bhejungi|bhej\s+(?:dunga|dungi|denge)))\b/i,
     },
   },
   {
@@ -114,7 +114,7 @@ const rules: Rule[] = [
     mention: /\b(?:apps?|Android|iOS|iPhone)\b/i,
     answer: {
       id: "app.platform",
-      pattern: /\b(?:Android(?:\s+(?:and|aur|&)\s+(?:iOS|iPhone))?\s+apps?|(?:iOS|iPhone)(?:\s+(?:and|aur|&)\s+Android)?\s+apps?|apps?\s+(?:on|for|chahiye)\s+(?:Android|iOS|iPhone)(?:\s+(?:and|aur|&)\s+(?:Android|iOS|iPhone))?|(?:browser-only|web-only)\s+app|app\s+(?:for the web only|sirf Android ke liye))\b/i,
+      pattern: /\b(?:Android(?:\s+(?:and|aur|&)\s+(?:iOS|iPhone))?\s+apps?|(?:iOS|iPhone)(?:\s+(?:and|aur|&)\s+Android)?\s+apps?|apps?\s+(?:on|for|chahiye)\s+(?:Android|iOS|iPhone)(?:\s+(?:and|aur|&)\s+(?:Android|iOS|iPhone))?|(?:browser-only|web-only)\s+app|app\s+(?:for the web only|sirf Android ke liye)|(?:Android\s+(?:and|aur|&)\s+(?:iOS|iPhone)|(?:iOS|iPhone)\s+(?:and|aur|&)\s+Android)\s+(?:dono|both))\b/i,
     },
   },
   {
@@ -209,6 +209,9 @@ export function extractWithRules(source: string): ExtractedPoint[] {
       recognized = true;
       add("other", match[0], match.index, undefined, "Same as earlier work");
     }
+    // "A website with a mortgage calculator" asks for two things.
+    const extra = text.match(/\bwith\s+(?:a|an)\s+(?<work>(?:[\w-]+\s+)?(?:calculator|dashboard|chat ?bot|newsletter|integration|login))\b/i);
+    if (recognized && extra) add("other", extra.groups!.work!, extra.index! + extra[0].indexOf(extra.groups!.work!));
     if (!recognized) {
       const request = text.match(otherRequest);
       const work = request?.groups?.work;

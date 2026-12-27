@@ -66,3 +66,35 @@ describe("never wrongly clear", () => {
     expect(replyText(after)).toContain("by 15 February");
   });
 });
+
+describe("a wanted thing is not rejected or lost", () => {
+  test.each([["No online payments. Actually, add online payments.", "online payments"], ["No UPI. Actually add UPI.", "UPI"]])("the later word wins: %s", (source, words) => {
+    const payments = item(source, "payments")!;
+    expect(payments.place).toBe("clear");
+    expect(payments.evidence[0]!.start).toBe(source.lastIndexOf(words));
+  });
+
+  test.each(["No blog. Our old blog was useless.", "Add UPI. No UPI.", "No UPI. We had UPI before."])("still refused: %s", (source) => {
+    const word = source.includes("blog") ? "blog" : "UPI";
+    const brief = buildBrief(source, [{ type: "other", title: word, quote: word, settles: [] }]);
+    expect(brief.items.filter(({ type, place }) => type === "other" && place === "clear")).toEqual([]);
+  });
+
+  test("a second piece of work in the same sentence is kept", () => {
+    expect(item("Build a website with a mortgage calculator.", "other")).toMatchObject({ title: "Mortgage calculator", place: "waiting" });
+  });
+});
+
+describe("no needless question", () => {
+  test.each([["Need two Instagram posts.", "social", "social.count"], ["Please design a logo for print.", "logo", "logo.use"],
+    ["Bas ek page chahiye.", "pages", "pages.list"], ["Photos main bhej dunga.", "content", "content.who"],
+    ["Booking auto ho jaye.", "booking", "booking.how"], ["App Android aur iOS dono pe chale.", "app", "app.platform"]])("%s", (source, type, id) => {
+    expect(item(source, type)!.openDecisions).not.toContain(id);
+  });
+
+  test("a payment put off for now is not asked about", () => {
+    expect(item("Payment abhi rehne do.", "payments")).toBeUndefined();
+    expect(item("Logo wahi rehne do.", "logo")).toBeDefined();
+    expect(item("We need UPI payment. Payment abhi rehne do.", "payments")?.place).not.toBe("clear");
+  });
+});

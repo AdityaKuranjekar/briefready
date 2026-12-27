@@ -1,6 +1,6 @@
 import type { Span } from "./types";
 
-const negation = /\b(?:no|not|never|without|don['’]?t|doesn['’]?t|didn['’]?t|won['’]?t|can['’]?t|cannot|isn['’]?t|aren['’]?t|nah[iy]+n?|nai|nhi|mat|(?:hata|nikal)\s*(?:do|dijiye|dein)|hatao)\b|नहीं|मत/iu;
+const negation = /\b(?:no|not|never|without|don['’]?t|doesn['’]?t|didn['’]?t|won['’]?t|can['’]?t|cannot|isn['’]?t|aren['’]?t|nah[iy]+n?|nai|nhi|mat|(?:hata|nikal)\s*(?:do|dijiye|dein)|hatao|(?:abhi|filhal)\s+rehne\s+(?:do|dijiye|dein))\b|नहीं|मत/iu;
 const hedge = /\b(?:maybe|unless|if\s+possible|might|not\s+sure|perhaps|possibly|shayad|shaayad|agar\s+(?:possible|ho\s+sake|budget)|only\s+if|if\s+(?:the\s+|my\s+|our\s+)?(?:budget|price|cost)|if\s+it(?:['’]?s|\s+is)|later(?!\s+than)|(?:next|second)\s+(?:phase|version)|phase\s+(?:2|two)|baad\s+me(?:i)?n?)\b|शायद/iu;
 const correction = /\b(?:actually|instead|scrap\s+that|scratch\s+that|forget\s+that|correction|uski\s+jagah|iske\s+bajay)\b|उसकी जगह|इसके बजाय/iu;
 const refersBack = /\b(?:scrap\s+that|scratch\s+that|forget\s+that|actually\s*[,–—-]?\s*(?:no|nahi)|(?:do|use|make|go\s+with|remove|drop|skip|cancel|delete)\s+(?:it|that|\w+\s+instead|an?\s+\w+\s+one))\b/iu;
@@ -37,7 +37,7 @@ function topics(text: string): string[] {
     .map((word) => word.replace(/(?:ing|ed)$|(?<=[^s])s$/u, ""));
 }
 
-const cancel = /\b(?:no|without|cancel|drop|skip|remove|forget|scrap|scratch|leave\s+out|(?:do\s+not|don['’]?t|not)\s+(?:want|need|required)|not\s+needed|on\s+second\s+thoughts?|changed\s+my\s+mind|nah[iy]+n?\s+chahiye|mat|(?:hata|nikal)\s*(?:do|dijiye|dein)|hatao)\b|नहीं चाहिए/iu;
+const cancel = /\b(?:no|without|cancel|drop|skip|remove|forget|scrap|scratch|leave\s+out|(?:do\s+not|don['’]?t|not)\s+(?:want|need|required)|not\s+needed|on\s+second\s+thoughts?|changed\s+my\s+mind|nah[iy]+n?\s+chahiye|mat|(?:hata|nikal)\s*(?:do|dijiye|dein)|hatao|(?:abhi|filhal)\s+rehne\s+(?:do|dijiye|dein))\b|नहीं चाहिए/iu;
 const secondThought = /\b(?:on\s+second\s+thoughts?|changed\s+(?:my|our)\s+mind)\b/iu;
 /** A dislike or a past event is not a request: "payments would be a headache", "our last developer promised 1 March". */
 const notARequest = /\b(?:headache|nightmare|hated?|useless|tried|avoid|worried|scared|too\s+(?:much|complicated|expensive)|not\s+a\s+fan|(?:our|my|the)\s+(?:last|previous|old|ex)\W+(?:\w+\s+)?(?:developer|designer|agency|freelancer|vendor|guy|site|website|person|team)|promised|vanished|disappeared|ran\s+away|bhaag\s+gaya)\b/iu;

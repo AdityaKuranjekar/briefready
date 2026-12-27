@@ -1,5 +1,5 @@
 import { ALWAYS_NEEDED, ANSWERS, DECISIONS, ONE_ITEM, PER_ITEM, SINGLE_VALUE, decisionsFor } from "./decisions";
-import { locateAll, locateQuote } from "./quote";
+import { locateAll } from "./quote";
 import { checkSupport, clientDoesIt, overlaps, sentences } from "./support";
 import type { Brief, ExtractedPoint, Item, ItemType, RejectedPoint, Span } from "./types";
 
@@ -87,8 +87,18 @@ function dateDoubt(source: string, span: Span): string | undefined {
   return day > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][index]! ? "That date is not on the calendar." : undefined;
 }
 
+/** "No UPI. Actually add UPI.": the same words twice, and the later request replaces the refusal. */
+function stated(source: string, quote: string): Span | null {
+  const all = locateAll(source, quote);
+  const first = all[0];
+  if (!first || checkSupport(source, first) !== "negated") return first ?? null;
+  const last = all[all.length - 1]!;
+  const asked = sentences(source).some((part) => overlaps(part, last) && /\b(?:add|need|want|actually|please|include|chahiye)\b/iu.test(part.quote));
+  return asked && checkSupport(source, last) === "ok" ? last : first;
+}
+
 function assess(source: string, point: ExtractedPoint): Candidate | RejectedPoint {
-  const span = locateQuote(source, point.quote);
+  const span = stated(source, point.quote);
   if (!span) return { point, reason: "quote-not-found" };
   const support = checkSupport(source, span);
   if (support === "negated") return { point, reason: "negated" };
@@ -111,7 +121,7 @@ function assess(source: string, point: ExtractedPoint): Candidate | RejectedPoin
   const ids = new Set(decisionsFor(point.type).map(({ id }) => id));
   for (const answer of point.settles) {
     if (!ids.has(answer.decisionId)) continue;
-    const evidence = locateQuote(source, answer.quote);
+    const evidence = stated(source, answer.quote);
     if (evidence && ANSWERS[answer.decisionId]?.test(evidence.quote) && checkSupport(source, evidence) === "ok" && !onlyVague(evidence, vagueSpans(evidence)) &&
         answersTheWork(source, answer.decisionId, evidence) && !openEnded(source, answer.decisionId, evidence)) {
       candidate.settled.push(answer.decisionId);
@@ -120,6 +130,13 @@ function assess(source: string, point: ExtractedPoint): Candidate | RejectedPoin
   }
   // "Files in SVG and PNG" or "2 rounds of changes" already says what the finished work is.
   if (point.type === "other" && support === "ok" && measured.test(span.quote) && !vagueWords.length) candidate.settled.push("other.done");
+  // "A logo for print" says where it will be used, even when the extractor only saw "a logo".
+  const sentence = sentences(source).find((part) => overlaps(part, span))!;
+  const use = point.type === "logo" && support === "ok" ? /\blogos?\s+(?:for|on)\s+(?:print|sign\s?boards?|banners?|packaging)\b/iu.exec(sentence.quote) : null;
+  if (use) {
+    candidate.settled.push("logo.use");
+    candidate.evidence.push({ start: sentence.start + use.index, end: sentence.start + use.index + use[0].length, quote: use[0] });
+  }
   return candidate;
 }
 
