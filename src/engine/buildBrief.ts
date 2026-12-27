@@ -28,6 +28,9 @@ function onlyVague(span: Span, words: Span[]): boolean {
   return !/[\p{N}]/u.test(text) && (text.match(/[\p{L}\p{M}]+/gu) ?? []).every((word) => filler.has(word));
 }
 
+/** A count with its unit, a file format, or the client's own test for "done". A range ("2-3 options") is still open. */
+const measured = /(?<!\d\s*(?:-|–|to|or|se|ya)\s*)\b(?:\d+|one|two|three|four|five|six|ek|do|teen)\s+(?:\w+\s+)?(?:rounds?|revisions?|concepts?|options?|languages?|copies|months?|mahine|users?|versions?|variants?)\b|\b(?:svg|png|pdf|jpe?g|mp4|mov|psd|figma)\b|\bdone\s+means\b/iu;
+
 interface Candidate {
   point: ExtractedPoint;
   span: Span;
@@ -62,6 +65,8 @@ function assess(source: string, point: ExtractedPoint): Candidate | RejectedPoin
       candidate.evidence.push(evidence);
     }
   }
+  // "Files in SVG and PNG" or "2 rounds of changes" already says what the finished work is.
+  if (point.type === "other" && support === "ok" && measured.test(span.quote) && !vagueWords.length) candidate.settled.push("other.done");
   return candidate;
 }
 

@@ -20,6 +20,8 @@ export interface Decision {
   id: string;
   type: ItemType;
   question: string;
+  /** The same question, worded the way a person would type it to the client. */
+  ask: string;
   why: string;
   options: string[];
   /** Our own estimate of the rework a wrong guess causes: 1 small, 3 large. */

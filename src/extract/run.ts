@@ -31,6 +31,14 @@ export function honestTitle(title: string, quote: string): string {
   return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
 
+/** A model sometimes skips "modern" or "ASAP". Our word list never does, so any vague word it left out is put back. */
+export function keepVagueWords(points: ExtractedPoint[], rulePoints: readonly ExtractedPoint[]): ExtractedPoint[] {
+  const quoted = points.map(({ quote }) => quote.toLowerCase());
+  const missed = rulePoints.filter(({ type, quote, settles }) => !settles.length &&
+    (type === "style" ? !quoted.some((text) => text.includes(quote.toLowerCase())) : type === "deadline" && !points.some((point) => point.type === "deadline")));
+  return [...points, ...missed];
+}
+
 function unmaskPoint(
   point: ExtractedPoint,
   entries: readonly MaskEntry[],
@@ -75,7 +83,7 @@ export async function extractSafely(
     const points = rawPoints.map((point) => unmaskPoint(point, masked.entries));
     const fallback = points.length ? [] : rules(source);
     if (fallback.length) return { points: fallback, mode: "rules", problem: "The model found nothing; used local rules." };
-    return { points, mode: "ai" };
+    return { points: keepVagueWords(points, rules(source)), mode: "ai" };
   } catch (error) {
     const problem =
       error instanceof ExtractionError

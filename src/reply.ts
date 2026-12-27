@@ -23,6 +23,7 @@ function conditionFor(item: Item): string | undefined {
 
 /** Options are written in the client's voice; the reply is written in the user's. */
 const inReply: Record<string, string> = {
+  "Message on WhatsApp": "a message on WhatsApp", "Order form": "an order form", "Cart with online payment": "a cart with online payment",
   "I will send them": "you will send them", "Please make them": "I will make them",
   "Yes, I will send it": "you will send it", "No, please design one": "I will design it",
   "I confirm each one": "you confirm each one", "I do": "you decide", "I decide with others": "you decide with others",
@@ -37,7 +38,7 @@ function included(item: Item, text: Text, title = item.title): string | undefine
   if (item.place === "clear") return text(withAnswers(item, title));
   const condition = conditionFor(item);
   if (item.place === "clear-if" && condition) {
-    return text(title) + " — Included as " + text(condition) + "; anything else quoted separately";
+    return text(title) + ", if " + text(condition.replace(/[.\s]+$/, "")) + ". Anything else is quoted separately.";
   }
   return undefined;
 }
@@ -60,8 +61,15 @@ const titleKey = ({ title }: Item) => clientFacingTitle(title.trim()).toLowerCas
 const lowerFirst = (title: string) => /^[A-Z][A-Z]/.test(title) ? title : title.charAt(0).toLowerCase() + title.slice(1);
 
 /** Photos and text the client sends are the client's job, not something the user includes. */
+/** "We'll send the photos", "Photos hum denge": the client's job, however the item was titled. */
+const clientSends = /\b(?:we|i)(?:['’]ll| will| can| shall)\s+(?:\w+\s+)?(?:send|provide|give|share|supply|write|email)\b|\bhum\s+(?:\w+\s+)?(?:denge|dedenge|bhejenge|bhej denge)\b/iu;
+const yourJob = /\b(?:your (?:job|side|work)|you(?:['’]ll| will| can| should| do| write| make| need)|aap)\b/iu;
+const statedDate = new RegExp(String.raw`\b(?:by|before|on|within|after)\s+(?:the\s+)?(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?|\d+\s+(?:days?|weeks?|months?))(?:,?\s+\d{4})?\b`, "iu");
+
+const thingsSent = (title: string) => lowerFirst(title.replace(/ from the client$/, "").replace(new RegExp("^" + clientSends.source.split("|\\bhum")[0] + "\\s+(?:you\\s+)?(?:(?:all|the)\\s+)*", "iu"), "").replace(/[.!\s]+$/, ""));
+
 function suppliedByClient(item: Item): boolean {
-  return item.type === "content" && (/ from the client$/.test(item.title) || (item.answers ?? []).some(({ text }) => text === "I will send them"));
+  return item.type === "content" && (/ from the client$/.test(item.title) || clientSends.test(item.evidence[0]?.quote ?? "") && !yourJob.test(item.evidence[0]!.quote) || (item.answers ?? []).some(({ text }) => text === "I will send them"));
 }
 
 /** A date is the client's wish. The reply repeats it but never promises it. */
@@ -71,13 +79,14 @@ function wantedDate(brief: Brief): string | undefined {
   const [item] = dates;
   const answer = item!.answers?.[0]?.text;
   if (answer) return /^(?:by|before|on|in|within|after)\b/i.test(answer) ? lowerFirst(answer) : "by " + answer;
-  return /^Finish /.test(item!.title) ? item!.title.replace(/^Finish /, "") : undefined;
+  return /^Finish /.test(item!.title) ? item!.title.replace(/^Finish /, "") : lowerFirst(statedDate.exec(item!.evidence[0]?.quote ?? "")?.[0] ?? "") || undefined;
 }
 
 const oneWordStyle = /^(?:modern|simple|clean|professional|minimal|sleek|elegant|basic)$/i;
 
 /** "Modern" alone is not a readable heading. */
 export function rowTitle({ title, type }: Item): string {
+  if (type === "deadline") return title.replace(/^Finish\b/, "Needed");
   return type === "style" && oneWordStyle.test(title) ? title + " look" : title;
 }
 
@@ -88,6 +97,7 @@ function pendingTitle({ title, type }: Item): string {
   if (type === "deadline") {
     if (/^(?:quickly|soon|asap|urgent(?:ly)?|jaldi)$/i.test(title)) return "a quick turnaround";
     if (/^Finish\b/.test(title)) return title.replace(/^Finish\b/, "delivery");
+    return "the delivery date";
   }
   title = clientFacingTitle(title);
   if (/^[A-Z][A-Z]|^(?:Android|iPhone|iOS|WhatsApp|Instagram|Facebook|LinkedIn|TikTok|PayPal|Razorpay|Stripe)\b/.test(title)) {
@@ -106,7 +116,7 @@ function renderReply(brief: Brief, format: Format): string {
     const work = included(item, text, clientFacingTitle(item.title));
     if (work === undefined) continue;
     if (suppliedByClient(item)) {
-      theirs.add(text(item.origin === "client" && item.evidence.length ? lowerFirst(item.title.replace(/ from the client$/, "")) : "the text and photos"));
+      theirs.add(text(item.origin === "client" && item.evidence.length ? thingsSent(item.title) : "the text and photos"));
       promisedTitles.add(titleKey(item));
       continue;
     }
@@ -122,36 +132,37 @@ function renderReply(brief: Brief, format: Format): string {
     resolvedTypes.has(item.type) && item.reason === "The client later corrected this request.",
   ).map(({ id }) => id));
   const date = wantedDate(brief);
-  const pending = new Set(brief.items.filter((item) =>
+  const open = brief.items.filter((item) =>
     item.label !== "missing" && (!notWork.has(item.type) || (item.type === "deadline" && !date)) && !superseded.has(item.id) &&
-    !promisedTitles.has(titleKey(item)),
-  ).map(pendingTitle));
+    !promisedTitles.has(titleKey(item)));
 
   const lines = promised.size
-    ? ["Thanks for your message! This part is clear to me:", ...[...promised.values()].map((item) => "- " + item)]
-    : ["Thanks for your message! I want to be sure I understand before I give you a price."];
+    ? ["Thanks for your message! Here’s what I’ve understood so far:", ...[...promised.values()].map((item) => "- " + item)]
+    : ["Thanks for your message! I’d like to understand it properly before I give you a price."];
   const sides: string[] = [];
-  if (theirs.size) sides.push("You will send " + sentenceList([...theirs]) + ".");
-  if (date) sides.push("You would like it " + text(date) + ". I will confirm the date with the price.");
+  if (theirs.size) sides.push("You’ll send " + sentenceList([...theirs].map((what) => /^(?:the|your)\b/.test(what) ? what : "the " + what)) + ".");
+  if (date) sides.push("You’d like it " + text(date) + ". I’ll confirm the date along with the price.");
   if (sides.length) lines.push("", ...sides);
 
   const questions = [...brief.questions, ...brief.laterQuestions]
     .filter((question) => question.itemIds.some((id) => !superseded.has(id)))
     .slice(0, Math.min(brief.questions.length, 3));
   if (questions.length) {
-    const count = ["", "One quick question", "Two quick questions", "Three quick questions"][questions.length]!;
-    const open = [...pending].map(text);
-    lines.push("", ...(open.length ? ["Still open before I can price it: " + sentenceList(open) + "."] : []), count + ":");
-    questions.forEach((question, index) => {
-      const options = question.options.length ? " (" + [...question.options.map(text), "something else", "not sure"].join(" / ") + ")" : "";
-      lines.push((index + 1) + ". " + text(question.question) + options);
-    });
+    lines.push("", "Before I price it, could you help me with " + ["", "one thing", "two things", "three things"][questions.length]! + "?");
+    questions.forEach((question, index) => lines.push((index + 1) + ". " + text(question.ask)));
   }
+  // Anything open that no question above covers is still said out loud, so silence never reads as agreement.
+  const asked = new Set(questions.flatMap(({ itemIds }) => itemIds));
+  const unasked = [...new Set(open.filter(({ id }) => !asked.has(id)).map(pendingTitle))].map(text);
+  if (unasked.length) lines.push("", "We’ll also need to settle " + sentenceList(unasked) + ".");
+  if (questions.length) lines.push("", "Not sure about something? Just say so.");
   return lines.join("\n");
 }
 
 export function displayLabel(item: Item): Label {
   if (item.place === "clear" && item.answers?.length) return "confirmed";
+  // A stated date is confirmed even while it waits for the work it depends on.
+  if (item.label === "confirmed" && item.type === "deadline" && !item.openDecisions.length && !conditionFor(item)) return "confirmed";
   if (item.label === "confirmed" && (item.place !== "clear" || conditionFor(item))) return "unclear";
   return item.label;
 }

@@ -6,14 +6,16 @@ import { replyText } from "./reply";
 
 type ExpectedItem = [type: ItemType, title: string, place: Place, quotes: string[]];
 
-const include = "Thanks for your message! This part is clear to me:";
-const clarify = "Thanks for your message! I want to be sure I understand before I give you a price.";
-const threeQuestions = "Three quick questions:";
-const contentQuestion = "Who will give the text and photos? (I will send them / Please make them / something else / not sure)";
-const approvalQuestion = "Who gives the final yes? (I do / I decide with others / something else / not sure)";
+const include = "Thanks for your message! Here’s what I’ve understood so far:";
+const clarify = "Thanks for your message! I’d like to understand it properly before I give you a price.";
+const twoThings = "Before I price it, could you help me with two things?";
+const notSure = "Not sure about something? Just say so.";
+const threeQuestions = "Before I price it, could you help me with three things?";
+const contentQuestion = "Will you send the text and photos, or should I make them?";
+const approvalQuestion = "Who will approve the final work: just you, or someone else too?";
 const deadlineQuestion = "What date do you need it by?";
-const pagesQuestion = "Which pages do you need? (One page / Home, about, contact / something else / not sure)";
-const orderingQuestion = "How should customers order? (Message on WhatsApp / Order form / Cart with online payment / something else / not sure)";
+const pagesQuestion = "Which pages do you need? For example home, about and contact.";
+const orderingQuestion = "How should your customers order: a message on WhatsApp, an order form, or a cart with online payment?";
 
 interface Scenario {
   name: string;
@@ -36,12 +38,12 @@ const scenarios: Scenario[] = [
       include,
       "- Home, menu and contact page",
       "",
-      "You will send photos and menu text.",
-      "You would like it before 15 February. I will confirm the date with the price.", "",
-      "Still open before I can price it: online orders.",
-      "Two quick questions:",
+      "You’ll send the photos and menu text.",
+      "You’d like it before 15 February. I’ll confirm the date along with the price.", "",
+      twoThings,
       "1. " + orderingQuestion,
       "2. " + approvalQuestion,
+      "", notSure,
     ],
   },
   {
@@ -53,10 +55,11 @@ const scenarios: Scenario[] = [
       ["deadline", "Quickly", "waiting", ["quickly"]],
     ],
     reply: [
-      clarify, "", "Still open before I can price it: a modern look, website and a quick turnaround.", threeQuestions,
+      clarify, "", threeQuestions,
       "1. " + pagesQuestion,
       "2. " + contentQuestion,
-      "3. Which website do you like the look of?",
+      "3. Is there a website whose look you like? A link is enough.", "", "We’ll also need to settle a quick turnaround.",
+      "", notSure,
     ],
   },
   {
@@ -68,8 +71,9 @@ const scenarios: Scenario[] = [
       ["ordering", "WhatsApp pe order", "clear", ["WhatsApp pe order"]],
     ],
     reply: [
-      include, "- One-page website", "- WhatsApp pe order", "", "You will send photos.", "",
-      "Two quick questions:", "1. " + deadlineQuestion, "2. " + approvalQuestion,
+      include, "- One-page website", "- WhatsApp pe order", "", "You’ll send the photos.", "",
+      twoThings, "1. " + deadlineQuestion, "2. " + approvalQuestion,
+      "", notSure,
     ],
   },
   {
@@ -81,8 +85,9 @@ const scenarios: Scenario[] = [
       ["budget", "Budget is 8000 max", "clear", ["budget is 8000 max"]],
     ],
     reply: [
-      clarify, "", "Still open before I can price it: logo aap bana do.", threeQuestions,
-      "1. " + contentQuestion, "2. Where will the logo be used? (Phone and web only / Print or signboard too / something else / not sure)", "3. " + deadlineQuestion,
+      clarify, "", threeQuestions,
+      "1. " + contentQuestion, "2. Where will you use the logo: only on screens, or in print and on a signboard too?", "3. " + deadlineQuestion,
+      "", notSure,
     ],
   },
   {
@@ -93,9 +98,10 @@ const scenarios: Scenario[] = [
       ["payments", "UPI", "clear", ["UPI"]],
     ],
     reply: [
-      include, "- UPI", "", "Still open before I can price it: Android app.", threeQuestions,
+      include, "- UPI", "", threeQuestions,
       "1. What should people be able to do in the app?",
       "2. " + contentQuestion, "3. " + deadlineQuestion,
+      "", notSure,
     ],
   },
   {
@@ -105,6 +111,7 @@ const scenarios: Scenario[] = [
     reply: [
       clarify, "", threeQuestions,
       "1. " + contentQuestion, "2. " + deadlineQuestion, "3. " + approvalQuestion,
+      "", notSure,
     ],
   },
   {
@@ -146,8 +153,8 @@ const scenarios: Scenario[] = [
     ],
     reply: [
       include, "- Home, about and contact pages", "- Orders on WhatsApp",
-      "", "You will send photos and menu text.",
-      "You would like it before 15 February. I will confirm the date with the price.",
+      "", "You’ll send the photos and menu text.",
+      "You’d like it before 15 February. I’ll confirm the date along with the price.",
     ],
   },
   {

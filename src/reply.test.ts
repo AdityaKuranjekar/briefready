@@ -1,7 +1,7 @@
 import { buildBrief } from "./engine/buildBrief";
 import { extractWithRules } from "./extract/rules";
 import { describe, expect, it } from "vitest";
-import type { Brief, Item, Question } from "./engine/types";
+import type { Brief, ExtractedPoint, Item, Question } from "./engine/types";
 import { briefMarkdown, briefText, checklistMarkdown, checklistText, replyMarkdown, replyText, unsupportedFacts } from "./reply";
 
 const source = "Home and menu pages. Take orders online.";
@@ -22,6 +22,7 @@ const question = (id = "ordering.how", options = ["WhatsApp", "Order form"]): Qu
   id,
   type: "ordering",
   question: "How should customers order?",
+  ask: "How should your customers order?",
   why: "The channel determines the work.",
   options,
   rework: 3,
@@ -55,10 +56,10 @@ describe("reply formats", () => {
   it("thanks the client and describes what is included and pending", () => {
     const reply = replyText(fixture());
     expect(reply).toMatch(/^Thanks/);
-    expect(reply).toContain("This part is clear to me:\n- Home and menu pages");
-    expect(reply).toContain("Included as client-supplied photos only; anything else quoted separately");
-    expect(reply).toContain("Still open before I can price it: online orders.");
-    expect(reply).toContain("1. How should customers order? (WhatsApp / Order form / something else / not sure)");
+    expect(reply).toContain("Here’s what I’ve understood so far:\n- Home and menu pages");
+    expect(reply).toContain(", if client-supplied photos only. Anything else is quoted separately.");
+    expect(reply).toContain("1. How should your customers order?");
+    expect(reply).not.toContain("also need to settle");
     expect(reply).not.toContain("What date do you need it by?");
   });
 
@@ -66,15 +67,15 @@ describe("reply formats", () => {
     const brief = fixture();
     brief.questions = [question("one", []), question("two"), question("three"), question("four")];
     const reply = replyText(brief);
-    expect(reply).toMatch(/1\. How should customers order\?\n/);
-    expect(reply).toMatch(/3\. How should customers order\?/);
+    expect(reply).toMatch(/1\. How should your customers order\?\n/);
+    expect(reply).toMatch(/3\. How should your customers order\?/);
     expect(reply).not.toMatch(/4\. /);
   });
 
   it("keeps the same title out of pending when it is already included", () => {
     const brief = fixture();
     brief.items.push(item({ id: "duplicate", title: "home and menu pages", place: "waiting" }));
-    expect(replyText(brief)).toContain("Still open before I can price it: online orders.");
+    expect(replyText(brief).match(/home and menu pages/gi)).toHaveLength(1);
   });
 
   it("compares duplicate work using the titles the client sees", () => {
@@ -82,8 +83,8 @@ describe("reply formats", () => {
     brief.items[0]!.title = "We handle orders";
     brief.items.find(({ id }) => id === "ordering")!.title = "You handle orders";
     expect(replyText(brief)).toContain("- You handle orders");
-    expect(replyText(brief)).not.toContain("Still open before I can price it: you handle orders");
-    expect(replyText(brief)).toContain("How should customers order?");
+    expect(replyText(brief)).not.toContain("settle you handle orders");
+    expect(replyText(brief)).toContain("How should your customers order?");
   });
 
   it("groups the brief and includes the evidence, conditions and decision questions", () => {
@@ -110,7 +111,7 @@ describe("reply formats", () => {
   it("puts waiting work after the checklist without giving it checkboxes", () => {
     expect(checklistText(fixture())).toBe([
       "[ ] Home and menu pages",
-      "[ ] Photo placement — Included as client-supplied photos only; anything else quoted separately",
+      "[ ] Photo placement, if client-supplied photos only. Anything else is quoted separately.",
       "",
       "Not started until answered",
       "- Online orders",
@@ -120,7 +121,7 @@ describe("reply formats", () => {
 
   it("renders headings, lists and interactive Markdown task syntax", () => {
     const brief = fixture();
-    expect(replyMarkdown(brief)).toContain("This part is clear to me:\n- Home and menu pages");
+    expect(replyMarkdown(brief)).toContain("Here’s what I’ve understood so far:\n- Home and menu pages");
     expect(briefMarkdown(brief)).toContain("## Missing\n- Delivery date");
     expect(checklistMarkdown(brief)).toContain("- [ ] Home and menu pages");
     expect(checklistMarkdown(brief)).toContain("## Not started until answered\n- Online orders");
@@ -147,14 +148,14 @@ describe("reply formats", () => {
   it("treats a clear-if item with a blank condition as pending", () => {
     const brief = fixture();
     brief.items = [item({ place: "clear-if", condition: " " })];
-    expect(replyText(brief)).toContain("Still open before I can price it: home and menu pages.");
+    expect(replyText(brief)).toContain("We’ll also need to settle home and menu pages.");
     expect(checklistText(brief)).toBe("Not started until answered\n- Home and menu pages");
   });
 
   it("handles an empty brief in all formats", () => {
     const brief: Brief = { source: "", items: [], questions: [], laterQuestions: [], unused: [], rejected: [] };
-    expect(replyText(brief)).toBe("Thanks for your message! I want to be sure I understand before I give you a price.");
-    expect(replyMarkdown(brief)).not.toContain("quick question");
+    expect(replyText(brief)).toBe("Thanks for your message! I’d like to understand it properly before I give you a price.");
+    expect(replyMarkdown(brief)).not.toContain("could you help me");
     expect(briefText(brief)).toBe("Confirmed\nNone.\n\nUnclear\nNone.\n\nMissing\nNone.");
     expect(briefMarkdown(brief)).toContain("## Confirmed");
     expect(checklistText(brief)).toBe("");
@@ -195,16 +196,29 @@ describe("what the reply may not promise", () => {
   const reply = (message: string) => replyText(buildBrief(message, extractWithRules(message)));
   it("repeats a clear date as a wish and never as included work", () => {
     const text = reply("Need home and contact pages. I will send photos and text. Orders on WhatsApp. Finish before 15 February.");
-    expect(text).toContain("You would like it before 15 February. I will confirm the date with the price.");
+    expect(text).toContain("You’d like it before 15 February. I’ll confirm the date along with the price.");
     expect(text).not.toMatch(/^- .*15 February/m);
   });
   it("puts the client's photos on the client's side", () => {
     const text = reply("Need home and contact pages. I will send photos and menu text.");
-    expect(text).toContain("You will send photos and menu text.");
+    expect(text).toContain("You’ll send the photos and menu text.");
     expect(text).not.toMatch(/^- .*photos/im);
+  });
+  it("treats a model's own titles the same way as ours", () => {
+    const source = "Home and menu page, plus online orders. We'll send the photos and the menu text. Need it before 15 February for the wedding season.";
+    const point = (type: ExtractedPoint["type"], title: string, quote: string, decisionId?: string, said = quote): ExtractedPoint => ({ type, title, quote, settles: decisionId ? [{ decisionId, quote: said }] : [] });
+    const text = replyText(buildBrief(source, [
+      point("pages", "Home and menu page", "Home and menu page", "pages.list"), point("ordering", "Online orders", "online orders"),
+      point("content", "Photos and menu text", "We'll send the photos and the menu text.", "content.who"),
+      point("deadline", "Need it before 15 February for the wedding season", "Need it before 15 February for the wedding season.", "deadline.date", "before 15 February"),
+    ]));
+    expect(text).toContain("You’ll send the photos and menu text.");
+    expect(text).toContain("You’d like it before 15 February.");
+    expect(text).not.toMatch(/^- .*photos/im);
+    expect(text).not.toContain("settle");
   });
   it("asks about two different dates instead of choosing one", () => {
     const text = reply("Need home and contact pages. Finish before 15 February. Must be live by 1 February.");
-    expect(text).not.toContain("You would like it");
+    expect(text).not.toContain("You’d like it");
   });
 });
