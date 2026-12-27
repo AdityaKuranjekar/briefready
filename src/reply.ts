@@ -222,7 +222,8 @@ function renderChecklist(brief: Brief, format: Format): string {
       continue;
     }
     const work = included(item, text);
-    if (work === undefined) pending.push("- " + text(item.title));
+    if (item.type === "deadline" && work !== undefined) dates.push("- " + work);
+    else if (work === undefined) pending.push("- " + text(item.title));
     else lines.push((format === "markdown" ? "- [ ] " : "[ ] ") + work);
   }
   if (pending.length) {
