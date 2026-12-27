@@ -8,9 +8,9 @@ const start = () => buildBrief(message, extractWithRules(message));
 const place = (brief: ReturnType<typeof start>, type: string) => brief.items.find((item) => item.type === type)?.place;
 
 describe("answers", () => {
-  test("an answer moves its item, and the date that depended on it", () => {
+  test("an answer moves its item, and a stated date is clear as a wish from the start", () => {
     const before = start();
-    expect([place(before, "ordering"), place(before, "deadline")]).toEqual(["waiting", "waiting"]);
+    expect([place(before, "ordering"), place(before, "deadline")]).toEqual(["waiting", "clear"]);
     const after = answerDecision(before, "ordering.how", "Message on WhatsApp");
     expect([place(after, "ordering"), place(after, "deadline"), place(after, "style")]).toEqual(["clear", "clear", "waiting"]);
     expect(after.questions.map(({ id }) => id)).not.toContain("ordering.how");

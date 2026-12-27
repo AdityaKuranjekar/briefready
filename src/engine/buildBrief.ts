@@ -100,16 +100,13 @@ function decisionIds(type: ItemType): string[] {
 }
 
 function finalize(brief: Brief, inputItems: Item[]): Brief {
-  const highRework = new Set(DECISIONS.filter(({ rework }) => rework === 3).map(({ id }) => id));
-  const blockers = inputItems.filter((item) => !item.condition && item.openDecisions.some((id) => highRework.has(id)));
   const items = inputItems.map((item): Item => {
     if (item.condition) return { ...item, place: "clear-if", reason: "This item depends on your condition." };
     if (item.label === "missing" && (!item.answers?.length || item.openDecisions.length)) return { ...item, place: "waiting", reason: "The client request provides no evidence for this item." };
     if (item.label !== "confirmed" && (!item.answers?.length || item.openDecisions.length)) return { ...item, place: "waiting" };
     if (item.openDecisions.length) return { ...item, place: "waiting", reason: "This item still needs a decision." };
-    if (item.type === "deadline" && blockers.length) {
-      return { ...item, place: "waiting", reason: `The date is stated, but it depends on work that is still open: ${blockers.map(({ title }) => title).join(", ")}.` };
-    }
+    // A stated date is clear as the client's wish. The reply repeats it as a wish and never agrees to it.
+    if (item.type === "deadline") return { ...item, place: "clear", reason: "Their wish, not your promise. You confirm the date with the price." };
     return { ...item, place: "clear", reason: item.answers?.length ? "The client's answer settles this item."
       : "The client request settles every decision for this item." };
   });

@@ -33,7 +33,7 @@ const scenarios: Scenario[] = [
       ["pages", "Home, menu and contact page", "clear", ["Home, menu and contact page"]],
       ["ordering", "Online orders", "waiting", ["online orders"]],
       ["content", "Photos and menu text from the client", "clear", ["We'll send the photos and the menu text"]],
-      ["deadline", "Finish before 15 February", "waiting", ["before 15 February"]],
+      ["deadline", "Finish before 15 February", "clear", ["before 15 February"]],
     ],
     reply: [
       understood("home, menu and contact page"),
@@ -152,7 +152,7 @@ const scenarios: Scenario[] = [
       ["approval", "My manager will give final approval", "clear", ["My manager will give final approval"]],
     ],
     reply: [
-      include, "- Home, about and contact pages", "- Orders on WhatsApp",
+      include, "- A website with home, about and contact pages", "- Orders on WhatsApp",
       "", "You’ll send the photos and menu text.",
       "You’d like it before 15 February. I’ll confirm the date along with the price.",
     ],

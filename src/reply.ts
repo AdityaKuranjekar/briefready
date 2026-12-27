@@ -121,7 +121,9 @@ function renderReply(brief: Brief, format: Format): string {
   const promisedTitles = new Set<string>();
   for (const item of brief.items) {
     if (notWork.has(item.type)) continue;
-    const work = included(item, text, clientFacingTitle(item.title));
+    const title = clientFacingTitle(item.title);
+    const asSite = item.type === "pages" && /\bwebsite\b/i.test(brief.source) && !/\b(?:web)?site\b/i.test(title);
+    const work = included(item, text, asSite ? "A website with " + lowerFirst(title) : title);
     if (work === undefined) continue;
     if (suppliedByClient(item)) {
       theirs.add(text(item.origin === "client" && item.evidence.length ? thingsSent(item.title) : "the text and photos"));

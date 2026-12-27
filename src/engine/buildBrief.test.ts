@@ -97,16 +97,15 @@ test("keeps same-type points with distinct evidence and ranks the questions by r
   expect(brief.laterQuestions.map(({ id }) => id)).toEqual(["content.who", "logo.exists", "logo.use", "deadline.date", "approval.who"]);
 });
 
-test("blocks a settled deadline while high-rework decisions are open and restores it after removal", () => {
+test("keeps a stated date clear, as a wish, while other work is open", () => {
   const brief = buildBrief("Due on 5 June. An app. A logo.", [
     point("deadline", "Due on 5 June", "deadline.date"), point("app", "An app"), point("logo", "A logo"),
   ]);
-  expect(item(brief, "deadline")).toMatchObject({ label: "confirmed", place: "waiting", openDecisions: [] });
+  expect(item(brief, "deadline")).toMatchObject({ label: "confirmed", place: "clear", reason: "Their wish, not your promise. You confirm the date with the price." });
   const updated = removeItem(brief, item(brief, "app").id);
   expect(item(updated, "deadline").place).toBe("clear");
   expect(questionIds(updated)).not.toContain("app.platform");
   expect(updated.unused.map(({ quote }) => quote)).toContain("An app.");
-  expect(item(brief, "deadline").place).toBe("waiting");
 });
 
 test("dropping an open decision on edit refreshes the question and deadline placement", () => {

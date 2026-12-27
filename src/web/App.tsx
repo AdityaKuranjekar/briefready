@@ -98,7 +98,7 @@ function ItemRow({ item, selected, select, dispatch, requestFocus, children }: {
         : <p className="none">{item.origin === "user" ? "You added this." : "They didn’t mention it."}</p>}
       {item.answers?.map(({ decisionId, text }) => <p key={decisionId}>Their answer: <strong>{text}</strong></p>)}
       {item.condition && <p>Included only if <strong>{item.condition}</strong></p>}
-      {!settled && item.type === "deadline" && item.label === "confirmed" && <p>{item.reason}</p>}
+      {settled && item.type === "deadline" && item.origin === "client" && <p>{item.reason}</p>}
       {editing ? <form className="edit-form" onSubmit={save}>
         <label>{editing === "rename" ? "Item name" : "Include it only if…"}
           <input autoFocus name="value" defaultValue={editing === "rename" ? item.title : item.condition}
