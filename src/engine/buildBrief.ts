@@ -1,5 +1,5 @@
-import { ALWAYS_NEEDED, ANSWERS, DECISIONS, ONE_ITEM, SINGLE_VALUE, decisionsFor } from "./decisions";
-import { locateAll, locateQuote } from "./quote";
+import { ALWAYS_NEEDED, ANSWERS, DECISIONS, ONE_ITEM, PER_ITEM, SINGLE_VALUE, decisionsFor } from "./decisions";
+import { locateAll } from "./quote";
 import { checkSupport, clientDoesIt, overlaps, sentences } from "./support";
 import type { Brief, ExtractedPoint, Item, ItemType, RejectedPoint, Span } from "./types";
 
@@ -42,8 +42,63 @@ interface Candidate {
   doubted?: boolean;
 }
 
+/** "Send photos on WhatsApp" names a channel, not how to order. A channel counts only beside the order itself. */
+function answersTheWork(source: string, decisionId: string, evidence: Span): boolean {
+  if (decisionId !== "ordering.how" || /\b(?:form|cart|checkout)\b/iu.test(evidence.quote)) return true;
+  const ordering = /\b(?:order\w*|buy\w*|purchas\w*|shop\w*|mangwa\w*)\b/iu;
+  const sentence = sentences(source).find((part) => overlaps(part, evidence))!;
+  const own = sentence.quote.split(/;|\b(?:and|but|aur|lekin)\b/iu).find((part) => part.includes(evidence.quote)) ?? evidence.quote;
+  return ordering.test(own) || ordering.test(sentence.quote) && !/\b(?:photos?|pictures?|images?|content|logo|files?|bills?|invoices?)\b/iu.test(own);
+}
+
+/** Text and photos are separate work, so a promise to send one says nothing about the other. */
+function kinds(spans: Span[]): string[] {
+  const words = { photos: /photo|picture|image|tasveer/iu, text: /\b(?:text|copy(?:writing)?|matn)\b/iu, content: /content/iu };
+  return Object.entries(words).filter(([, word]) => spans.some(({ quote }) => word.test(quote))).map(([kind]) => kind);
+}
+
+function coversContent(group: Candidate[]): boolean {
+  const answers = group.filter(({ settled }) => settled.includes("content.who")).flatMap(({ evidence }) => evidence.slice(1));
+  if (answers.some((answer) => !kinds([answer]).length)) return true;
+  const given = kinds(answers);
+  const has = (kind: string) => given.includes(kind) || given.includes("content");
+  return kinds(group.flatMap(({ evidence }) => evidence)).every((kind) => kind === "content" ? has("text") : has(kind));
+}
+
+/** A count "per week" does not say how many weeks. */
+function openEnded(source: string, decisionId: string, evidence: Span): boolean {
+  if (decisionId !== "social.count" && decisionId !== "video.length") return false;
+  const sentence = sentences(source).find((part) => overlaps(part, evidence))!.quote;
+  return /\b(?:per|a|every|each)\s+(?:week|month|day)\b|\b(?:weekly|monthly|daily)\b|\bhar\s+(?:hafte|mahine|din)\b/iu.test(sentence) &&
+    !/\bfor\s+(?:\d+|one|two|three|four|five|six)\s+(?:days?|weeks?|months?)\b/iu.test(sentence);
+}
+
+/** A date that needs a question first: one not on the calendar, or the date of their event rather than of our work. */
+function dateDoubt(source: string, span: Span): string | undefined {
+  const sentence = sentences(source).find((part) => overlaps(part, span))!.quote;
+  if (/\b(?:our|the|my)\s+(?:event|wedding|function|festival|exhibition|conference)\s+is\s+(?:on|by)\b/iu.test(sentence)) {
+    return "This is the date of their event. They may need the work earlier.";
+  }
+  const month = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
+  const found = new RegExp(`\\b(?:(\\d{1,2})(?:st|nd|rd|th)?[\\s-]+${month}|${month}\\s+(\\d{1,2}))\\b`, "iu").exec(span.quote);
+  if (!found) return undefined;
+  const day = Number(found[1] ?? found[4]);
+  const index = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ").indexOf((found[2] ?? found[3])!.toLowerCase());
+  return day > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][index]! ? "That date is not on the calendar." : undefined;
+}
+
+/** "No UPI. Actually add UPI.": the same words twice, and the later request replaces the refusal. */
+function stated(source: string, quote: string): Span | null {
+  const all = locateAll(source, quote);
+  const first = all[0];
+  if (!first || checkSupport(source, first) !== "negated") return first ?? null;
+  const last = all[all.length - 1]!;
+  const asked = sentences(source).some((part) => overlaps(part, last) && /\b(?:add|need|want|actually|please|include|chahiye)\b/iu.test(part.quote));
+  return asked && checkSupport(source, last) === "ok" ? last : first;
+}
+
 function assess(source: string, point: ExtractedPoint): Candidate | RejectedPoint {
-  const span = locateQuote(source, point.quote);
+  const span = stated(source, point.quote);
   if (!span) return { point, reason: "quote-not-found" };
   const support = checkSupport(source, span);
   if (support === "negated") return { point, reason: "negated" };
@@ -56,18 +111,32 @@ function assess(source: string, point: ExtractedPoint): Candidate | RejectedPoin
   else if (onlyVague(span, vagueWords)) candidate.uncertainty = "The client used only vague words to describe this request.";
 
   candidate.doubted = support !== "ok";
+  const badDate = point.type === "deadline" ? dateDoubt(source, span) : undefined;
+  if (badDate) {
+    candidate.uncertainty = badDate;
+    candidate.doubted = true;
+    return candidate;
+  }
 
   const ids = new Set(decisionsFor(point.type).map(({ id }) => id));
   for (const answer of point.settles) {
     if (!ids.has(answer.decisionId)) continue;
-    const evidence = locateQuote(source, answer.quote);
-    if (evidence && ANSWERS[answer.decisionId]?.test(evidence.quote) && checkSupport(source, evidence) === "ok" && !onlyVague(evidence, vagueSpans(evidence))) {
+    const evidence = stated(source, answer.quote);
+    if (evidence && ANSWERS[answer.decisionId]?.test(evidence.quote) && checkSupport(source, evidence) === "ok" && !onlyVague(evidence, vagueSpans(evidence)) &&
+        answersTheWork(source, answer.decisionId, evidence) && !openEnded(source, answer.decisionId, evidence)) {
       candidate.settled.push(answer.decisionId);
       candidate.evidence.push(evidence);
     }
   }
   // "Files in SVG and PNG" or "2 rounds of changes" already says what the finished work is.
   if (point.type === "other" && support === "ok" && measured.test(span.quote) && !vagueWords.length) candidate.settled.push("other.done");
+  // "A logo for print" says where it will be used, even when the extractor only saw "a logo".
+  const sentence = sentences(source).find((part) => overlaps(part, span))!;
+  const use = point.type === "logo" && support === "ok" ? /\blogos?\s+(?:for|on)\s+(?:print|sign\s?boards?|banners?|packaging)\b/iu.exec(sentence.quote) : null;
+  if (use) {
+    candidate.settled.push("logo.use");
+    candidate.evidence.push({ start: sentence.start + use.index, end: sentence.start + use.index + use[0].length, quote: use[0] });
+  }
   return candidate;
 }
 
@@ -142,7 +211,8 @@ export function buildBrief(source: string, points: readonly ExtractedPoint[]): B
       label: doubt ? "unclear" : "confirmed", place: "waiting", origin: "client",
       evidence: uniqueSpans(group.flatMap(({ evidence }) => evidence)),
       vagueWords: uniqueSpans(group.flatMap(({ vagueWords }) => vagueWords)),
-      openDecisions: decisionIds(type).filter((id) => !group.some(({ settled }) => settled.includes(id))),
+      openDecisions: decisionIds(type).filter((id) => !group.some(({ settled }) => settled.includes(id)) ||
+        id === "content.who" && !coversContent(group)),
       reason: doubt ?? "The client request supports this item.",
     };
   });
@@ -231,7 +301,10 @@ export function suggestDecision(brief: Brief, decisionId: string, text: string |
 
 export function answerDecision(brief: Brief, decisionId: string, text: string): Brief {
   if (!settlesDecision(decisionId, text)) return brief;
-  return finalize(withoutSuggestion(brief, decisionId), brief.items.map((item) => item.openDecisions.includes(decisionId) ? {
+  const open = brief.items.filter((item) => item.openDecisions.includes(decisionId));
+  // The question sits under the first of these items on screen, so that is the one being answered.
+  const answered = new Set(open.filter((item) => !PER_ITEM.includes(item.type) || item === open[0]).map(({ id }) => id));
+  return finalize(withoutSuggestion(brief, decisionId), brief.items.map((item) => answered.has(item.id) ? {
     ...item,
     openDecisions: item.openDecisions.filter((id) => id !== decisionId),
     answers: [...(item.answers ?? []), { decisionId, text: text.trim() }],

@@ -59,15 +59,21 @@ function applyAnswer(brief: Brief, { id, value, mine }: AnswerEdit): Brief {
   return answerDecision(brief, id, value);
 }
 
+/** An answer that settled one item while the same question waits on another is spent, not "too open". */
+function spent(before: Brief, after: Brief, id: string): boolean {
+  return after !== before && [...after.questions, ...after.laterQuestions].some((question) => question.id === id);
+}
+
 function openDraft(draft: Draft): State {
   let brief = draft.points === null ? null : buildBrief(draft.message, draft.points);
   const answers: State["answers"] = {};
   if (brief) {
     for (const edit of draft.edits) {
       if (edit.type === "answer") {
-        if (edit.mine) delete answers[edit.id];
+        const next = applyAnswer(brief, edit);
+        if (edit.mine || spent(brief, next, edit.id)) delete answers[edit.id];
         else answers[edit.id] = edit.value;
-        brief = applyAnswer(brief, edit);
+        brief = next;
       }
       else brief = applyItemEdit(brief, edit);
     }
@@ -115,7 +121,7 @@ export function reducer(state: State, action: Action): State {
           ...state,
           brief: next,
           draft: { ...draft, edits: [...draft.edits, action] },
-          answers: action.mine ? otherAnswers : { ...state.answers, [action.id]: action.value },
+          answers: action.mine || (action.value !== null && spent(brief, next, action.id)) ? otherAnswers : { ...state.answers, [action.id]: action.value },
           notice: action.mine ? "Saved as your suggestion. It stays open until they agree."
             : action.value === null ? "Marked as not sure. It stays open."
             : next === brief ? "That answer is still open, so nothing moved. Ask for something more exact."

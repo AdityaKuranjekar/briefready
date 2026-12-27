@@ -33,7 +33,7 @@ export const ANSWERS: Record<string, RegExp> = {
   "pages.list": /\bpages?\b|\b(?:home|about|contact|menu|gallery|landing|services)\b/iu,
   "ordering.how": /\b(?:whats\s?app|form|cart|checkout|phone|call|dm|instagram)\b/iu,
   "payments.how": /\b(?:upi|cards?|razorpay|stripe|paypal|cash|cod|delivery|online|gateway|g\s?pay|paytm|bank)\b/iu,
-  "booking.how": /\b(?:confirm\w*|instant\w*|calendar|manual\w*|call|whats\s?app|approve\w*|calendly)\b/iu,
+  "booking.how": /\b(?:confirm\w*|instant\w*|calendar|manual\w*|call|whats\s?app|approve\w*|calendly|auto(?:matic\w*)?)\b/iu,
   "form.fields": /\b(?:name|e-?mail|phone|message|address|fields?)\b/iu,
   "content.who": /\b(?:send|provide|give|write|supply|share|ready|have|denge|dunga|dungi|bhej\w*|create|shoot|likh\w*)\b/iu,
   "style.reference": /https?:|www\.|\.(?:com|in|co|org|net)\b|\b[Ll]ike\s+[A-Z]/u,
@@ -45,9 +45,11 @@ export const ANSWERS: Record<string, RegExp> = {
   "hosting.who": /\b(?:domain|hosting|server)\b/iu,
   "app.platform": /\b(?:android|ios|iphone|ipad|web|play\s?store|app\s?store)\b/iu,
   "video.length": /\d/u,
-  "social.count": /\d/u,
+  "social.count": /\d|(?<!\b(?:we|i)\s)\b(?:one|two|three|four|five|six|ek|do|teen)\s+(?:[\w-]+\s+){0,2}posts?\b/iu,
 };
 /** One item each per project: a passing mention ("a website") joins the detailed one ("home and menu page"). */
 export const ONE_ITEM: ItemType[] = ["pages", "ordering", "payments", "booking", "content", "style", "logo", "approval", "hosting", "app"];
+/** A project can have several of these, each a separate job, so one answer settles one of them. */
+export const PER_ITEM: ItemType[] = ["form", "video", "social", "other"];
 /** A project has one of these, so two different ones are a contradiction to ask about. */
 export const SINGLE_VALUE: ItemType[] = ["deadline", "budget"];
