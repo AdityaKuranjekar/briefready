@@ -49,5 +49,7 @@ export const ANSWERS: Record<string, RegExp> = {
 };
 /** One item each per project: a passing mention ("a website") joins the detailed one ("home and menu page"). */
 export const ONE_ITEM: ItemType[] = ["pages", "ordering", "payments", "booking", "content", "style", "logo", "approval", "hosting", "app"];
+/** A project can have several of these, each a separate job, so one answer settles one of them. */
+export const PER_ITEM: ItemType[] = ["form", "video", "social", "other"];
 /** A project has one of these, so two different ones are a contradiction to ask about. */
 export const SINGLE_VALUE: ItemType[] = ["deadline", "budget"];

@@ -1,4 +1,4 @@
-import { ALWAYS_NEEDED, ANSWERS, DECISIONS, ONE_ITEM, SINGLE_VALUE, decisionsFor } from "./decisions";
+import { ALWAYS_NEEDED, ANSWERS, DECISIONS, ONE_ITEM, PER_ITEM, SINGLE_VALUE, decisionsFor } from "./decisions";
 import { locateAll, locateQuote } from "./quote";
 import { checkSupport, clientDoesIt, overlaps, sentences } from "./support";
 import type { Brief, ExtractedPoint, Item, ItemType, RejectedPoint, Span } from "./types";
@@ -231,7 +231,10 @@ export function suggestDecision(brief: Brief, decisionId: string, text: string |
 
 export function answerDecision(brief: Brief, decisionId: string, text: string): Brief {
   if (!settlesDecision(decisionId, text)) return brief;
-  return finalize(withoutSuggestion(brief, decisionId), brief.items.map((item) => item.openDecisions.includes(decisionId) ? {
+  const open = brief.items.filter((item) => item.openDecisions.includes(decisionId));
+  // The question sits under the first of these items on screen, so that is the one being answered.
+  const answered = new Set(open.filter((item) => !PER_ITEM.includes(item.type) || item === open[0]).map(({ id }) => id));
+  return finalize(withoutSuggestion(brief, decisionId), brief.items.map((item) => answered.has(item.id) ? {
     ...item,
     openDecisions: item.openDecisions.filter((id) => id !== decisionId),
     answers: [...(item.answers ?? []), { decisionId, text: text.trim() }],

@@ -110,7 +110,8 @@ function edits(source: string, points: ExtractedPoint[], seed: number) {
   if (question) {
     const value = next(4) ? question.options[0] ?? "15 February, 3 days, 5000" : "not sure";
     state = reducer(state, { type: "answer", id: question.id, value });
-    if (!state.brief || state.answers[question.id] !== value) throw new Error("answer was lost");
+    const saved = state.draft.edits.at(-1);
+    if (!state.brief || saved?.type !== "answer" || saved.value !== value) throw new Error("answer was lost");
     check(state.brief);
   }
   if (item) {
