@@ -1,4 +1,4 @@
-import { ALWAYS_NEEDED, ANSWERS, DECISIONS, SINGLE_VALUE, decisionsFor } from "./decisions";
+import { ALWAYS_NEEDED, ANSWERS, DECISIONS, ONE_ITEM, SINGLE_VALUE, decisionsFor } from "./decisions";
 import { locateAll, locateQuote } from "./quote";
 import { checkSupport, overlaps, sentences } from "./support";
 import type { Brief, ExtractedPoint, Item, ItemType, RejectedPoint, Span } from "./types";
@@ -35,6 +35,8 @@ interface Candidate {
   vagueWords: Span[];
   settled: string[];
   uncertainty?: string;
+  /** The client hedged or corrected this, as opposed to only using vague words. */
+  doubted?: boolean;
 }
 
 function assess(source: string, point: ExtractedPoint): Candidate | RejectedPoint {
@@ -48,6 +50,8 @@ function assess(source: string, point: ExtractedPoint): Candidate | RejectedPoin
   if (support === "corrected") candidate.uncertainty = "The client later corrected this request.";
   else if (support === "hedged") candidate.uncertainty = "The client expressed uncertainty about this request.";
   else if (onlyVague(span, vagueWords)) candidate.uncertainty = "The client used only vague words to describe this request.";
+
+  candidate.doubted = support !== "ok";
 
   const ids = new Set(decisionsFor(point.type).map(({ id }) => id));
   for (const answer of point.settles) {
@@ -65,7 +69,7 @@ function merge(candidates: Candidate[]): [Candidate, ...Candidate[]][] {
   const groups: [Candidate, ...Candidate[]][] = [];
   for (const candidate of candidates) {
     const matching = groups.filter((group) => group.some(({ point, span }) =>
-      point.type === candidate.point.type && overlaps(span, candidate.span)));
+      point.type === candidate.point.type && (ONE_ITEM.includes(point.type) || overlaps(span, candidate.span))));
     const first = matching[0];
     if (!first) {
       groups.push([candidate]);
@@ -125,15 +129,17 @@ export function buildBrief(source: string, points: readonly ExtractedPoint[]): B
 
   const items = merge(candidates).map((group, index): Item => {
     const [first] = group;
-    const best = group.find(({ uncertainty }) => !uncertainty) ?? first;
+    // The mention that settles most is the most useful title. A doubt anywhere keeps the whole item open.
+    const best = [...group].sort((a, b) => Number(!!a.uncertainty) - Number(!!b.uncertainty) || b.settled.length - a.settled.length)[0]!;
+    const doubt = group.find(({ doubted }) => doubted)?.uncertainty ?? best.uncertainty;
     const { type } = first.point;
     return {
-      id: `client-${index + 1}`, type, title: first.point.title,
-      label: best.uncertainty ? "unclear" : "confirmed", place: "waiting", origin: "client",
+      id: `client-${index + 1}`, type, title: best.point.title,
+      label: doubt ? "unclear" : "confirmed", place: "waiting", origin: "client",
       evidence: uniqueSpans(group.flatMap(({ evidence }) => evidence)),
       vagueWords: uniqueSpans(group.flatMap(({ vagueWords }) => vagueWords)),
       openDecisions: decisionIds(type).filter((id) => !group.some(({ settled }) => settled.includes(id))),
-      reason: best.uncertainty ?? "The client request supports this item.",
+      reason: doubt ?? "The client request supports this item.",
     };
   });
 

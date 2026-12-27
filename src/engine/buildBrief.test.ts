@@ -88,11 +88,11 @@ test("deduplicates overlapping points transitively and combines their answers", 
 });
 
 test("keeps same-type points with distinct evidence and ranks the questions by reach and table order", () => {
-  const brief = buildBrief("One page. Cart. WhatsApp orders. Bank transfer. Logo.", [
-    point("pages", "One page"), point("ordering", "Cart"), point("ordering", "WhatsApp orders"),
+  const brief = buildBrief("One page. Launch video. Event video. Bank transfer. Logo.", [
+    point("pages", "One page"), point("video", "Launch video"), point("video", "Event video"),
     point("payments", "Bank transfer"), point("logo", "Logo"),
   ]);
-  expect(brief.questions.map(({ id }) => id)).toEqual(["ordering.how", "pages.list", "payments.how"]);
+  expect(brief.questions.map(({ id }) => id)).toEqual(["video.length", "pages.list", "payments.how"]);
   expect(brief.questions[0]?.itemIds).toHaveLength(2);
   expect(brief.laterQuestions.map(({ id }) => id)).toEqual(["content.who", "logo.exists", "deadline.date", "approval.who"]);
 });
@@ -133,7 +133,7 @@ test("adds and edits user items with no client evidence and recomputes decisions
   const brief = buildBrief("The client shared an idea.", []);
   const added = addUserItem(brief, { type: "app", title: "Mobile app" });
   const userItem = item(added, "app");
-  expect(userItem).toMatchObject({ origin: "user", evidence: [], label: "unclear", openDecisions: ["app.platform"] });
+  expect(userItem).toMatchObject({ origin: "user", evidence: [], label: "unclear", openDecisions: ["app.platform", "app.features"] });
   const edited = editItem(added, userItem.id, { type: "form", title: "Contact form" });
   expect(item(edited, "form")).toMatchObject({ id: userItem.id, title: "Contact form", openDecisions: ["form.fields"] });
   expect(questionIds(edited)).not.toContain("app.platform");

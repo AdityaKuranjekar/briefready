@@ -22,6 +22,8 @@ describe("never clear", () => {
     ["a list under one no", "We don't need a blog, shop, orders on WhatsApp", [order()]],
     ["an unrelated answer", "We run a small bakery and want online orders.", [point("ordering", "online orders", "ordering.how", "small bakery")]],
     ["an unknown kind of work", "We want a loyalty scheme.", [point("other", "loyalty scheme", "other.done")]],
+    ["an app with no features named", "We need an Android app.", [point("app", "Android app", "app.platform")]],
+    ["a doubt in a second mention", "We want orders on WhatsApp. Maybe orders through a cart.", [order(), order("orders through a cart")]],
     ["two different dates", "Need it by 10 January. It must be live by 20 February.", [point("deadline", "by 10 January", "deadline.date"), point("deadline", "by 20 February", "deadline.date")]],
   ])("%s", (_name, source, points) => {
     expect(buildBrief(source, points).items.filter(({ place }) => place === "clear")).toEqual([]);
@@ -49,4 +51,9 @@ test("a contradiction shows both quotes and asks", () => {
   expect(budgets[0]!.reason).toContain("20000");
   expect(budgets[0]!.reason).toContain("50000");
   expect([...brief.questions, ...brief.laterQuestions].map(({ id }) => id)).toContain("budget.range");
+});
+
+test("a passing mention joins the detailed one", () => {
+  const brief = buildBrief("Need a website. Home and menu page.", [{ type: "pages", title: "website", quote: "a website", settles: [] }, point("pages", "Home and menu page", "pages.list")]);
+  expect(brief.items.filter(({ type }) => type === "pages").map(({ title, place }) => [title, place])).toEqual([["Home and menu page", "clear"]]);
 });

@@ -16,6 +16,7 @@ export const DECISIONS: Decision[] = [
   { id: "approval.who", type: "approval", question: "Who gives the final yes?", why: "So we both know when it is finished.", options: ["I do", "I decide with others"], rework: 2 },
   { id: "hosting.who", type: "hosting", question: "Do you already have a domain and hosting?", why: "Someone has to set it up and pay for it.", options: ["Yes, both", "Only a domain", "Neither"], rework: 1 },
   { id: "app.platform", type: "app", question: "Where should the app run?", why: "Each platform adds work.", options: ["Android", "iPhone", "Both", "Web only"], rework: 3 },
+  { id: "app.features", type: "app", question: "What should people be able to do in the app?", why: "The list of actions sets most of the work.", options: [], rework: 3 },
   { id: "video.length", type: "video", question: "How many videos, and how long is each?", why: "Length and count set the editing time.", options: [], rework: 3 },
   { id: "social.count", type: "social", question: "How many posts, and for which platforms?", why: "The count sets the work.", options: [], rework: 2 },
   { id: "other.done", type: "other", question: "What would the finished work look like?", why: "It tells us when this part is done.", options: [], rework: 2 },
@@ -25,7 +26,8 @@ export const decisionsFor = (type: ItemType) => DECISIONS.filter((d) => d.type =
 export const ALWAYS_NEEDED: ItemType[] = ["content", "deadline", "approval"];
 
 /** What an answer to each decision must contain. A quote that does not fit is ignored, so a model cannot settle
- *  "How should customers order?" with an unrelated phrase. "other" has no pattern on purpose: it always waits. */
+ *  "How should customers order?" with an unrelated phrase. "other" and "app.features" have no pattern on purpose:
+ *  a quote cannot prove that list is complete, so a person must settle it. */
 export const ANSWERS: Record<string, RegExp> = {
   "pages.list": /\bpages?\b|\b(?:home|about|contact|menu|gallery|landing|services)\b/iu,
   "ordering.how": /\b(?:whats\s?app|form|cart|checkout|phone|call|dm|instagram)\b/iu,
@@ -43,5 +45,7 @@ export const ANSWERS: Record<string, RegExp> = {
   "video.length": /\d/u,
   "social.count": /\d/u,
 };
+/** One item each per project: a passing mention ("a website") joins the detailed one ("home and menu page"). */
+export const ONE_ITEM: ItemType[] = ["pages", "ordering", "payments", "booking", "content", "style", "logo", "approval", "hosting", "app"];
 /** A project has one of these, so two different ones are a contradiction to ask about. */
 export const SINGLE_VALUE: ItemType[] = ["deadline", "budget"];
