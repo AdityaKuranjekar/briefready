@@ -7,6 +7,9 @@ function markdown(value: string): string {
   return value.replace(/\s*[\r\n]+\s*/g, " ").replace(/[\\\x60*_{}\[\]<>()#+.!|~>&-]/g, "\\$&");
 }
 
+/** Facts about the project, not work to promise: "I can include: Budget 5000" would read as agreeing to a price. */
+const notWork = new Set<Item["type"]>(["budget", "approval"]);
+
 const plain: Text = (value) => value;
 const groupNames: Record<Label, string> = {
   confirmed: "Confirmed",
@@ -18,11 +21,11 @@ function conditionFor(item: Item): string | undefined {
   return item.condition?.trim() || undefined;
 }
 
-function included(item: Item, text: Text): string | undefined {
-  if (item.place === "clear") return text(item.title);
+function included(item: Item, text: Text, title = item.title): string | undefined {
+  if (item.place === "clear") return text(title);
   const condition = conditionFor(item);
   if (item.place === "clear-if" && condition) {
-    return text(item.title) + " — Included as " + text(condition) + "; anything else quoted separately";
+    return text(title) + " — Included as " + text(condition) + "; anything else quoted separately";
   }
   return undefined;
 }
@@ -31,19 +34,67 @@ function section(title: string, format: Format): string {
   return format === "markdown" ? "## " + title : title;
 }
 
+function sentenceList(values: string[]): string {
+  if (values.length < 2) return values.join("");
+  return values.slice(0, -1).join(", ") + " and " + values[values.length - 1];
+}
+
+function clientFacingTitle(title: string): string {
+  return title.replace(/^(?:I|we)\b/i, "You").replace(/^(?:my|our)\b/i, "Your");
+}
+
+function pendingTitle({ title, type }: Item): string {
+  if (type === "style" && /^(?:modern|simple|clean|professional|minimal|sleek|elegant|basic)$/i.test(title)) {
+    return title.toLowerCase() + " styling";
+  }
+  if (type === "deadline") {
+    if (/^(?:quickly|soon|asap|urgent(?:ly)?|jaldi)$/i.test(title)) return "a quick turnaround";
+    if (/^Finish\b/.test(title)) return title.replace(/^Finish\b/, "delivery");
+  }
+  title = clientFacingTitle(title);
+  if (/^[A-Z][A-Z]|^(?:Android|iPhone|iOS|WhatsApp|Instagram|Facebook|LinkedIn|TikTok|PayPal|Razorpay|Stripe)\b/.test(title)) {
+    return title;
+  }
+  return title.charAt(0).toLowerCase() + title.slice(1);
+}
+
 function renderReply(brief: Brief, format: Format): string {
   const text = format === "markdown" ? markdown : plain;
-  const promised = brief.items.flatMap((item) => included(item, text) ?? []);
-  const pending = brief.items.filter((item) => included(item, text) === undefined);
-  const lines = ["Thanks for sharing your project request.", "", section("Included", format)];
-  lines.push(...(promised.length ? promised.map((item) => "- " + item) : ["Nothing to confirm yet."]));
-  if (pending.length) {
-    lines.push("", "Not included yet: " + pending.map((item) => text(item.title)).join(", "));
+  const promised = new Set<string>();
+  const promisedTitles = new Set<string>();
+  for (const item of brief.items) {
+    if (item.label === "missing" || notWork.has(item.type)) continue;
+    const work = included(item, text, clientFacingTitle(item.title));
+    if (work === undefined) continue;
+    promised.add(work);
+    promisedTitles.add(item.title.trim().toLowerCase());
   }
-  if (brief.questions.length) {
-    lines.push("", section("Questions", format));
-    brief.questions.slice(0, 3).forEach((question, index) => {
-      const options = question.options.length ? " [" + question.options.map(text).join(" / ") + "]" : "";
+
+  // The brief keeps corrected evidence. The reply only asks about decisions that still affect the work.
+  const resolvedTypes = new Set(brief.items.filter((item) =>
+    item.label === "confirmed" && item.openDecisions.length === 0,
+  ).map(({ type }) => type));
+  const superseded = new Set(brief.items.filter((item) =>
+    resolvedTypes.has(item.type) && item.reason === "The client later corrected this request.",
+  ).map(({ id }) => id));
+  const pending = new Set(brief.items.filter((item) =>
+    item.label !== "missing" && !notWork.has(item.type) && !superseded.has(item.id) &&
+    !promisedTitles.has(item.title.trim().toLowerCase()),
+  ).map(pendingTitle));
+
+  const lines = promised.size
+    ? ["Thanks for your message! From what you wrote, I can include:", ...[...promised.values()].map((item) => "- " + item)]
+    : ["Thanks for your message! I want to be sure I understand before I give you a price."];
+  if (pending.size) lines.push("", "Not included yet: " + sentenceList([...pending].map(text)) + ".");
+
+  const questions = [...brief.questions, ...brief.laterQuestions]
+    .filter((question) => question.itemIds.some((id) => !superseded.has(id)))
+    .slice(0, Math.min(brief.questions.length, 3));
+  if (questions.length) {
+    const count = ["", "one quick question", "two quick questions", "three quick questions"][questions.length];
+    lines.push("", "To give you a price and a date, " + count + ":");
+    questions.forEach((question, index) => {
+      const options = question.options.length ? " (" + [...question.options.map(text), "something else", "not sure"].join(" / ") + ")" : "";
       lines.push((index + 1) + ". " + text(question.question) + options);
     });
   }
@@ -84,6 +135,7 @@ function renderChecklist(brief: Brief, format: Format): string {
   const lines: string[] = [];
   const pending: string[] = [];
   for (const item of brief.items) {
+    if (item.type === "budget") continue;
     const work = included(item, text);
     if (work === undefined) pending.push("- " + text(item.title));
     else lines.push((format === "markdown" ? "- [ ] " : "[ ] ") + work);

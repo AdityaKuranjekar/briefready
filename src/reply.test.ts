@@ -53,10 +53,10 @@ describe("reply formats", () => {
   it("thanks the client and describes what is included and pending", () => {
     const reply = replyText(fixture());
     expect(reply).toMatch(/^Thanks/);
-    expect(reply).toContain("Included\n- Home and menu pages");
+    expect(reply).toContain("From what you wrote, I can include:\n- Home and menu pages");
     expect(reply).toContain("Included as client-supplied photos only; anything else quoted separately");
-    expect(reply).toContain("Not included yet: Online orders, Delivery date");
-    expect(reply).toContain("1. How should customers order? [WhatsApp / Order form]");
+    expect(reply).toContain("Not included yet: online orders.");
+    expect(reply).toContain("1. How should customers order? (WhatsApp / Order form / something else / not sure)");
     expect(reply).not.toContain("What date do you need it by?");
   });
 
@@ -67,6 +67,12 @@ describe("reply formats", () => {
     expect(reply).toMatch(/1\. How should customers order\?\n/);
     expect(reply).toMatch(/3\. How should customers order\?/);
     expect(reply).not.toMatch(/4\. /);
+  });
+
+  it("keeps the same title out of pending when it is already included", () => {
+    const brief = fixture();
+    brief.items.push(item({ id: "duplicate", title: "home and menu pages", place: "waiting" }));
+    expect(replyText(brief)).toContain("Not included yet: online orders.");
   });
 
   it("groups the brief and includes the evidence, conditions and decision questions", () => {
@@ -103,7 +109,7 @@ describe("reply formats", () => {
 
   it("renders headings, lists and interactive Markdown task syntax", () => {
     const brief = fixture();
-    expect(replyMarkdown(brief)).toContain("## Included\n- Home and menu pages");
+    expect(replyMarkdown(brief)).toContain("From what you wrote, I can include:\n- Home and menu pages");
     expect(briefMarkdown(brief)).toContain("## Missing\n- Delivery date");
     expect(checklistMarkdown(brief)).toContain("- [ ] Home and menu pages");
     expect(checklistMarkdown(brief)).toContain("## Not started until answered\n- Online orders");
@@ -130,14 +136,14 @@ describe("reply formats", () => {
   it("treats a clear-if item with a blank condition as pending", () => {
     const brief = fixture();
     brief.items = [item({ place: "clear-if", condition: " " })];
-    expect(replyText(brief)).toContain("Not included yet: Home and menu pages");
+    expect(replyText(brief)).toContain("Not included yet: home and menu pages.");
     expect(checklistText(brief)).toBe("Not started until answered\n- Home and menu pages");
   });
 
   it("handles an empty brief in all formats", () => {
     const brief: Brief = { source: "", items: [], questions: [], laterQuestions: [], unused: [], rejected: [] };
-    expect(replyText(brief)).toContain("Nothing to confirm yet.");
-    expect(replyMarkdown(brief)).not.toContain("Questions");
+    expect(replyText(brief)).toBe("Thanks for your message! I want to be sure I understand before I give you a price.");
+    expect(replyMarkdown(brief)).not.toContain("quick question");
     expect(briefText(brief)).toBe("Confirmed\nNone.\n\nUnclear\nNone.\n\nMissing\nNone.");
     expect(briefMarkdown(brief)).toContain("## Confirmed");
     expect(checklistText(brief)).toBe("");
