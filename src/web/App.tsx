@@ -44,7 +44,8 @@ function Letter({ source, items, selected, onSelect }: {
       const value = source.slice(start, end);
       const ids = [...new Set(evidence.filter((span) => span.start <= start && span.end >= end).map(({ id }) => id))];
       const active = ids.some((id) => selected.includes(id));
-      return ids.length ? <button key={start} type="button" className="quote" aria-pressed={active}
+      const vague = items.some((item) => item.vagueWords.some((word) => word.start <= start && word.end >= end));
+      return ids.length ? <button key={start} type="button" className={vague ? "quote vague" : "quote"} aria-pressed={active}
         onClick={() => onSelect(ids)}>{value}</button> : <span key={start}>{value}</span>;
     })}</p>
   </section>;
@@ -73,6 +74,7 @@ function ItemCard({ item, selected, select, dispatch, requestFocus }: {
     <p className="item-status">{status}</p>
     {item.evidence.length > 0 && <button className="evidence text-button" type="button" aria-pressed={selected}
       onClick={select}>{item.evidence.map(({ quote }) => `“${quote}”`).join(" · ")}</button>}
+    {item.answers?.map(({ decisionId, text }) => <p key={decisionId}><strong>Their answer:</strong> {text}</p>)}
     {item.condition && <p><strong>Include it if</strong> {item.condition}</p>}
     {editing ? <form className="edit-form" onSubmit={save}>
       <label>{editing === "rename" ? "Item name" : "Include it if…"}
@@ -119,7 +121,7 @@ function QuestionCard({ question, answer, dispatch }: {
           dispatch({ type: "answer", id: question.id, value });
         }}>{value}</button>)}
       <button ref={customButton} className="pill" type="button" aria-expanded={custom}
-        onClick={() => setCustom(!custom)}>Something else</button>
+        onClick={() => setCustom(!custom)}>{question.options.length ? "Something else" : "Type their answer"}</button>
       <button className="pill" type="button" aria-pressed={answer === null} onClick={() => {
         setCustom(false);
         dispatch({ type: "answer", id: question.id, value: null });
@@ -129,9 +131,8 @@ function QuestionCard({ question, answer, dispatch }: {
       <label>Your answer<input autoFocus name="answer" required /></label>
       <button className="pill" type="submit">Save answer</button>
     </form>}
-    {answer !== undefined && <p><strong>{answer === null ? "Not sure" : "Answer noted"}</strong>
+    {answer !== undefined && <p><strong>{answer === null ? "Not sure, so it keeps waiting" : "Too open to settle this"}</strong>
       {answer !== null && <> · {answer}</>}</p>}
-    {typeof answer === "string" && <p className="fine">You can add this answer to your reply by hand.</p>}
   </li>;
 }
 
@@ -220,7 +221,7 @@ function Output({ brief, handReply, dispatch }: {
         </div></> : <><p>Your edits are saved here.</p>
           <button className="text-button" type="button" onClick={() => setReplace(true)}>Use the suggested reply</button></>}
       </div>}
-      <textarea ref={field} aria-label={tab === "Reply" ? "Your reply, editable" : tab} rows={10}
+      <textarea ref={field} aria-label={tab === "Reply" ? "Your reply, editable" : tab} rows={15}
         readOnly={tab !== "Reply"} value={value} onChange={(event) => {
           copyAttempt.current++;
           setCopy(null);
@@ -277,9 +278,9 @@ export function App() {
     reading.current = true;
     setBusy(true);
     try {
-      const points = await extractMessage(draft.message);
+      const { points, mode } = await extractMessage(draft.message);
       requestFocus("letter-title");
-      dispatch({ type: "read", source: draft.message, points });
+      dispatch({ type: "read", source: draft.message, points, mode });
     } catch {
       setError("The message could not be read. Try again.");
     } finally {
@@ -346,6 +347,7 @@ export function App() {
               {draft.message.length >= 5400 ? `${draft.message.length.toLocaleString("en-US")} / 6,000 characters` : "Up to 6,000 characters"}
               {tooLong && " · Shorten the message to continue."}
             </p>
+            <p className="fine">If AI is available, the text goes to Google Gemini. Phone numbers and email addresses are hidden first.</p>
             {error && <p id="message-error" className="error" role="alert">{error}</p>}
             <div className="actions">
               <button className="primary" type="submit" disabled={busy}>{busy ? "Reading…" : "Read the message"}</button>

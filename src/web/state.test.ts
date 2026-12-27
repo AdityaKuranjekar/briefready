@@ -4,27 +4,32 @@ import { MESSAGE_LIMIT, initialState, reducer, restoreDraft } from "./state";
 
 async function draftWithItems() {
   const source = "We need a home, menu and contact page, plus online orders.";
-  const points = await extractMessage(source);
+  const points = (await extractMessage(source)).points;
   return reducer(reducer(initialState(), { type: "message", value: source }), { type: "read", source, points });
 }
 
 describe("BriefReady state", () => {
-  it("records an answer and leaves placement to the engine", async () => {
+  it("moves an item across the line when it is answered, and back on undo", async () => {
     const state = await draftWithItems();
     const answered = reducer(state, { type: "answer", id: "ordering.how", value: "Order form" });
     expect(answered.answers["ordering.how"]).toBe("Order form");
-    expect(answered.brief).toBe(state.brief);
-    expect(answered.brief?.items.find(({ type }) => type === "ordering")?.place).toBe("waiting");
-    expect(reducer(answered, { type: "undo" }).answers).toEqual({});
+    expect(answered.brief?.items.find(({ type }) => type === "ordering")?.place).toBe("clear");
+    expect(answered.notice).toContain("Moved above the line");
+    const undone = reducer(answered, { type: "undo" });
+    expect(undone.answers).toEqual({});
+    expect(undone.brief).toEqual(state.brief);
+    expect(restoreDraft(JSON.stringify(answered.draft)).brief).toEqual(answered.brief);
   });
 
-  it("keeps an unsure item waiting and can restore the previous answer", async () => {
+  it("keeps an unsure or open-ended answer waiting", async () => {
     const state = await draftWithItems();
-    const answered = reducer(state, { type: "answer", id: "ordering.how", value: "Order form" });
-    const unsure = reducer(answered, { type: "answer", id: "ordering.how", value: null });
+    const open = reducer(state, { type: "answer", id: "ordering.how", value: "you decide" });
+    expect(open.brief).toEqual(state.brief);
+    expect(open.notice).toContain("nothing moved");
+    const unsure = reducer(open, { type: "answer", id: "ordering.how", value: null });
     expect(unsure.answers["ordering.how"]).toBeNull();
     expect(unsure.brief?.items.find(({ type }) => type === "ordering")?.place).toBe("waiting");
-    expect(reducer(unsure, { type: "undo" }).answers).toEqual(answered.answers);
+    expect(reducer(unsure, { type: "undo" }).answers).toEqual(open.answers);
   });
 
   it("renames and removes an item, then undoes the removal", async () => {

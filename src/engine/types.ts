@@ -26,6 +26,9 @@ export interface Decision {
   rework: 1 | 2 | 3;
 }
 
+/** The client's later answer, typed or tapped by the user. Always shown as an answer, never as a quote from the message. */
+export interface Answer { decisionId: string; text: string }
+
 export interface Item {
   id: string;
   type: ItemType;
@@ -36,6 +39,7 @@ export interface Item {
   evidence: Span[];
   vagueWords: Span[];
   openDecisions: string[];
+  answers?: Answer[];
   /** One plain sentence saying why the item is where it is. */
   reason: string;
   /** Set only by the user. Shown as "Your condition", never as confirmed. */

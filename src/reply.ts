@@ -21,8 +21,20 @@ function conditionFor(item: Item): string | undefined {
   return item.condition?.trim() || undefined;
 }
 
+/** Options are written in the client's voice; the reply is written in the user's. */
+const inReply: Record<string, string> = {
+  "I will send them": "you will send them", "Please make them": "I will make them",
+  "Yes, I will send it": "you will send it", "No, please design one": "I will design it",
+  "I confirm each one": "you confirm each one", "I do": "you decide", "I decide with others": "you decide with others",
+};
+
+function withAnswers(item: Item, title: string): string {
+  const answers = (item.answers ?? []).map(({ text }) => inReply[text] ?? text);
+  return answers.length ? title + ": " + answers.join("; ") : title;
+}
+
 function included(item: Item, text: Text, title = item.title): string | undefined {
-  if (item.place === "clear") return text(title);
+  if (item.place === "clear") return text(withAnswers(item, title));
   const condition = conditionFor(item);
   if (item.place === "clear-if" && condition) {
     return text(title) + " — Included as " + text(condition) + "; anything else quoted separately";
@@ -63,7 +75,7 @@ function renderReply(brief: Brief, format: Format): string {
   const promised = new Set<string>();
   const promisedTitles = new Set<string>();
   for (const item of brief.items) {
-    if (item.label === "missing" || notWork.has(item.type)) continue;
+    if (notWork.has(item.type)) continue;
     const work = included(item, text, clientFacingTitle(item.title));
     if (work === undefined) continue;
     promised.add(work);
@@ -102,6 +114,7 @@ function renderReply(brief: Brief, format: Format): string {
 }
 
 function displayLabel(item: Item): Label {
+  if (item.place === "clear" && item.answers?.length) return "confirmed";
   if (item.label === "confirmed" && (item.place !== "clear" || conditionFor(item))) return "unclear";
   return item.label;
 }
@@ -119,6 +132,7 @@ function renderBrief(brief: Brief, format: Format): string {
       lines.push("- " + text(item.title) + origin);
       if (!item.evidence.length) lines.push("  - No client quote.");
       for (const span of item.evidence) lines.push("  - “" + text(span.quote) + "”");
+      for (const answer of item.answers ?? []) lines.push("  - Client's answer: " + text(answer.text));
       const condition = conditionFor(item);
       if (condition) lines.push("  - Your condition: " + text(condition));
       for (const id of item.openDecisions) {

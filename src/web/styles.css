@@ -131,3 +131,7 @@ label { display: block; font-weight: 650; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Words too loose to act on: asked about, not guessed. */
+.quote.vague { background: none; text-decoration: underline wavy #b3261e 1.5px; text-underline-offset: 4px; }
+.quote.vague[aria-pressed="true"] { background: #ffe07a; }

@@ -98,13 +98,14 @@ function finalize(brief: Brief, inputItems: Item[]): Brief {
   const deadlineBlocked = inputItems.some((item) => item.openDecisions.some((id) => highRework.has(id)));
   const items = inputItems.map((item): Item => {
     if (item.condition) return { ...item, place: "clear-if", reason: "This item depends on your condition." };
-    if (item.label === "missing") return { ...item, place: "waiting", reason: "The client request provides no evidence for this item." };
-    if (item.label !== "confirmed") return { ...item, place: "waiting" };
+    if (item.label === "missing" && (!item.answers?.length || item.openDecisions.length)) return { ...item, place: "waiting", reason: "The client request provides no evidence for this item." };
+    if (item.label !== "confirmed" && (!item.answers?.length || item.openDecisions.length)) return { ...item, place: "waiting" };
     if (item.openDecisions.length) return { ...item, place: "waiting", reason: "This item still needs a decision." };
     if (item.type === "deadline" && deadlineBlocked) {
       return { ...item, place: "waiting", reason: "The deadline depends on an open decision about a deliverable." };
     }
-    return { ...item, place: "clear", reason: "The client request settles every decision for this item." };
+    return { ...item, place: "clear", reason: item.answers?.length ? "The client's answer settles this item."
+      : "The client request settles every decision for this item." };
   });
 
   // Stable sorting preserves table order when priority and item count tie.
@@ -178,6 +179,7 @@ export function editItem(brief: Brief, itemId: string, changes: ItemChanges): Br
       openDecisions: allowed.filter((id) => open.includes(id)) };
     const nextCondition = changes.condition === undefined ? condition : changes.condition?.trim();
     if (nextCondition) updated.condition = nextCondition;
+    if (typeChanged) delete updated.answers;
     if (typeChanged && updated.label !== "missing") {
       updated.label = "unclear";
       updated.reason = "The item type changed after the client request was assessed.";
@@ -189,6 +191,31 @@ export function editItem(brief: Brief, itemId: string, changes: ItemChanges): Br
     }
     return updated;
   }));
+}
+
+/** Decisions whose typed answer must contain a date or a number. */
+const NEEDS_VALUE = new Set(["deadline.date", "budget.range", "video.length", "social.count"]);
+const notAnAnswer = /^\W*(?:no|none|nope|nahi+n?|not\s+needed|don['’]?t\s+need\b.*|ok(?:ay)?|yes|sure|fine)\W*$|\b(?:not\s+sure|don['’]?t\s+know|no\s+idea|you\s+decide|up\s+to\s+you|your\s+call|whatever|anything|any|maybe|later|tbd|will\s+(?:tell|let)\s+you|dekhte|pata\s+nahi)\b/iu;
+
+/** Whether an answer settles a decision. A tapped option does. A typed "soon" or "you decide" does not. */
+export function settlesDecision(decisionId: string, text: string): boolean {
+  const decision = DECISIONS.find(({ id }) => id === decisionId);
+  const answer = text.trim();
+  if (!decision || !/[\p{L}\p{N}]/u.test(answer)) return false;
+  if (decision.options.includes(answer)) return true;
+  const span = { start: 0, end: answer.length, quote: answer };
+  if (notAnAnswer.test(answer) || onlyVague(span, vagueSpans(span)) || /\?\s*$/u.test(answer)) return false;
+  return !NEEDS_VALUE.has(decisionId) || Boolean(ANSWERS[decisionId]?.test(answer));
+}
+
+/** Record the client's answer. Items it settles cross the line; the label still describes the original message. */
+export function answerDecision(brief: Brief, decisionId: string, text: string): Brief {
+  if (!settlesDecision(decisionId, text)) return brief;
+  return finalize(brief, brief.items.map((item) => item.openDecisions.includes(decisionId) ? {
+    ...item,
+    openDecisions: item.openDecisions.filter((id) => id !== decisionId),
+    answers: [...(item.answers ?? []), { decisionId, text: text.trim() }],
+  } : item));
 }
 
 export function withCondition(brief: Brief, itemId: string, condition: string): Brief {

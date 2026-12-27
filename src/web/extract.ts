@@ -1,6 +1,8 @@
 import { extractWithRules } from "../extract/rules";
-import type { ExtractedPoint } from "../engine/types";
+import { extractSafely, type SafeExtractionResult } from "../extract/run";
+import { createServerExtractor } from "./api";
 
-export async function extractMessage(source: string): Promise<ExtractedPoint[]> {
-  return extractWithRules(source);
+/** Masks, asks the server, and falls back to the rules in this browser if anything goes wrong. */
+export function extractMessage(source: string): Promise<SafeExtractionResult> {
+  return extractSafely({ source, extractor: createServerExtractor(), rules: extractWithRules });
 }

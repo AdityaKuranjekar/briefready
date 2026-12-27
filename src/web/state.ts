@@ -1,4 +1,4 @@
-import { addUserItem, buildBrief, editItem, removeItem, withCondition } from "../engine/buildBrief";
+import { addUserItem, answerDecision, buildBrief, editItem, removeItem, withCondition } from "../engine/buildBrief";
 import { DECISIONS } from "../engine/decisions";
 import type { Brief, ExtractedPoint, ItemType } from "../engine/types";
 
@@ -31,7 +31,7 @@ export interface State {
 
 export type Action = Edit
   | { type: "message"; value: string }
-  | { type: "read"; source: string; points: ExtractedPoint[] }
+  | { type: "read"; source: string; points: ExtractedPoint[]; mode?: "ai" | "rules" }
   | { type: "reply"; value: string | null }
   | { type: "undo" }
   | { type: "new" };
@@ -50,7 +50,10 @@ function openDraft(draft: Draft): State {
   const answers: State["answers"] = {};
   if (brief) {
     for (const edit of draft.edits) {
-      if (edit.type === "answer") answers[edit.id] = edit.value;
+      if (edit.type === "answer") {
+        answers[edit.id] = edit.value;
+        if (edit.value !== null) brief = answerDecision(brief, edit.id, edit.value);
+      }
       else brief = applyItemEdit(brief, edit);
     }
   }
@@ -69,7 +72,8 @@ export function reducer(state: State, action: Action): State {
       return { ...state, draft: { ...draft, message: action.value } };
     case "read":
       if (brief || action.source !== draft.message || !action.source.trim() || action.source.length > MESSAGE_LIMIT) return state;
-      return { ...openDraft({ ...draft, points: action.points }), notice: "Your brief is ready to review." };
+      return { ...openDraft({ ...draft, points: action.points }), notice: action.mode === "ai" ? "Your brief is ready. AI read the message and our code checked every quote."
+        : "Your brief is ready. It was read by our own rules, without AI." };
     case "reply":
       return { ...state, draft: { ...draft, reply: action.value } };
     case "new":
@@ -80,12 +84,20 @@ export function reducer(state: State, action: Action): State {
       return { ...openDraft({ ...draft, edits: draft.edits.slice(0, -1) }), notice: "Last change undone." };
     case "answer":
       if (!brief?.questions.some(({ id }) => id === action.id) || action.value === "") return state;
-      return {
-        ...state,
-        draft: { ...draft, edits: [...draft.edits, action] },
-        answers: { ...state.answers, [action.id]: action.value },
-        notice: action.value === null ? "Marked as not sure." : "Answer noted.",
-      };
+      {
+        const next = action.value === null ? brief : answerDecision(brief, action.id, action.value);
+        const moved = next.items.filter((item) => item.place === "clear" &&
+          brief.items.some((before) => before.id === item.id && before.place === "waiting"));
+        return {
+          ...state,
+          brief: next,
+          draft: { ...draft, edits: [...draft.edits, action] },
+          answers: { ...state.answers, [action.id]: action.value },
+          notice: action.value === null ? "Marked as not sure. It stays below the line."
+            : next === brief ? "That answer is still open, so nothing moved. Ask for something more exact."
+            : moved.length ? `Moved above the line: ${moved.map(({ title }) => title).join(", ")}.` : "Answer saved. This item still needs another answer.",
+        };
+      }
     default: {
       if (!brief || ("id" in action && !brief.items.some(({ id }) => id === action.id))) return state;
       if ("title" in action && !action.title.trim()) return state;
