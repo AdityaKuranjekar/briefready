@@ -4,7 +4,9 @@ A client writes: "a modern website, plus online orders". Is that a WhatsApp butt
 
 Paste the message into BriefReady. It shows what the client really settled, in their own words, asks at most three questions, and writes a reply that never promises a price or a date for you.
 
-![The result screen: the client's message and the reply on the left, three questions on the right](docs/images/result.jpg)
+![The question screen: the client wrote "bold", and the graph branches into three choices and "I'm not sure"](docs/images/ask.jpg)
+
+![The reply screen: the client's message on the left, the reply with three questions on the right](docs/images/result.jpg)
 
 ## Why not just ask an AI?
 
