@@ -1,0 +1,78 @@
+/* Reading. Every grey is the night mixed with white, so they all share its hue. */
+.reading { --paper: color-mix(in srgb, white 94%, var(--night)); --dim: color-mix(in srgb, white 56%, var(--night));
+  --rail: color-mix(in srgb, white 18%, var(--night)); position: fixed; inset: 0; z-index: 20; overflow: hidden; color: var(--paper); }
+.reading :focus-visible { outline: 2px solid var(--glow); outline-offset: 3px; }
+.night-sky { position: absolute; inset: 0; background: var(--night); }
+.reading .stage { position: absolute; top: 0; left: 0; right: 0; height: calc(100svh - 110px); display: flex; flex-direction: column; justify-content: center; padding: 0 12vw 0 8vw; }
+.reading .status { font-size: clamp(18px, 1.6vw, 22px); font-weight: 500; line-height: 1.3; color: var(--glow); margin-bottom: 26px; }
+
+.said { margin: 0; padding: 0; list-style: none; font-size: clamp(26px, 2.6vw, 38px); font-weight: 500; letter-spacing: -.02em; line-height: 1.25; }
+.said.many { font-size: clamp(24px, 2.4vw, 36px); }
+.said li { display: flex; align-items: center; gap: 12px; padding: .28em 0; animation: said-in .34s var(--ease) both; animation-delay: calc(var(--i) * 40ms); }
+.words { display: flex; align-items: center; gap: 12px; flex: 0 1 auto; min-width: 0; max-width: 74%; }
+.said .phrase { position: relative; isolation: isolate; min-width: 0; }
+.phrase.hang { text-indent: -.42em; }
+/* The soft light that passes over the message, one phrase after another. It sticks out past the words. */
+.said .phrase::before { content: ""; position: absolute; z-index: -1; inset: -.4em -.9em; opacity: 0;
+  background: radial-gradient(closest-side, rgb(from var(--q) r g b / .34), rgb(from var(--q) r g b / .29) 22%, rgb(from var(--q) r g b / .2) 44%,
+    rgb(from var(--q) r g b / .11) 64%, rgb(from var(--q) r g b / .04) 82%, rgb(from var(--q) r g b / 0));
+  animation: light var(--round) ease-in-out infinite; animation-delay: calc(.55s + var(--i) * .4s); }
+.covered { position: relative; display: inline-block; padding: 0 .18em; margin: 0 -.18em; }
+.covered::after { content: ""; position: absolute; inset: .06em 0; border-radius: 4px; background: var(--dim); transform-origin: left; animation: cover .3s var(--ease) .25s both; }
+.tick { flex: none; width: .7em; height: .7em; fill: none; stroke: var(--q); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tick path { stroke-dasharray: 1; animation: tick .3s ease-out both; animation-delay: calc(var(--i) * 30ms); }
+.track { position: relative; flex: 1; min-width: 48px; height: 10px; }
+.track .ray { position: absolute; left: 0; right: 8px; top: 4.25px; height: 1.5px; transform-origin: left; background: var(--q); animation: grow-x .55s var(--ease) both; animation-delay: calc(.6s + var(--i) * 90ms); }
+.end { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--q); animation: dot .3s var(--ease) both; animation-delay: calc(.95s + var(--i) * 90ms); }
+.track .end { right: 0; top: 0; }
+.drops { display: none; }
+.seed { position: absolute; left: calc(37% - 7px); top: calc(45% - 7px); width: 14px; height: 14px; border-radius: 50%; background: var(--paper); opacity: 0; transform: scale(.4); transition: opacity .2s ease-out .28s, transform .35s var(--ease) .28s; }
+
+.reading .skip { position: absolute; left: 8vw; bottom: 36px; white-space: nowrap; color: var(--paper); text-decoration-color: var(--dim); }
+.steps { position: absolute; right: 10vw; bottom: 36px; display: flex; gap: 28px; margin: 0; padding: 0; list-style: none; font-size: 17px; line-height: 1.3; color: var(--dim); }
+.steps li { width: 210px; min-width: 0; transition: color 240ms ease-out; }
+.steps i { display: block; position: relative; height: 3px; margin-bottom: 12px; border-radius: 2px; overflow: hidden; background: var(--rail); }
+.steps i::after { content: ""; position: absolute; inset: 0; border-radius: 2px; background: var(--glow); transform: translateX(-101%); transition: transform 320ms var(--ease); }
+.steps .done, .steps .now { color: var(--paper); }
+.steps .done i::after { transform: none; }
+.steps .now i::after { width: 38%; animation: step-along 1.5s cubic-bezier(.45,0,.55,1) infinite alternate; }
+
+/* Each group fades as one, so nothing shows through itself on the way out. */
+.reading .status, .words, .steps, .reading .skip { transition: opacity .12s ease-out; }
+.reading.landing { pointer-events: none; }
+/* The next screen is on the same night, so it shows through while the lines are still gathering. */
+.reading .night-sky { transition: opacity .2s ease-out .08s; }
+.reading.leaving .night-sky { opacity: 0; }
+.reading.leaving .status, .reading.leaving .words, .reading.leaving .steps, .reading.leaving .skip { opacity: 0; }
+.reading.leaving .seed { opacity: 1; transform: none; }
+
+@keyframes said-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes light { 0%, 45%, 100% { opacity: 0; } 14% { opacity: 1; } }
+@keyframes cover { from { transform: scaleX(0); } }
+@keyframes tick { from { stroke-dashoffset: 1; } }
+@keyframes grow-x { from { transform: scaleX(0); } }
+@keyframes grow-y { from { transform: scaleY(0); } }
+@keyframes dot { from { opacity: 0; transform: scale(0); } }
+@keyframes step-along { from { transform: translateX(0); } to { transform: translateX(163%); } }
+
+@media (max-width: 899px) {
+  .reading .stage { height: calc(100svh - 168px); justify-content: flex-start; overflow: hidden; padding: 40px 24px 0; }
+  .reading .status { margin-bottom: 18px; }
+  .said, .said.many { font-size: 21px; }
+  .said li { gap: 8px; }
+  .words::before { content: ""; flex: none; align-self: flex-start; width: 8px; height: 8px; margin-top: .45em; border-radius: 50%; background: var(--q); }
+  .words { max-width: none; flex: 1; gap: 8px; }
+  .words .phrase { flex: 1; }
+  .track { display: none; }
+  .drops { display: flex; flex: 1; min-height: 40px; max-height: 190px; margin-top: 16px; }
+  .drop { position: relative; flex: 1; height: calc(100% - var(--i) * 6%); }
+  .drop .ray { position: absolute; left: calc(50% - .75px); top: 0; bottom: 8px; width: 1.5px; transform-origin: top; background: var(--q); animation: grow-y .55s var(--ease) both; animation-delay: calc(.6s + var(--i) * 90ms); }
+  .drop .end { left: calc(50% - 5px); bottom: 0; }
+  .steps { left: 24px; right: 24px; bottom: 92px; gap: 10px; font-size: 16px; }
+  .steps li { flex: 1; width: auto; }
+  .reading .skip { left: 24px; }
+}
+@media (max-width: 359px) {
+  .reading .stage { height: calc(100svh - 196px); }
+  .steps { font-size: 14px; font-family: system-ui, sans-serif; }
+}
