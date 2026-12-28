@@ -12,6 +12,9 @@ export function auditLayout() {
 
 export function auditContrast() {
   function rgba(value) {
+    // color-mix() computes to color(srgb r g b / a), with channels already from 0 to 1.
+    const mixed = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)$/.exec(value);
+    if (mixed) return [1, 2, 3, 4].map((index) => Number(mixed[index] ?? 1));
     const match = /^rgba?\(([^)]+)\)$/.exec(value);
     if (!match) throw new Error("Unsupported computed color " + value);
     const [red, green, blue, opacity = 1] = match[1].split(",").map(Number);
