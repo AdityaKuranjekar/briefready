@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent, KeyboardEvent } from "react";
+import type { CSSProperties, FormEvent, KeyboardEvent } from "react";
 import { choicesFor, titleFor } from "../assist/choices";
 import type { Brief, Question } from "../engine/types";
 import { displayLabel } from "../reply";
@@ -41,27 +41,44 @@ function Said({ brief, asks, at }: { brief: Brief; asks: Question[]; at: number 
 }
 
 interface Branch { x: number; y: number; right: number; lit: number; chosen: boolean; dashed: boolean }
-interface Picture { root: Point; branches: Branch[]; colour: string; cream: string; fan: number }
+/** How many ways one of the next questions could go. A guess only hints that more may follow. */
+interface Level { ways: number; real: boolean }
+interface Picture { root: Point; branches: Branch[]; colour: string; cream: string; levels: [Level, Level]; end: number }
 
-function paint(cx: CanvasRenderingContext2D, { root, branches, colour, cream, fan }: Picture, strength: number, grow: number) {
+function paint(cx: CanvasRenderingContext2D, { root, branches, colour, cream, levels: [near, far], end }: Picture, strength: number, grow: number) {
   const { line, dot } = pen(cx, colour, strength);
+  const reveal = (from: number, to: number) => Math.max(0, Math.min(1, (grow - from) / (to - from)));
+  /** A real way is a full line. A hint fades along its length and has no end, because we do not know it. */
+  const way = (from: Point, to: Point, level: Level, alpha: [number, number], grown: number) => {
+    const points = curve(from, to, 10);
+    if (level.real) return line(points, alpha[0], grown);
+    for (let i = 0; i < 10 * grown; i++) line(points.slice(i, i + 2), alpha[0] + (alpha[1] - alpha[0]) * i / 10, 1);
+  };
+  const solid = branches.filter(({ dashed }) => !dashed);
+  const room = Math.min(210, (solid[0]?.y ?? 105) * 2 - 12, ...solid.slice(1).map(({ y }, i) => y - solid[i]!.y));
   for (const { x, y, right, lit, dashed } of branches) {
     cx.setLineDash(dashed ? [3, 7] : []);
-    line(curve(root, [x, y], 24), lit, Math.min(1, grow / .7), dashed ? cream : colour);
+    line(curve(root, [x, y], 24), lit, reveal(0, .6), dashed ? cream : colour);
     cx.setLineDash([]);
     if (dashed) continue;
-    // Behind each choice, one end for every way the questions after it could go.
-    for (let end = 0; end < fan; end++) {
-      const tip: Point = [right + 64, y + (end - (fan - 1) / 2) * Math.min(9, 44 / fan)];
-      line(curve([right, y], tip, 10), lit * .7, (grow - .5) * 2);
-      if (grow >= 1) dot(tip, 2.4, lit);
+    const ends = near.ways * far.ways, gap = room / ends, at = (i: number) => y + (i - (ends - 1) / 2) * gap;
+    const middle = right + (end - right) * .5;
+    for (let i = 0; i < near.ways; i++) {
+      const mid: Point = [middle, at(i * far.ways + (far.ways - 1) / 2)];
+      way([right, y], mid, near, near.real ? [lit, lit] : [lit * .8, lit * .5], reveal(.35, .75));
+      if (near.real && !far.real && grow >= 1) dot(mid, 2.4, lit);
+      for (let j = 0; j < far.ways; j++) {
+        const tip: Point = [end, at(i * far.ways + j)];
+        way(mid, tip, far, near.real && far.real ? [lit, lit] : [lit * .5, 0], reveal(.65, 1));
+        if (near.real && far.real && grow >= 1) dot(tip, 2.4, lit);
+      }
     }
   }
   cx.globalAlpha = 1;
 }
 
 /** The branches behind the pills. One loop, which runs while something grows and then sleeps. */
-function useGraph(key: string, colour: string, fan: number) {
+function useGraph(key: string, colour: string, levels: [Level, Level]) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const hover = useRef(-1);
@@ -91,7 +108,7 @@ function useGraph(key: string, colour: string, fan: number) {
       });
       const start = host.querySelector("[data-root]")!.getBoundingClientRect();
       const root: Point = [start.left + start.width / 2 - area.left, start.top + start.height / 2 - area.top];
-      const picture: Picture = { root, branches, colour, fan,
+      const picture: Picture = { root, branches, colour, levels, end: area.width - 6,
         cream: getComputedStyle(host).getPropertyValue("--w-cream").trim() };
       const since = still() ? 1 : Math.min(1, (now - change.current.start) / 450);
       const grown = ease(since);
@@ -146,8 +163,11 @@ export function Ask({ state, brief, asks, at, dispatch, onStep, onNew }: {
   const title = titleFor(question.id, question.question, tasteFor(brief, question)?.options);
   const phrase = phraseFor(brief, lineOf(question))?.quote;
   const next = at + 1 < asks.length ? at + 1 : undefined;
-  const after = asks.slice(at + 1).reduce((total, each) => total * Math.max(1, choicesOf(brief, each).options.length), 1);
-  const graph = useGraph(question.id, COLOURS[at % 3]!, after > 1 ? Math.min(9, after) : 0);
+  const level = (each?: Question): Level => {
+    const ways = each ? choicesOf(brief, each).options.length : 0;
+    return ways > 1 ? { ways, real: true } : { ways: 3, real: false };
+  };
+  const graph = useGraph(question.id, COLOURS[at % 3]!, [level(asks[at + 1]), level(asks[at + 2])]);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [day, setDay] = useState("");
   useEffect(() => {
@@ -210,7 +230,7 @@ export function Ask({ state, brief, asks, at, dispatch, onStep, onNew }: {
     <div ref={graph.box} className={"ask-graph c" + at % 3}>
       <canvas ref={graph.canvas} aria-hidden="true" />
       <i className="ask-root" data-root aria-hidden="true" />
-      <ul key={question.id} role="group" aria-label={title}>
+      <ul key={question.id} role="group" aria-label={title} style={{ "--rows": options.length + fields + 1 } as CSSProperties}>
         {options.map(({ label, value }, index) => <li key={value}>
           <button type="button" className="h-pick" data-branch data-chosen={picked === value || undefined} aria-pressed={picked === value}
             onClick={() => choose(value)} {...lights(index)}>{label}</button>
