@@ -26,6 +26,15 @@ const fullBrief = by("DisclosureTriangle", "See the full brief");
 const clearPoints = by("list", "Clear points");
 const handReply = "Thanks! I'll send a quote after we confirm the details.";
 const draftKey = "briefready.draft.v1";
+const skip = by("button", "Skip to the reply");
+const unsure = by("button", "I’m not sure. I’ll ask them.");
+
+/** Waits for the answer, then passes the questions if any are asked. */
+async function toReply(page) {
+  await until(async () => await page.exists(skip) || await page.exists(result), "the questions or the reply");
+  if (await page.exists(skip)) await page.click(skip);
+  await page.locate(result);
+}
 
 async function chooseExample(page, choice = example) {
   await page.click(by("button", "Try an example", hero));
@@ -47,13 +56,13 @@ const submit = (page) => page.evaluate(() => document.querySelector("form.paste"
 async function readExample(page) {
   await page.fill(message, bakery);
   await submit(page);
-  await page.locate(result);
+  await toReply(page);
 }
 
 async function readMessage(page, source) {
   await page.fill(message, source);
   await submit(page);
-  await page.locate(result);
+  await toReply(page);
 }
 
 async function expectText(page, locator, value) {
@@ -155,7 +164,7 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
   await scenario("Enter in the box reads the message, like the button", async (page) => {
     await page.fill(message, bakery);
     await page.key("Enter");
-    await page.locate(result);
+    await toReply(page);
   });
 
   await scenario("Shift+Enter makes a new line and reads nothing", async (page) => {
@@ -178,6 +187,96 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     await page.locate(by("heading", "Ask these three things before you send a price. (example)"));
     assert.equal(page.apiRequests().length, 0);
   });
+
+  const heading = (page) => page.evaluate(() => document.querySelector("#work-title").textContent);
+  const onQuestion = (page, number) => until(() => page.evaluate((text) => document.querySelector(".ask-title p")?.textContent.startsWith(text),
+    "Question " + number + " of"), "question " + number);
+  const sent = async (page) => {
+    await page.locate(result);
+    return copied(page);
+  };
+
+  await scenario("picking a choice writes it as the freelancer's suggestion, and back and reload keep the place", async (page) => {
+    await page.fill(message, bakery);
+    await submit(page);
+    await onQuestion(page, 1);
+    const first = await heading(page);
+    const jobs = () => page.evaluate(() => Number(document.querySelector(".ask .h-count b")?.textContent));
+    const before = await jobs();
+    await page.click(by("button", "An order form"));
+    await onQuestion(page, 2);
+    assert.ok(await jobs() < before);
+    await page.send("Page.reload");
+    await onQuestion(page, 2);
+    await page.click(by("button", "Back"));
+    await onQuestion(page, 1);
+    assert.equal(await heading(page), first);
+    assert.equal(await page.evaluate(() => document.querySelector('.ask .h-pick[aria-pressed="true"]').textContent), "An order form");
+    await page.click(skip);
+    assert.match(await sent(page), /My suggestion: an order form\. Does that work for you\?/);
+    await page.click(by("button", "Change my answers"));
+    await onQuestion(page, 1);
+  });
+
+  await scenario("not sure to every question ends in a reply that still asks them all", async (page) => {
+    await page.fill(message, bakery);
+    await submit(page);
+    await onQuestion(page, 1);
+    const total = await page.evaluate(() => Number(document.querySelector(".ask-title p").textContent.split(" of ")[1]));
+    for (let number = 1; number <= total; number++) {
+      await onQuestion(page, number);
+      await page.click(unsure);
+    }
+    const text = await sent(page);
+    assert.doesNotMatch(text, /My suggestion/);
+    assert.equal(await page.evaluate(() => document.querySelectorAll(".letter .q").length), total);
+  });
+
+  await scenario("arrows and Enter answer by keyboard, with focus always visible", async (page) => {
+    await page.fill(message, bakery);
+    await submit(page);
+    await onQuestion(page, 1);
+    await page.evaluate(() => document.querySelector("#work-title").focus());
+    await page.key("ArrowRight");
+    await page.key("ArrowRight");
+    await page.key("ArrowLeft");
+    assert.deepEqual(await page.evaluate(() => {
+      const at = document.activeElement;
+      return [at === document.querySelector(".ask .h-pick"), at.matches(":focus-visible"), getComputedStyle(at).outlineStyle];
+    }), [true, true, "solid"]);
+    await page.key("Enter");
+    await onQuestion(page, 2);
+    await until(() => page.evaluate(() => document.activeElement.id === "work-title"), "the next question to take focus");
+    await page.tabTo(skip);
+    await page.key("Enter");
+    await page.locate(result);
+  }, { motion: true });
+
+  for (const width of [320, 360, 390]) {
+    await scenario("every question fits a " + width + "px phone as a list", async (page) => {
+      await page.viewport(width, 844);
+      for (const source of samples) {
+        await page.fill(message, source);
+        await submit(page);
+        await until(async () => await page.exists(skip) || await page.exists(result), "an answer");
+        while (await page.exists(skip)) {
+          const step = await page.evaluate(() => document.querySelector(".ask-title p").textContent);
+          const layout = await page.evaluate(auditLayout);
+          assert.ok(layout.scrollWidth <= layout.clientWidth, source + step + JSON.stringify(layout));
+          assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".ask p, .ask li, .ask button, .ask label")]
+            .filter((part) => parseFloat(getComputedStyle(part).fontSize) < 16).length), 0);
+          assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".ask button")]
+            .filter((button) => button.scrollWidth > button.clientWidth + 1).map((button) => button.textContent)), []);
+          await page.click(unsure);
+          await until(() => page.evaluate((old) => document.querySelector(".ask-title p")?.textContent !== old, step), "the next screen");
+        }
+        await page.locate(result);
+        const layout = await page.evaluate(auditLayout);
+        assert.ok(layout.scrollWidth <= layout.clientWidth, source + JSON.stringify(layout));
+        await page.click(by("button", "New message"));
+      }
+    });
+  }
 
   await scenario("answers count the jobs down, and unsure stays a question in the reply", async (page) => {
     await onStage(page, 1);
@@ -270,6 +369,7 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     const source = bakery;
     assert.equal(page.apiRequests().length, 0);
     await submit(page);
+    await toReply(page);
     await expectText(page, clientMessage, source);
     await expectText(page, by("main"), "We read this with our own rules");
     assert.deepEqual(page.apiRequests().map(({ result }) => result), [404]);
@@ -402,7 +502,7 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     await readExample(page);
     await tell(page, "An order form", "I'll suggest it");
     await expectText(page, orderRow, "My suggestion: an order form.");
-    await page.reload();
+    await page.send("Page.reload");
     await page.click(orderRow);
     await expectText(page, reply, "It stays open until they agree.");
     await page.click(by("button", "They agreed", reply));
@@ -412,13 +512,13 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
   await scenario("reload restores plain input, then the result, answers and edited reply", async (page) => {
     await page.fill(message, bakery);
     const source = await page.value(message);
-    await page.reload();
+    await page.send("Page.reload");
     assert.equal(await page.value(message), source);
     await submit(page);
-    await page.locate(result);
+    await toReply(page);
     await tell(page, "An order form");
     await editReply(page, handReply);
-    await page.reload();
+    await page.send("Page.reload");
     await expectText(page, clientMessage, source);
     await orderingIsClear(page);
     assert.equal(await page.value(editor), handReply);
@@ -428,7 +528,7 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
   await scenario("malformed JSON and invalid draft shape recover to empty input", async (page) => {
     for (const raw of ["{broken", '{"message":"invalid","points":{},"edits":[],"reply":null}']) {
       await page.evaluate((key, value) => localStorage.setItem(key, value), draftKey, raw);
-      await page.reload();
+      await page.send("Page.reload");
       assert.equal(await page.value(message), "");
       assert.equal(await page.exists(result), false);
       await until(() => page.evaluate((key) => localStorage.getItem(key) === null, draftKey), "corrupt draft to be cleared");
@@ -474,6 +574,7 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     await page.fill(message, bakery);
     await page.offlineExtraction();
     await submit(page);
+    await toReply(page);
     await expectText(page, by("main"), "We read this with our own rules");
     await orderingIsOpen(page);
     assert.deepEqual(page.apiRequests().map(({ result }) => result), ["net::ERR_CONNECTION_REFUSED"]);
@@ -505,14 +606,16 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
   ];
 
   await scenario("reading shows their words, then lands them on the result", async (page) => {
-    await page.fill(message, clinic);
+    await page.fill(message, clinic + " Write to asha@example.com.");
     await page.serveExtraction(clinicPoints);
     await submit(page);
     const phrase = await until(() => page.evaluate(() => document.querySelector(".reading .phrase")?.textContent), "their words");
     assert.ok(clinic.includes(phrase), phrase);
     await page.locate(by("button", "Skip"));
-    await until(() => page.evaluate(() => Boolean(document.querySelector(".reading .carried mark"))), "the marked message");
-    await page.locate(result);
+    await until(() => page.evaluate(() => Boolean(document.querySelector(".reading .covered"))), "the covered details");
+    await until(() => page.evaluate(() => document.querySelectorAll(".reading .steps li").length === 3 &&
+      Boolean(document.querySelector('.reading .steps li[aria-current="step"]'))), "the three steps");
+    await toReply(page);
     await expectText(page, by("main"), "AI read this, and our code checked every quote.");
     await until(() => page.evaluate(() => !document.querySelector(".reading")), "the words to land");
   }, { motion: true });
@@ -525,7 +628,7 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     // Nothing is found until the answer is in.
     assert.equal(await page.evaluate(() => document.querySelector(".reading mark")), null);
     await page.click(by("button", "Skip"));
-    await page.locate(result);
+    await toReply(page);
     await expectText(page, by("main"), "We read this with our own rules, because you skipped ahead.");
   }, { motion: true });
 
@@ -558,6 +661,7 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
       await page.viewport(390, 844);
       await page.fill(message, source);
       await submit(page);
+      await toReply(page);
       await expectText(page, clientMessage, source);
       const clamp = () => page.evaluate(() => {
         const text = document.querySelector(".source");
@@ -581,7 +685,7 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     for (const source of samples) {
       await page.fill(message, source);
       await submit(page);
-      await page.locate(result);
+      await toReply(page);
       const layout = await page.evaluate(() => ({
         top: document.querySelector("#work-title").getBoundingClientRect().top,
         bottom: document.querySelector(".q").getBoundingClientRect().bottom,
@@ -604,6 +708,8 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     };
     await page.fill(message, bakery);
     await activate(read);
+    await page.locate(skip);
+    await activate(skip);
     await page.locate(result);
     await activate(orderRow);
     await activate(knowThis);
@@ -637,6 +743,7 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
       { type: "pages", title: "Blog", quote: "blog", settles: [] },
     ]);
     await submit(page);
+    await toReply(page);
     await page.click(by("DisclosureTriangle", /^Not used \(\d+\)/));
     await until(() => page.evaluate(() => [...document.querySelectorAll(".unused li")]
       .some((row) => row.checkVisibility() && row.textContent.includes("Blog") && row.textContent.includes("“blog”") &&
@@ -654,6 +761,7 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     await page.fill(message, "We need a website with " + word + ". No " + word + " please.");
     await fits();
     await submit(page);
+    await toReply(page);
     await expectText(page, clientMessage, word);
     await addNamedPoint(page, word);
     await editReply(page, word);
@@ -664,7 +772,7 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     await page.fill(message, bakery);
     await page.tabTo(read);
     await page.key("Enter");
-    await page.locate(result);
+    await toReply(page);
     await until(() => page.evaluate(() => document.activeElement?.matches("h1#work-title") &&
       /before you send a price\.$/.test(document.activeElement.textContent)), "focus on the heading");
   });
