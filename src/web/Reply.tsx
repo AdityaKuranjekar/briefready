@@ -32,7 +32,7 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
   const attempt = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const saved = doc ? draft.documents?.[doc] ?? null : draft.reply;
-  const value = saved ?? (doc === "Brief" ? briefText(brief).replace(/^Confirmed$/m, "Clear")
+  const value = saved ?? (doc === "Brief" ? briefText(brief)
     : doc === "Checklist" ? checklistText(brief) : composed.text);
   const unsupported = !doc && !warning && draft.reply !== null
     ? unsupportedFacts({ ...brief, recordedAnswers: Object.values(answers) }, draft.reply) : [];

@@ -1,6 +1,6 @@
 # Runbook
 
-Run commands from the repository with Node.js 22, Chrome and the locked npm packages. Deploy and secret commands need access to the right Cloudflare account. `SITE` is the site's address. Nothing has been deployed from this runbook yet.
+Run commands from the repository with Node.js 22, Chrome and the locked npm packages. Deploy and secret commands need access to the right Cloudflare account. `SITE` is the site's address. The site is live at https://briefready.briefready.workers.dev since 28 December 2026.
 
 ## Deploy
 

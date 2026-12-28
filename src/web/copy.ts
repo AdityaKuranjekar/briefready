@@ -85,7 +85,7 @@ export const hood = {
   ],
   phone: "Call me on 98••• •••10.",
   covered: ["Call me on ", "phone", "."],
-  settled: "Clear",
+  settled: "Confirmed",
   open: "Not clear yet. Ask for the date.",
 } as const;
 
@@ -135,7 +135,7 @@ export const result = {
   message: "Client message",
   showAll: "Show all",
   showLess: "Show less",
-  clearCount: (count: number) => points(count) + " clear",
+  clearCount: (count: number) => points(count) + " confirmed",
   openCount: (count: number) => count + (count === 1 ? " more open point" : " more open points") + " can wait",
   never: "Never mentioned",
   question: (number: number) => "Question " + number,
@@ -143,7 +143,7 @@ export const result = {
   docs: "Project brief and checklist",
   pull: "These two pull in different directions",
   addQuestion: "Ask them about this",
-  clearList: "Clear points",
+  clearList: "Confirmed points",
   openList: "Points that can wait",
   add: "Add a point",
   addLabel: "What should the point be called?",
@@ -240,7 +240,7 @@ export const know = {
 };
 
 export const point = {
-  states: { confirmed: "Clear", unclear: "Unclear", missing: "Missing" },
+  states: { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing" },
   change: "Change",
   changeNamed: (title: string) => "Change " + title,
   show: (quotes: string) => "Show in their message: " + quotes,

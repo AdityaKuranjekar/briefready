@@ -23,7 +23,7 @@ describe("reading and reply notices", () => {
   it("shows refused points after clear work in a closed disclosure", () => {
     const html = renderDraft({ message, points, edits: [], reply: null, mode: "ai" });
     expect(html).toContain("AI read this, and our code checked every quote.");
-    expect(html).toMatch(/aria-label="Clear points"[\s\S]*<details class="unused"><summary>Not used \(2\)<\/summary>/);
+    expect(html).toMatch(/aria-label="Confirmed points"[\s\S]*<details class="unused"><summary>Not used \(2\)<\/summary>/);
     expect(html).not.toMatch(/<details[^>]*class="unused"[^>]*\bopen\b/);
     expect(html).toContain("Hotel booking");
     expect(html).toContain("book a hotel");
