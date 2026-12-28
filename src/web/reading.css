@@ -8,7 +8,7 @@
 
 .said { margin: 0; padding: 0; list-style: none; font-size: clamp(26px, 2.6vw, 38px); font-weight: 500; letter-spacing: -.02em; line-height: 1.25; }
 .said.many { font-size: clamp(24px, 2.4vw, 36px); }
-.said li { display: flex; align-items: center; gap: 12px; padding: .28em 0; animation: said-in .34s var(--ease) both; animation-delay: calc(var(--i) * 40ms); }
+.said li { display: flex; align-items: center; gap: 12px; padding: .28em 0; animation: said-in .26s var(--ease) both; animation-delay: calc(var(--i) * 40ms); }
 .words { display: flex; align-items: center; gap: 12px; flex: 0 1 auto; min-width: 0; max-width: 74%; }
 .said .phrase { position: relative; isolation: isolate; min-width: 0; }
 .phrase.hang { text-indent: -.42em; }
@@ -22,17 +22,17 @@
 .tick { flex: none; width: .7em; height: .7em; fill: none; stroke: var(--q); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tick path { stroke-dasharray: 1; animation: tick .3s ease-out both; animation-delay: calc(var(--i) * 30ms); }
 .track { position: relative; flex: 1; min-width: 48px; height: 10px; }
-.track .ray { position: absolute; left: 0; right: 8px; top: 4.25px; height: 1.5px; transform-origin: left; background: var(--q); animation: grow-x .55s var(--ease) both; animation-delay: calc(.6s + var(--i) * 90ms); }
+.track .ray { position: absolute; left: 0; right: 8px; top: 4.25px; height: 1.5px; transform-origin: left; background: var(--q); animation: grow-x .3s var(--ease) both; animation-delay: calc(.6s + var(--i) * 90ms); }
 .end { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--q); animation: dot .3s var(--ease) both; animation-delay: calc(.95s + var(--i) * 90ms); }
 .track .end { right: 0; top: 0; }
 .drops { display: none; }
-.seed { position: absolute; left: calc(37% - 7px); top: calc(45% - 7px); width: 14px; height: 14px; border-radius: 50%; background: var(--paper); opacity: 0; transform: scale(.4); transition: opacity .2s ease-out .28s, transform .35s var(--ease) .28s; }
+.seed { position: absolute; left: calc(37% - 7px); top: calc(45% - 7px); width: 14px; height: 14px; border-radius: 50%; background: var(--paper); opacity: 0; transform: scale(.4); transition: opacity .2s ease-out .28s, transform .28s var(--ease) .2s; }
 
 .reading .skip { position: absolute; left: 8vw; bottom: 36px; white-space: nowrap; color: var(--paper); text-decoration-color: var(--dim); }
 .steps { position: absolute; right: 10vw; bottom: 36px; display: flex; gap: 28px; margin: 0; padding: 0; list-style: none; font-size: 17px; line-height: 1.3; color: var(--dim); }
 .steps li { width: 210px; min-width: 0; transition: color 240ms ease-out; }
 .steps i { display: block; position: relative; height: 3px; margin-bottom: 12px; border-radius: 2px; overflow: hidden; background: var(--rail); }
-.steps i::after { content: ""; position: absolute; inset: 0; border-radius: 2px; background: var(--glow); transform: translateX(-101%); transition: transform 320ms var(--ease); }
+.steps i::after { content: ""; position: absolute; inset: 0; border-radius: 2px; background: var(--glow); transform: translateX(-101%); transition: transform 250ms var(--ease); }
 .steps .done, .steps .now { color: var(--paper); }
 .steps .done i::after { transform: none; }
 .steps .now i::after { width: 38%; animation: step-along 1.5s cubic-bezier(.45,0,.55,1) infinite alternate; }
@@ -66,7 +66,7 @@
   .track { display: none; }
   .drops { display: flex; flex: 1; min-height: 40px; max-height: 190px; margin-top: 16px; }
   .drop { position: relative; flex: 1; height: calc(100% - var(--i) * 6%); }
-  .drop .ray { position: absolute; left: calc(50% - .75px); top: 0; bottom: 8px; width: 1.5px; transform-origin: top; background: var(--q); animation: grow-y .55s var(--ease) both; animation-delay: calc(.6s + var(--i) * 90ms); }
+  .drop .ray { position: absolute; left: calc(50% - .75px); top: 0; bottom: 8px; width: 1.5px; transform-origin: top; background: var(--q); animation: grow-y .3s var(--ease) both; animation-delay: calc(.6s + var(--i) * 90ms); }
   .drop .end { left: calc(50% - 5px); bottom: 0; }
   .steps { left: 24px; right: 24px; bottom: 92px; gap: 10px; font-size: 16px; }
   .steps li { flex: 1; width: auto; }

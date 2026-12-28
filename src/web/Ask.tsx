@@ -4,14 +4,14 @@ import { choicesFor, titleFor } from "../assist/choices";
 import type { Brief, Question } from "../engine/types";
 import { displayLabel } from "../reply";
 import { Button } from "./Buttons";
-import { ask as copy, hero, know, result } from "./copy";
+import { ask as copy, hero, know, point, result } from "./copy";
 import { ease } from "./home/autopilot";
 import { COLOURS } from "./home/drawJobs";
 import { still } from "./home/motion";
 import { pen } from "./home/pen";
 import { curve, type Point } from "./home/tree";
-import { marksFor, phraseFor } from "./marks";
-import { asksFor, choiceFor, tasteFor, type Action, type State } from "./state";
+import { marksFor, phraseFor, toneOf } from "./marks";
+import { NO_GUESS, choiceFor, dayWords, meaningsLeft, tasteFor, type Action, type State } from "./state";
 import "./home/world.css";
 import "./home/home.css";
 import "./home/scenes.css";
@@ -25,18 +25,22 @@ const short = (words: string) => {
   return clean.length <= 60 ? clean : clean.slice(0, 60).replace(/\s+\S*$/u, "") + "…";
 };
 
-/** Their message, with the words behind each question underlined in its colour. */
+/** Colour is status, as in the brief: mint confirmed, amber unclear, pink missing. */
+const TONE = { confirmed: ["c0", COLOURS[0]!], unclear: ["c1", COLOURS[1]!], missing: ["c2", COLOURS[2]!], none: ["cn", "#fff6f0"] } as const;
+
+/** Their message, with the words behind each question underlined in that question's status colour. */
 function Said({ brief, asks, at }: { brief: Brief; asks: Question[]; at: number }) {
   let done = 0;
   const parts = marksFor(brief, asks.map(lineOf)).filter(({ kind }) => kind === "asked").map((mark) => {
     const lead = brief.source.slice(done, mark.start);
     done = mark.end;
     const on = mark.questions.includes(at);
-    return <span key={mark.start}>{lead}<b className={"h-phrase c" + (on ? at : mark.questions[0]!) % 3 + (on ? " on" : "")}>
+    const tone = TONE[toneOf(brief, lineOf(asks[on ? at : mark.questions[0]!]!))][0];
+    return <span key={mark.start}>{lead}<b className={"h-phrase " + tone + (on ? " on" : "")}>
       {brief.source.slice(mark.start, mark.end)}</b></span>;
   });
   return <div className="ask-said" role="region" aria-label={result.message} tabIndex={brief.source.length > 160 ? 0 : undefined}>
-    <p>{parts}{brief.source.slice(done)}</p>
+    <p dir="auto">{parts}{brief.source.slice(done)}</p>
   </div>;
 }
 
@@ -110,7 +114,7 @@ function useGraph(key: string, colour: string, levels: [Level, Level]) {
       const root: Point = [start.left + start.width / 2 - area.left, start.top + start.height / 2 - area.top];
       const picture: Picture = { root, branches, colour, levels, end: area.width - 6,
         cream: getComputedStyle(host).getPropertyValue("--w-cream").trim() };
-      const since = still() ? 1 : Math.min(1, (now - change.current.start) / 450);
+      const since = still() ? 1 : Math.min(1, (now - change.current.start) / 300);
       const grown = ease(since);
       const cx = surface.getContext("2d")!;
       cx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -154,20 +158,26 @@ function useGraph(key: string, colour: string, levels: [Level, Level]) {
 
 export function Ask({ state, brief, asks, at, dispatch, onStep, onNew }: {
   state: State; brief: Brief; asks: Question[]; at: number; dispatch: (action: Action) => void;
-  onStep: (step: number | undefined) => void; onNew: () => void;
+  onStep: (step: number | undefined, brief?: boolean) => void; onNew: () => void;
 }) {
   const question = asks[at]!;
   const { edits } = state.draft;
   const picked = choiceFor(edits, question.id);
-  const { options, date } = choicesOf(brief, question);
+  const choices = choicesOf(brief, question);
+  const { date } = choices;
+  // A date or an amount cannot be guessed, so only what they really said can be entered.
+  const told = NO_GUESS.has(question.id);
+  const options = told ? [] : choices.options;
   const title = titleFor(question.id, question.question, tasteFor(brief, question)?.options);
   const phrase = phraseFor(brief, lineOf(question))?.quote;
   const next = at + 1 < asks.length ? at + 1 : undefined;
   const level = (each?: Question): Level => {
-    const ways = each ? choicesOf(brief, each).options.length : 0;
+    const ways = each && !NO_GUESS.has(each.id) ? choicesOf(brief, each).options.length : 0;
     return ways > 1 ? { ways, real: true } : { ways: 3, real: false };
   };
-  const graph = useGraph(question.id, COLOURS[at % 3]!, [level(asks[at + 1]), level(asks[at + 2])]);
+  const status = toneOf(brief, lineOf(question));
+  const [tone, colour] = TONE[status];
+  const graph = useGraph(question.id, colour, [level(asks[at + 1]), level(asks[at + 2])]);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [day, setDay] = useState("");
   useEffect(() => {
@@ -178,16 +188,15 @@ export function Ask({ state, brief, asks, at, dispatch, onStep, onNew }: {
   const understood = [...new Set(brief.items
     .filter((item) => item.origin === "client" && (item.place !== "waiting" || displayLabel(item) === "confirmed"))
     .flatMap((item) => item.evidence.slice(0, 1).map(({ quote }) => short(quote))))];
-  const meanings = asksFor(brief, edits).filter(({ id }) => !choiceFor(edits, id))
-    .reduce((total, each) => total * Math.max(1, choicesOf(brief, each).options.length), 1);
+  const meanings = meaningsLeft(brief, edits);
   const typed = typeof picked === "string" && !options.some(({ value }) => value === picked) ? picked : "";
 
   /** A pick goes in as the freelancer's own suggestion. "Not sure" leaves the question for the client. */
   function choose(value: string | null) {
     clearTimeout(timer.current);
-    if (value !== picked) dispatch({ type: "answer", id: question.id, value, ...(value !== null && { mine: true }) });
+    if (value !== picked) dispatch({ type: "answer", id: question.id, value, ...(value !== null && !told && { mine: true }) });
     // A short pause shows the branch that was chosen.
-    timer.current = setTimeout(() => onStep(next), still() ? 0 : 420);
+    timer.current = setTimeout(() => onStep(next), still() ? 0 : 220);
   }
   function write(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -196,7 +205,7 @@ export function Ask({ state, brief, asks, at, dispatch, onStep, onNew }: {
   }
   function pickDate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (day) choose(copy.by(new Date(day + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long" })));
+    if (day) choose(copy.by(dayWords(day)));
   }
   function arrows(event: KeyboardEvent<HTMLElement>) {
     const move = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
@@ -209,25 +218,27 @@ export function Ask({ state, brief, asks, at, dispatch, onStep, onNew }: {
   }
   const lights = (index: number) => ({ onPointerEnter: () => graph.light(index), onPointerLeave: () => graph.light(-1),
     onFocus: () => graph.light(index), onBlur: () => graph.light(-1) });
-  const fields = (date ? 1 : 0) + (options.length ? 0 : 1);
+  const field = !options.length && !date;
+  const fields = (date ? 1 : 0) + (field ? 1 : 0);
 
   return <main className="ask night" onKeyDown={arrows}>
     <header className="ask-bar">
       <span className="wordmark">{hero.brand}</span>
-      <Button className="txt" onClick={onNew}>{result.newMessage}</Button>
+      <Button className="see-brief" onClick={() => onStep(undefined, true)}>{copy.skip}</Button>
     </header>
     <div className="ask-words">
       <Said brief={brief} asks={asks} at={at} />
       <div key={question.id} className="ask-title">
-        <p>{copy.step(at + 1, asks.length)}</p>
+        <p>{copy.step(at + 1, asks.length)}{status !== "none" && <> · <b className={"status " + tone}>{point.states[status]}</b></>}</p>
         {!phrase && <p>{copy.silent}</p>}
         <h1 id="work-title" tabIndex={-1}>
-          {phrase && <span>{copy.wrote} <q className={"c" + at % 3}>{short(phrase)}</q>.</span>} <span>{title}</span>
+          {phrase && <span>{copy.wrote} <q className={tone}>{short(phrase)}</q>.</span>} <span>{title}</span>
         </h1>
-        <p>{options.length ? copy.choose : copy.write}</p>
+        <p>{told ? copy.told : options.length ? copy.choose : copy.write}</p>
+        <p>{copy.optional}</p>
       </div>
     </div>
-    <div ref={graph.box} className={"ask-graph c" + at % 3}>
+    <div ref={graph.box} className={"ask-graph " + tone}>
       <canvas ref={graph.canvas} aria-hidden="true" />
       <i className="ask-root" data-root aria-hidden="true" />
       <ul key={question.id} role="group" aria-label={title} style={{ "--rows": options.length + fields + 1 } as CSSProperties}>
@@ -235,7 +246,7 @@ export function Ask({ state, brief, asks, at, dispatch, onStep, onNew }: {
           <button type="button" className="h-pick" data-branch data-chosen={picked === value || undefined} aria-pressed={picked === value}
             onClick={() => choose(value)} {...lights(index)}>{label}</button>
         </li>)}
-        {!options.length && <li>
+        {field && <li>
           <form className="ask-field" data-branch data-chosen={typed ? true : undefined} onSubmit={write}>
             <label>{copy.know}<input name="words" defaultValue={typed} maxLength={200} autoComplete="off" /></label>
             <Button type="submit" className="ask-use">{copy.use}</Button>
@@ -265,7 +276,7 @@ export function Ask({ state, brief, asks, at, dispatch, onStep, onNew }: {
       {meanings > 1 && <p className="h-count" role="status"><b>{meanings}</b> {copy.could}</p>}
       <div className="ask-moves">
         {at > 0 && <Button className="txt" onClick={() => onStep(at - 1)}>{copy.back}</Button>}
-        <Button className="txt" onClick={() => onStep(undefined)}>{copy.skip}</Button>
+        <Button className="txt" onClick={onNew}>{result.newMessage}</Button>
       </div>
     </div>
   </main>;

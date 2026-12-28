@@ -17,7 +17,8 @@ const editor = by("textbox", "Your reply, editable");
 const copy = by("button", "Copy reply");
 const orderRow = by("button", /^\d\. How should your customers order/);
 const knowThis = by("button", "I know this", reply);
-const docs = by("button", "Project brief");
+const docs = by("tab", "Project brief");
+const replyTab = by("tab", "Reply with questions");
 const addPoint = by("button", "Add a point");
 const know = by("group", "How should customers order?");
 const ordering = by("listitem", "Online orders");
@@ -26,7 +27,7 @@ const draftBrief = by("region", "Draft brief");
 const clearPoints = by("list", "Confirmed points");
 const handReply = "Thanks! I'll send a quote after we confirm the details.";
 const draftKey = "briefready.draft.v1";
-const skip = by("button", "Skip to the reply");
+const skip = by("button", "See the draft brief");
 const unsure = by("button", "I’m not sure. I’ll ask them.");
 
 /** Waits for the answer, then passes the questions if any are asked. */
@@ -117,12 +118,12 @@ async function openDocs(page) {
 
 async function addNamedPoint(page, name) {
   await openDocs(page);
-  await until(() => page.evaluate(() => document.activeElement?.id === "doc-Brief"), "the brief to open");
+  await until(() => page.evaluate(() => document.activeElement?.id === "doc-tab-Brief"), "the brief to open");
   await page.click(addPoint);
   await page.type(name);
   await page.click(by("button", "Add it"));
   assert.ok((await page.value(by("textbox", "Project brief"))).includes(name), "the point in the brief");
-  await page.click(by("button", "Back to reply"));
+  await page.click(replyTab);
 }
 
 async function editReply(page, value) {
@@ -225,7 +226,7 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     await page.fill(message, bakery);
     await submit(page);
     await onQuestion(page, 1);
-    const total = await page.evaluate(() => Number(document.querySelector(".ask-title p").textContent.split(" of ")[1]));
+    const total = await page.evaluate(() => parseInt(document.querySelector(".ask-title p").textContent.split(" of ")[1]));
     for (let number = 1; number <= total; number++) {
       await onQuestion(page, number);
       await page.click(unsure);
@@ -379,7 +380,7 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     await orderingIsOpen(page);
     await page.locate(by("heading", /^Ask (this one thing|these \w+ things) before you send a price\.$/));
     // The brief is on the page at once, with the three kinds of point kept apart.
-    await expectText(page, draftBrief, "confirmed");
+    await expectText(page, draftBrief, "Confirmed");
     await page.locate(clearPoints);
     await page.locate(by("list", "Unclear points"));
   });
@@ -453,11 +454,11 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     await readExample(page);
     await addNamedPoint(page, "Allergen labels");
     await openDocs(page);
-    await page.click(by("button", "Project brief"));
-    assert.match(await page.value(by("textbox", "Project brief")), /Allergen labels \(Added by you\)/);
+    await page.click(docs);
+    assert.match(await page.value(by("textbox", "Project brief")), /Allergen labels/);
     await page.click(by("button", "Copy brief"));
     await expectNotice(page, "Project brief copied.");
-    await page.click(by("button", "Back to reply"));
+    await page.click(replyTab);
     await page.locate(copy);
   });
 
@@ -468,9 +469,9 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     await tell(page, "An order form");
     await expectText(page, reply, "Your brief changed after you edited this reply.");
     await openDocs(page);
-    await page.click(by("button", "Checklist"));
-    assert.match(await page.value(by("textbox", "Checklist")), /Online orders: an order form/);
-    await page.click(by("button", "Back to reply"));
+    await page.click(by("tab", "Checklist"));
+    await expectText(page, by("tabpanel", "Checklist"), "Online orders: an order form");
+    await page.click(replyTab);
     assert.equal(await page.value(editor), handReply);
     await page.click(by("button", "Use the suggested reply"));
     await page.click(by("button", "Keep my edits"));
@@ -478,6 +479,66 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     await page.click(by("button", "Use the suggested reply"));
     await page.click(by("button", "Replace my reply"));
     await until(async () => !await page.exists(editor), "the readable reply to return");
+  });
+
+  for (const width of [1280, 390]) {
+    await scenario(`Back and Forward move one screen at ${width}px, and nothing is lost`, async (page) => {
+      await page.viewport(width, 844);
+      const go = (way) => page.evaluate((name) => history[name](), way);
+      const home = () => page.locate(message);
+      await page.fill(message, bakery);
+      await submit(page);
+      await onQuestion(page, 1);
+      await page.click(unsure);
+      await onQuestion(page, 2);
+      await page.click(skip);
+      await page.locate(result);
+      // On a phone the brief is further down, so asking for it goes there.
+      if (width < 900) await until(() => page.evaluate(() => document.activeElement.id === "brief-title" &&
+        document.activeElement.getBoundingClientRect().top < innerHeight), "the brief in view");
+      assert.doesNotMatch(await page.evaluate(() => location.href + JSON.stringify(history.state)), /bakery/i);
+      await go("back");
+      await onQuestion(page, 2);
+      await go("back");
+      await onQuestion(page, 1);
+      await go("back");
+      await home();
+      assert.equal(await page.value(message), bakery);
+      await go("forward");
+      await onQuestion(page, 1);
+      await go("forward");
+      await onQuestion(page, 2);
+      await go("forward");
+      await page.locate(result);
+      await page.reload();
+      await page.locate(result);
+      await go("back");
+      await onQuestion(page, 2);
+      await go("forward");
+      await page.locate(result);
+      await page.click(by("button", "New message"));
+      await home();
+      await go("back");
+      await page.locate(result);
+    });
+  }
+
+  await scenario("the checklist ticks, stays editable and copies, and the tabs work by arrow keys", async (page) => {
+    await readExample(page);
+    await openDocs(page);
+    await until(() => page.evaluate(() => document.activeElement?.id === "doc-tab-Brief"), "the brief tab");
+    await page.key("ArrowRight");
+    await until(() => page.evaluate(() => document.activeElement?.id === "doc-tab-Checklist"), "the checklist tab");
+    await page.locate(by("heading", "Your deliverables checklist."));
+    await page.click(by("checkbox", /^Photos/));
+    await page.click(by("button", "Copy checklist"));
+    await expectNotice(page, "Checklist copied.");
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /\[x\] Photos/);
+    await page.reload();
+    await page.click(by("tab", "Checklist"));
+    assert.equal(await page.inspect(by("checkbox", /^Photos/), function () { return this.checked; }), true);
+    await page.click(by("button", "Edit"));
+    assert.match(await page.value(by("textbox", "Checklist")), /\[x\] Photos/);
   });
 
   await scenario("a hand-edited reply with a price the client never wrote is flagged", async (page) => {

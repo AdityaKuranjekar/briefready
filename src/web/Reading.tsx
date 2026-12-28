@@ -10,7 +10,7 @@ export interface Phrase { start: number; end: number; text: string }
 
 const MOST_WORDS = 7, MOST_LETTERS = 48;
 /** A fast answer still gives this long to see what happened, before the result is built. */
-const SHORTEST = 1500;
+const SHORTEST = 900;
 const media = (query: string) => typeof matchMedia !== "undefined" && matchMedia(query).matches;
 
 /** Their message cut where they paused, a few words at a time, with where each piece sits. */
@@ -68,7 +68,7 @@ function gather(screen: HTMLElement) {
   const y = root?.width ? root.top + root.height / 2 : innerHeight * .45;
   Object.assign(screen.querySelector<HTMLElement>(".seed")!.style, { left: x - 7 + "px", top: y - 7 + "px" });
   const easing = "cubic-bezier(.65,0,.2,1)";
-  const move = { duration: 460, fill: "forwards" as const, easing };
+  const move = { duration: 300, fill: "forwards" as const, easing };
   // Their message is the same words on both screens, so it moves up from the list to its new place.
   const said = screen.querySelector(".said")?.getBoundingClientRect();
   const message = document.querySelector<HTMLElement>(".ask-said, .result .wrote");
@@ -158,11 +158,11 @@ export function Reading({ source, arrived, landing, onSkip, onReady, onDone }: {
     const first = [...ticked][0];
     if (first !== undefined && ![...ticked].some((at) => Math.floor(at / room) === page)) setTurn(Math.floor(first / room));
     let fade: Animation | undefined;
-    const draw = setTimeout(() => { setLeaving(true); gather(screen.current!); }, 500);
+    const draw = setTimeout(() => { setLeaving(true); gather(screen.current!); }, 300);
     const end = setTimeout(() => {
-      fade = screen.current!.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: "forwards", easing: "ease-out" });
+      fade = screen.current!.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: "forwards", easing: "ease-out" });
       fade.onfinish = () => calls.current.onDone();
-    }, 980);
+    }, 620);
     return () => { clearTimeout(draw); clearTimeout(end); fade?.cancel(); };
   }, [landing]);
 

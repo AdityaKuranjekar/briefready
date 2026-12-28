@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import type { Question } from "../engine/types";
 import { Button } from "./Buttons";
-import type { Action } from "./state";
+import { NO_GUESS, type Action } from "./state";
 import { know as copy } from "./copy";
 
 /** Opens under a question when the user already knows the answer, or has an idea to offer. */
@@ -36,7 +36,7 @@ export function Know({ question, dispatch, onClose, onUnsure }: {
         onChange={(event) => { setTyped(event.target.value); setPicked(""); setEmpty(false); }} />
       <div className="actions">
         <Button type="submit" className="line">{copy.told}</Button>
-        <Button className="line" onClick={() => save(true)}>{copy.suggest}</Button>
+        {!NO_GUESS.has(question.id) && <Button className="line" onClick={() => save(true)}>{copy.suggest}</Button>}
         <Button className="txt" onClick={onUnsure}>{copy.unsure}</Button>
       </div>
     </form>

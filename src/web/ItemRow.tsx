@@ -6,8 +6,8 @@ import { Button } from "./Buttons";
 import type { Action } from "./state";
 import { point as copy, result } from "./copy";
 
-export function ItemRow({ item, selected, showQuote, dispatch, requestFocus }: {
-  item: Item; selected: boolean; showQuote: () => void; dispatch: (action: Action) => void;
+export function ItemRow({ item, group, selected, showQuote, dispatch, requestFocus }: {
+  item: Item; group: string; selected: boolean; showQuote: () => void; dispatch: (action: Action) => void;
   requestFocus: (id: string) => void;
 }) {
   const [editing, setEditing] = useState<"rename" | "condition" | null>(null);
@@ -35,8 +35,9 @@ export function ItemRow({ item, selected, showQuote, dispatch, requestFocus }: {
       closeEdit();
     }}>
     <div className="item-head">
-      <h3 id={headingId} tabIndex={-1}>{rowTitle(item)}</h3>
-      <span className={"label " + label}>{copy.states[label]}</span>
+      <h3 id={headingId} tabIndex={-1} dir="auto">{rowTitle(item)}</h3>
+      {/* The group header already says it. Only a point that differs from its group says so again. */}
+      {label !== group && <span className={"label " + label}>{copy.states[label]}</span>}
       <Button className="row-menu" aria-label={copy.changeNamed(item.title)} aria-expanded={menu}
         onClick={() => { setMenu(!menu); setEditing(null); }}>
         {copy.change}

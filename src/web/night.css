@@ -4,9 +4,7 @@ main.result { --ink: var(--w-cream); --soft: color-mix(in srgb, #fff 72%, var(--
   --wash: color-mix(in srgb, #fff 6%, var(--w-night)); --accent: var(--w-cream); background: var(--w-night); color: var(--ink); }
 main.result :focus-visible { outline-color: var(--w-mint); }
 main.result .button:not(.evidence), main.result summary { white-space: nowrap; }
-main.result .source .c1, main.result .lines .c1 { --q: var(--w-mint); }
-main.result .source .c2, main.result .lines .c2 { --q: var(--w-amber); }
-main.result .source .c3, main.result .lines .c3 { --q: var(--w-pink); }
+main.result .source { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, #fff 24%, var(--w-night)) var(--w-night); }
 main.result mark:not(.quote) { color: inherit; border-bottom-color: color-mix(in srgb, currentColor 40%, var(--w-night) / 0); }
 main.result .pull mark { text-indent: -.4em; }
 /* The message stays in sight while the reading lines gather over it. */
@@ -15,6 +13,7 @@ main.result.arriving .source { visibility: visible; }
 main.result h1[tabindex="-1"]:focus-visible, main.result h2[tabindex="-1"]:focus-visible { outline: none; }
 main.result .result-top, main.result .result-top > div { flex-wrap: wrap; row-gap: 0; }
 main.result .result-top > div { justify-content: flex-end; }
+@media (min-width: 900px) { main.result .title h1 { min-height: 2.16em; } }
 main.result .primary, main.result .primary:disabled { background: var(--w-cream); color: var(--w-night); }
 main.result .primary:hover:not(:disabled) { background: #fff; }
 main.result .txt { color: inherit; }
@@ -36,6 +35,9 @@ main.result .q-text:hover, main.result .q.hot .q-text { background: color-mix(in
 main.result .q.on .q-text { background: color-mix(in srgb, var(--q) 12%, var(--w-cream)); }
 main.result .tag b { background: var(--w-cream); }
 main.result .know, main.result .brief { padding: 10px 16px 14px; border-radius: 18px; }
+main.result .sheet { padding: 8px 18px 14px; border-radius: 28px; }
+main.result .sheet textarea { padding: 8px 0; border: 0; border-radius: 4px; background: none; }
+main.result .sheet :focus-visible { outline-color: var(--w-ink); }
 main.result .choice[aria-pressed="true"] { background: var(--w-ink); color: var(--w-cream); }
 main.result .letter textarea { background: none; }
 main.result .leave:hover { background: var(--line); color: var(--ink); }

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /** Thin lines from each phrase to its question, on wide screens. They are decoration: the numbers carry the meaning. */
-export function Lines({ ids, hot, hidden }: { ids: string[]; hot: number | null; hidden: boolean }) {
+export function Lines({ ids, tones, hot, hidden }: { ids: string[]; tones: string[]; hot: number | null; hidden: boolean }) {
   const self = useRef<SVGSVGElement>(null);
   const [paths, setPaths] = useState<{ id: string; at: number; d: string }[]>([]);
   const [, setTick] = useState(0);
@@ -35,5 +35,5 @@ export function Lines({ ids, hot, hidden }: { ids: string[]; hot: number | null;
     if (JSON.stringify(next) !== JSON.stringify(paths)) setPaths(next);
   });
   return <svg ref={self} className="lines" aria-hidden="true">{paths.map(({ id, at, d }) =>
-    <path key={id} d={d} pathLength={1} className={"c" + (at % 3 + 1) + (hot === at ? " hot" : "")} />)}</svg>;
+    <path key={id} d={d} pathLength={1} className={"t-" + tones[at] + (hot === at ? " hot" : "")} />)}</svg>;
 }
