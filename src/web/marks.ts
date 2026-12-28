@@ -1,4 +1,4 @@
-import type { Brief, Span } from "../engine/types";
+import type { Brief, Item, Span } from "../engine/types";
 import { displayLabel } from "../reply";
 import { tasteFor, type ReplyLine } from "./state";
 
@@ -10,6 +10,21 @@ export interface Mark {
   /** Positions in the reply, from 0, of the questions about these words. */
   questions: number[];
   items: string[];
+}
+
+export type Group = "confirmed" | "unclear" | "missing";
+/** Which of the three groups of the brief a point is listed in. */
+export function groupOf(item: Item): Group {
+  const label = displayLabel(item);
+  if (item.place !== "waiting" || label === "confirmed") return "confirmed";
+  return label === "missing" ? "missing" : "unclear";
+}
+
+/** A question takes the colour of the point it asks about. Its number says which question it is. */
+export function toneOf(brief: Brief, line: ReplyLine): Group | "none" {
+  const ids = line.question?.itemIds ?? [];
+  const item = brief.items.find(({ id }) => ids.includes(id));
+  return item ? groupOf(item) : "none";
 }
 
 /** The words one question is about. None when they never mentioned the thing. */

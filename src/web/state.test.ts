@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { briefText, checklistText, replyText } from "../reply";
 import { extractMessage } from "./extract";
-import { MESSAGE_LIMIT, asksFor, choiceFor, composedReply, initialState, reducer, replyNeedsReview, restoreDraft } from "./state";
+import { extractWithRules } from "../extract/rules";
+import { MESSAGE_LIMIT, asksFor, choiceFor, composedReply, dayWords, initialState, meaningsLeft, reducer, replyNeedsReview, restoreDraft, toggleLine, waysFor, withTicks } from "./state";
 
 async function draftWithItems() {
   const source = "We need a home, menu and contact page, plus online orders.";
@@ -214,5 +215,80 @@ describe("the questions between reading and the reply", () => {
     const id = asksFor(state.brief!, [])[0]!.id;
     const left = reducer(state, { type: "leave", id });
     expect(asksFor(left.brief!, left.draft.edits).map((question) => question.id)).not.toContain(id);
+  });
+});
+
+describe("the question screen's date and count", () => {
+  const source = "Build a modern website quickly";
+  const read = () => {
+    const message = reducer(initialState(), { type: "message", value: source });
+    return reducer(message, { type: "read", source, points: extractWithRules(source) });
+  };
+
+  it("keeps the year of a picked date", () => {
+    expect(dayWords("2027-02-15")).toBe("15 February 2027");
+  });
+
+  it("counts an open free-text or date question as more than one job, and drops it once answered", () => {
+    let state = read();
+    const asks = asksFor(state.brief!, []);
+    const before = meaningsLeft(state.brief!, []);
+    expect(before).toBe(asks.reduce((total, question) => total * waysFor(state.brief!, question), 1));
+    for (const question of asks) expect(waysFor(state.brief!, question)).toBeGreaterThan(1);
+    const date = asks.find((question) => question.id.startsWith("deadline"))!;
+    expect(waysFor(state.brief!, date)).toBe(3);
+    state = reducer(state, { type: "answer", id: date.id, value: "ready by 15 February 2027", mine: true });
+    expect(meaningsLeft(state.brief!, state.draft.edits)).toBe(before / 3);
+  });
+});
+
+describe("ticking the checklist", () => {
+  it("ticks and unticks a line without freezing the text", () => {
+    const text = "[ ] Pages\n[ ] Photos";
+    expect(withTicks(text, ["Photos"])).toBe("[ ] Pages\n[x] Photos");
+    expect(toggleLine("[x] Pages\n[ ] Photos", 0)).toBe("[ ] Pages\n[ ] Photos");
+    expect(toggleLine("[ ] Pages\n[ ] Photos", 1)).toBe("[ ] Pages\n[x] Photos");
+  });
+
+  it("keeps ticks through a saved draft", () => {
+    const message = reducer(initialState(), { type: "message", value: "We need a logo for our shop, please." });
+    const state = reducer(message, { type: "tick", line: "Logo" });
+    expect(restoreDraft(JSON.stringify(state.draft)).draft.ticks).toEqual(["Logo"]);
+    expect(reducer(state, { type: "tick", line: "Logo" }).draft.ticks).toEqual([]);
+  });
+});
+
+describe("a guess about a date or an amount", () => {
+  it("is never kept as a suggestion, so the question stays open", () => {
+    const source = "Build a modern website quickly";
+    const message = reducer(initialState(), { type: "message", value: source });
+    const state = reducer(message, { type: "read", source, points: extractWithRules(source) });
+    const next = reducer(state, { type: "answer", id: "deadline.date", value: "this week", mine: true });
+    expect(next.brief!.suggestions?.["deadline.date"]).toBeUndefined();
+    expect(next.brief!.questions.map(({ id }) => id)).toContain("deadline.date");
+    expect(replyText(next.brief!)).not.toContain("My suggestion");
+  });
+});
+
+describe("the browser's Back button", () => {
+  const source = "Build a modern website quickly";
+  const read = () => reducer(reducer(initialState(), { type: "message", value: source }),
+    { type: "read", source, points: extractWithRules(source) });
+
+  it("shows home without losing the work, and Forward returns to it, even after a refresh", () => {
+    const away = reducer(read(), { type: "visit", to: "home" });
+    expect(away.draft.home).toBe(true);
+    const restored = restoreDraft(JSON.stringify(away.draft));
+    expect(restored.draft.home).toBe(true);
+    const back = reducer(restored, { type: "visit", to: undefined });
+    expect(back.draft.home).toBeUndefined();
+    expect(back.brief).not.toBeNull();
+  });
+
+  it("starts a new draft when the message is changed on home, and Undo can return", () => {
+    const changed = reducer(reducer(read(), { type: "visit", to: "home" }), { type: "message", value: "A logo" });
+    expect(changed.brief).toBeNull();
+    expect(changed.draft.message).toBe("A logo");
+    expect(reducer(changed, { type: "undo" }).draft.message).toBe(source);
   });
 });

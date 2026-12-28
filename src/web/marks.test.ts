@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { buildBrief } from "../engine/buildBrief";
 import { checkDetails } from "../extract/proposals";
 import { extractMessage } from "./extract";
-import { marksFor, phraseFor } from "./marks";
+import { extractWithRules } from "../extract/rules";
+import { groupOf, marksFor, phraseFor, toneOf } from "./marks";
 import { composedReply } from "./state";
 
 const source = "We need a short video for our gym's opening. We'll send the clips and the logo. Something catchy.";
@@ -43,5 +44,17 @@ describe("what is marked in their message", () => {
       const phrase = phraseFor(brief, line);
       expect(marks.some(({ questions }) => questions.includes(at))).toBe(phrase !== undefined);
     });
+  });
+});
+
+describe("the colour of a question", () => {
+  it("is the status of the point it asks about, never its number", () => {
+    const source = "Build a modern website quickly for our bakery. Customers should be able to order online.";
+    const brief = buildBrief(source, extractWithRules(source));
+    for (const question of [...brief.questions, ...brief.laterQuestions]) {
+      const item = brief.items.find(({ id }) => question.itemIds.includes(id))!;
+      expect(toneOf(brief, { id: question.id, text: question.ask, question })).toBe(groupOf(item));
+    }
+    expect(toneOf(brief, { id: "both", text: "Which matters more?" })).toBe("none");
   });
 });
