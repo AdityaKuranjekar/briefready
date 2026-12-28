@@ -2,7 +2,18 @@
 
 The worst mistake BriefReady can make is a **wrong Clear**: telling the freelancer something is settled when it is not. That is the main number. A needless question is the second.
 
-## Result, 27 December 2026
+## Result on the model we ship, 28 December 2026
+
+Gemini 3.5 Flash-Lite over its API, one run each, the same 40 messages and answer key as below.
+
+| Reading | Wrong Clears, of 276 | Still held back although settled, of 31 | Quotes not in the message |
+|---|---|---|---|
+| Gemini 3.5 Flash-Lite alone, plain prompt | 102 | 3 | 1 of 181 |
+| BriefReady: our prompt and our checks | 6 | 18 | 0 |
+
+The two rows differ in the prompt as well as the checks, so this measures the whole reading step, not the checks alone. Holding back 18 of 31 settled points is the price, and it is the next thing to improve. These messages were used to fix bugs, so expect a new set to be harder.
+
+## Earlier result with two other models, 27 December 2026
 
 40 messages we made with AI, 307 points in the answer key: 276 not settled, 31 settled.
 
@@ -20,7 +31,7 @@ On the 10 messages held back until the end, the first run gave 18 to 10 and 17 t
 
 - The answer key was made by two AI labellers and a fixed rule for disagreements. No person has labelled it yet. The two agreed on clear or waiting for 175 of 195 points they both found.
 - We fixed bugs after reading these messages, including the held-back ones. The full-set numbers are tuning results. A new unseen set and human labels are needed for a fair score.
-- The models ran once each, through a command-line tool, not through the API and not with the model the server uses by default (Gemini 3.5 Flash-Lite).
+- Every model ran once. The two earlier models ran through a command-line tool, not through the API.
 - Asking about everything would score zero wrong Clears. That is why both columns are printed.
 
 ## What each fix came from
