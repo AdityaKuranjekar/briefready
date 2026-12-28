@@ -1,8 +1,8 @@
 /** Runs the guard cases against a running server.
  *    BASE_URL=http://127.0.0.1:8799 node bench/guard.mjs [--sample 8] [--holdout] [--spacing 6500] [--compare URL] [--out file.json]
  *    node bench/guard.mjs --rules      (no server: the rules path only)
- *  The server allows 10 readings a minute and 30 a day for one address. For a full run start it with
- *  VISITOR_MINUTE_CAP and VISITOR_DAILY_CAP raised and pass --spacing 500. To compare two models or
+ *  The server allows 10 readings a minute, 50 an hour and 100 a day for one address. For a full run start it with
+ *  VISITOR_MINUTE_CAP, VISITOR_HOURLY_CAP, VISITOR_DAILY_CAP and SHARED_HOURLY_CAP raised and pass --spacing 500. To compare two models or
  *  prompts, run two servers and give the second as --compare. */
 import "./runtime.mjs";
 import { readFile, writeFile } from "node:fs/promises";

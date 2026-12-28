@@ -49,7 +49,7 @@ If an isolated test environment prevents Chrome's own sandbox from starting, set
 
 ## Limits
 
-The editor accepts up to 6,000 JavaScript string units per message. The API allows each visitor 10 reads a minute and 30 a day, and 500 reads a day in total. Days and minutes are counted in UTC. Masking and extraction use heuristics. Review the result before sending it. Price, effort, and delivery commitments are yours to decide.
+The editor accepts up to 6,000 JavaScript string units per message. The API allows each visitor 10 reads a minute, 50 an hour and 100 a day, and everyone together 100 an hour and 500 a day in total. Days and minutes are counted in UTC. Masking and extraction use heuristics. Review the result before sending it. Price, effort, and delivery commitments are yours to decide.
 
 ## AI assistance
 
