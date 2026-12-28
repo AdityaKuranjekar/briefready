@@ -84,7 +84,8 @@ export function useClock(track: RefObject<HTMLDivElement | null>, stage: RefObje
       }, wait);
     };
     function settle() {
-      if (finger || still() || document.activeElement?.matches("textarea, input")) return;
+      // Never while they are in a message box or on one of its buttons: nothing moves as they type or send.
+      if (finger || still() || document.activeElement?.closest("form")) return;
       const rest = restStop(position(), direction, SNAPS);
       if (rest) glide.current(rest.stop, rest.time);
     }

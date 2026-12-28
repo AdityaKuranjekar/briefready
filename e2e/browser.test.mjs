@@ -339,6 +339,28 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     assert.deepEqual(jumps, [], moves.map((move) => move.toFixed(3)).join(" "));
   }, { motion: true });
 
+  await scenario("nothing moves while the visitor is on the box or its button", async (page) => {
+    await page.viewport(1440, 900);
+    const moved = await page.evaluate(async () => {
+      // A third of a screen is far enough for the page to glide on by itself.
+      document.querySelector('form.paste button[type="submit"]').focus({ preventScroll: true, focusVisible: false });
+      const at = Math.round(document.querySelector(".h-stage").offsetHeight / 3);
+      scrollTo({ top: at, behavior: "instant" });
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      return Math.round(scrollY) - at;
+    });
+    assert.equal(moved, 0);
+  }, { motion: true });
+
+  await scenario("a file dropped on the page fills the box", async (page) => {
+    await page.evaluate(() => {
+      const data = new DataTransfer();
+      data.items.add(new File(["We need a home page and a contact page for the new clinic."], "note.txt", { type: "text/plain" }));
+      document.querySelector("h1").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }));
+    });
+    await until(async () => (await page.value(message)).includes("new clinic"), "the dropped words");
+  });
+
   await scenario("a key press stops the glide where it is", async (page) => {
     await page.viewport(1440, 900);
     const stopped = await page.evaluate(async () => {
