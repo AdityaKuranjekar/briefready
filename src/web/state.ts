@@ -2,6 +2,7 @@ import { addUserItem, answerDecision, buildBrief, editItem, removeItem, suggestD
 import { DECISIONS } from "../engine/decisions";
 import type { Brief, ExtractedPoint, ItemType, Question, ReadingDetails } from "../engine/types";
 import { replyParts, replyString, tasteChoices, type TasteKind } from "../assist/index";
+import { choicesFor } from "../assist/choices";
 import { parseDetails } from "../extract/proposals";
 import { replyText } from "../reply";
 import { notices, reply as replyCopy } from "./copy";
@@ -30,6 +31,8 @@ interface Draft {
   edits: Edit[];
   reply: string | null;
   documents?: Partial<Record<"Brief" | "Checklist", string>>;
+  /** Checklist lines ticked off, kept apart from the text so that ticking never freezes it. */
+  ticks?: string[];
   mode?: "ai" | "rules";
   reason?: string;
   replyBasis?: string;
@@ -39,6 +42,8 @@ interface Draft {
   base?: number;
   /** The question on screen before the reply. Not set once the reply is showing. */
   step?: number;
+  /** They went back to the first screen. The work is kept for Forward. */
+  home?: boolean;
 }
 
 export interface State {
@@ -59,6 +64,8 @@ export type Action = Edit
   | { type: "step"; step: number | undefined }
   | { type: "reply"; value: string | null }
   | { type: "document"; name: "Brief" | "Checklist"; value: string | null }
+  | { type: "tick"; line: string }
+  | { type: "visit"; to: "home" | number | undefined }
   | { type: "undo" }
   | { type: "new" };
 
@@ -75,8 +82,11 @@ export function applyItemEdit(brief: Brief, edit: ItemEdit): Brief {
   }
 }
 
+/** A guess at a date or an amount is never suggested to the client. Only what they said counts. */
+export const NO_GUESS = new Set(["deadline.date", "budget.range"]);
+
 function applyAnswer(brief: Brief, { id, value, mine }: AnswerEdit): Brief {
-  if (mine || value === null) return suggestDecision(brief, id, value);
+  if (mine || value === null) return suggestDecision(brief, id, mine && NO_GUESS.has(id) ? null : value);
   return answerDecision(brief, id, value);
 }
 
@@ -162,6 +172,30 @@ export function choiceFor(edits: Edit[], id: string): string | null | undefined 
   return undefined;
 }
 
+/** A picked date keeps its year: "15 February" alone is a different promise next year. */
+export const dayWords = (iso: string) =>
+  new Date(iso + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+/** How many readings an open question has. It is open, so never fewer than two, and another date is one more. */
+export function waysFor(brief: Brief, question: Question): number {
+  const { options, date } = choicesFor(question.id, tasteFor(brief, question)?.options);
+  return Math.max(2, options.length + (date ? 1 : 0));
+}
+
+/** The jobs their message could still mean: every question nothing has been said about, multiplied out. */
+export function meaningsLeft(brief: Brief, edits: Edit[]): number {
+  return asksFor(brief, edits).filter(({ id }) => !choiceFor(edits, id))
+    .reduce((total, question) => total * waysFor(brief, question), 1);
+}
+
+/** The checklist with the ticked lines marked. */
+export const withTicks = (text: string, ticks: string[]) =>
+  text.split("\n").map((line) => line.startsWith("[ ] ") && ticks.includes(line.slice(4)) ? "[x] " + line.slice(4) : line).join("\n");
+
+/** Ticks or unticks one line of a checklist the user has written in themselves. */
+export const toggleLine = (text: string, at: number) => text.split("\n")
+  .map((line, index) => index !== at ? line : line.startsWith("[x] ") ? "[ ] " + line.slice(4) : "[x] " + line.slice(4)).join("\n");
+
 /** The suggested reply with the user's choices in it, and which of its lines are questions. */
 export function composedReply(brief: Brief, edits: Edit[]): { text: string; questions: ReplyLine[] } {
   const engine = replyText(brief);
@@ -202,8 +236,11 @@ export function reducer(state: State, action: Action): State {
   const { draft, brief } = state;
   switch (action.type) {
     case "message":
-      if (brief) return state;
-      return { ...state, draft: { ...draft, message: action.value } };
+      if (!brief) return { ...state, draft: { ...draft, message: action.value } };
+      if (!draft.home || action.value === draft.message) return state;
+      // Changing the message on the first screen starts over, and Undo brings the old work back.
+      return { ...initialState(), previousDraft: { ...draft, home: undefined },
+        draft: { message: action.value, points: null, edits: [], reply: null } };
     case "read":
       if (brief || action.source !== draft.message || !action.source.trim() || action.source.length > MESSAGE_LIMIT) return state;
       {
@@ -218,7 +255,7 @@ export function reducer(state: State, action: Action): State {
       if (!brief || !action.source.startsWith(draft.message) || action.source.length > MESSAGE_LIMIT) return state;
       const { source, points, details, mode, reason } = action;
       let edits = carried(draft, buildBrief(source, points, details));
-      const follow = (): Draft => ({ message: source, points, details, mode, reason, edits, reply: null, before: draft, base: edits.length });
+      const follow = (): Draft => ({ message: source, points, details, mode, reason, edits, reply: null, ticks: draft.ticks, before: draft, base: edits.length });
       const reread = openDraft(follow()).brief!;
       const stillOpen = new Set([...reread.questions, ...reread.laterQuestions].map(({ id }) => id));
       // Their words close what they plainly answer. Everything else stays open.
@@ -246,6 +283,17 @@ export function reducer(state: State, action: Action): State {
       if (action.value === null) delete documents[action.name];
       else documents[action.name] = action.value;
       return { ...state, draft: { ...draft, documents } };
+    }
+    case "visit": {
+      if (!brief) return state;
+      if (action.to === "home") return { ...state, draft: { ...draft, home: true } };
+      const step = action.to !== undefined && action.to < asksFor(brief, draft.edits).length ? action.to : undefined;
+      return { ...state, notice: "", draft: { ...draft, home: undefined, step } };
+    }
+    case "tick": {
+      const ticks = draft.ticks ?? [];
+      return { ...state, draft: { ...draft, ticks: ticks.includes(action.line)
+        ? ticks.filter((line) => line !== action.line) : [...ticks, action.line] } };
     }
     case "new":
       return { ...initialState(), previousDraft: draft, notice: notices.fresh };
@@ -339,6 +387,8 @@ function parseDraft(value: unknown): Draft | null {
       Brief: typeof value.documents.Brief === "string" ? value.documents.Brief : undefined,
       Checklist: typeof value.documents.Checklist === "string" ? value.documents.Checklist : undefined,
     } : undefined,
+    ...(value.home === true && { home: true }),
+    ...(Array.isArray(value.ticks) && { ticks: value.ticks.filter((line: unknown) => typeof line === "string") as string[] }),
     mode: value.mode === "ai" || value.mode === "rules" ? value.mode : undefined,
     reason: typeof value.reason === "string" ? value.reason : undefined,
     replyBasis: typeof value.replyBasis === "string" ? value.replyBasis : undefined,

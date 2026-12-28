@@ -4,18 +4,19 @@ import type { Brief, Question } from "../engine/types";
 import { replyChecks, type ReplyCheck } from "../assist/index";
 import { briefText, checklistText, unsupportedFacts } from "../reply";
 import { Button } from "./Buttons";
+import { Tabs } from "./Tabs";
 import { Know } from "./Question";
-import { MESSAGE_LIMIT, composedReply, replyChoices, type Action, type ReplyLine, type State } from "./state";
+import { MESSAGE_LIMIT, NO_GUESS, composedReply, replyChoices, toggleLine, withTicks, type Action, type ReplyLine, type State } from "./state";
 import { know as knowCopy, notices, reply as copy, result } from "./copy";
 
 export type Doc = "Brief" | "Checklist";
 const docNames = { Brief: copy.brief, Checklist: copy.checklist } as const;
 
-export function Reply({ state, brief, composed, stale, active, onSelect, doc, onDoc, dispatch, focus, onFollowUp, hot, onHot, unmentioned, onUndo }: {
+export function Reply({ state, brief, composed, stale, active, onSelect, doc, onDoc, dispatch, focus, onFollowUp, hot, onHot, unmentioned, tones, onUndo }: {
   state: State; brief: Brief; composed: ReturnType<typeof composedReply>; stale: boolean; active: string;
   onSelect: (id: string) => void; doc: Doc | null; onDoc: (doc: Doc | null) => void; dispatch: (action: Action) => void;
   focus: (id: string) => void; onFollowUp: (text: string) => void;
-  hot: number | null; onHot: (question: number | null) => void; unmentioned: boolean[]; onUndo: () => void;
+  hot: number | null; onHot: (question: number | null) => void; unmentioned: boolean[]; tones: string[]; onUndo: () => void;
 }) {
   const [going, setGoing] = useState("");
   const [nudged, setNudged] = useState("");
@@ -28,16 +29,17 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
   const [warning, setWarning] = useState<ReplyCheck | null>(null);
   const [sent, setSent] = useState(false);
   const [followError, setFollowError] = useState("");
+  const [editList, setEditList] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const attempt = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const saved = doc ? draft.documents?.[doc] ?? null : draft.reply;
   const value = saved ?? (doc === "Brief" ? briefText(brief)
-    : doc === "Checklist" ? checklistText(brief) : composed.text);
+    : doc === "Checklist" ? withTicks(checklistText(brief), draft.ticks ?? []) : composed.text);
   const unsupported = !doc && !warning && draft.reply !== null
     ? unsupportedFacts({ ...brief, recordedAnswers: Object.values(answers) }, draft.reply) : [];
   const name = doc ? doc.toLowerCase() : "reply";
-  const textarea = doc !== null || editing;
+  const textarea = doc === "Brief" || (doc === "Checklist" ? editList : editing);
   /** The suggested reply can still be changed line by line. A hand-written one is the user's own. */
   const suggested = !doc && !editing && draft.reply === null;
   const { added } = replyChoices(draft.edits);
@@ -78,6 +80,7 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
     } catch {
       if (mine !== attempt.current) return;
       if (!doc) setEditing(true);
+      if (doc === "Checklist") setEditList(true);
       requestAnimationFrame(() => {
         field.current?.focus();
         field.current?.select();
@@ -102,7 +105,8 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
     setCopy(null);
     setKnow("");
     setAdding(false);
-    focus("doc-" + (next ?? "Reply"));
+    setEditList(false);
+    focus("doc-tab-" + (next ?? "Reply"));
   }
   function addPoint(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -144,13 +148,13 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
     focus("question-" + next);
   }
 
-  const question = ({ id, text }: ReplyLine, at: number) => <div key={id} className={"q c" + (at % 3 + 1) +
+  const question = ({ id, text }: ReplyLine, at: number) => <div key={id} className={"q t-" + tones[at] +
     (active === id && suggested ? " on" : "") + (hot === at ? " hot" : "") + (going === id ? " going" : "") + (nudged === id ? " nudge" : "")}
     onPointerEnter={() => onHot(at)} onPointerLeave={() => onHot(null)} onFocus={() => onHot(at)} onBlur={() => onHot(null)}
     onAnimationEnd={() => setNudged("")}>
     <span className={"tag" + (unmentioned[at] ? " none" : "")}><b data-line={at} aria-hidden="true">{at + 1}</b>
       {unmentioned[at] && <span>{result.never}</span>}</span>
-    <button type="button" className="q-text" id={"question-" + id} aria-current={active === id && suggested || undefined}
+    <button type="button" className="q-text" id={"question-" + id} dir="auto" aria-current={active === id && suggested || undefined}
       aria-description={unmentioned[at] ? result.never : undefined}
       onClick={() => { onSelect(id); setKnow(""); }}>{text}</button>
   </div>;
@@ -164,14 +168,30 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
         next++;
         return question({ ...asked, text: line }, next - 1);
       }
-      return line ? <p key={index}>{line}</p> : <br key={index} />;
+      return line ? <p key={index} dir="auto">{line}</p> : <br key={index} />;
+    });
+  }
+
+  /** Their checklist as real boxes to tick. The text underneath is what gets copied. */
+  function ticklist() {
+    if (!value.trim()) return <p className="empty">{copy.emptyList}</p>;
+    return value.split("\n").map((line, at) => {
+      const box = /^\[([ x])\] (.*)$/.exec(line);
+      if (box) return <label key={at} className="tick-row">
+        <input type="checkbox" checked={box[1] === "x"} onChange={() => saved === null
+          ? dispatch({ type: "tick", line: box[2]! }) : edit(toggleLine(saved, at))} />
+        <span dir="auto">{box[2]}</span>
+      </label>;
+      if (!line.trim()) return null;
+      return line.startsWith("- ") ? <p key={at} className="later" dir="auto">{line.slice(2)}</p>
+        : <h2 key={at} dir="auto">{line.replace(/^#+ /, "")}</h2>;
     });
   }
 
   /** Everything about the selected question. It sits under the box, so none of it looks copied. */
   function about(line: ReplyLine) {
     const { id, question: decision } = line;
-    const suggestion = brief.suggestions?.[id];
+    const suggestion = NO_GUESS.has(id) ? undefined : brief.suggestions?.[id];
     const vague = answers[id];
     const why = decision?.why ?? (id === "also" && brief.also ? copy.whyAlso(brief.also.quote) : copy.whyBoth);
     return <div className="about" role="group" aria-label={copy.about(current + 1)}>
@@ -192,14 +212,16 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
   return <section className="reply" aria-label={copy.label}>
     {notice && <div className="noted"><p className="notice" role="status">{notice}</p>
       {notice === notices.leftOut && <Button className="txt" onClick={onUndo}>{copy.putBack}</Button>}</div>}
-    <div className="docs" role="group" aria-label={copy.docsLabel}>{([null, "Brief", "Checklist"] as const).map((item) =>
-      <Button key={item ?? "Reply"} id={"doc-" + (item ?? "Reply")} className="txt" aria-pressed={doc === item} onClick={() => open(item)}>
-        {item ? docNames[item] : copy.replyTab}</Button>)}</div>
-    <div className={doc ? "sheet" : "letter"}>
+    <div className="docs">
+      <Tabs id="doc" label={copy.docsLabel} values={["Reply", "Brief", "Checklist"] as const} value={doc ?? "Reply"}
+        onChange={(tab) => open(tab === "Reply" ? null : tab)} name={(tab) => tab === "Reply" ? copy.replyTab : docNames[tab]} />
+    </div>
+    <div id="doc-panel" role="tabpanel" aria-labelledby={"doc-tab-" + (doc ?? "Reply")} className={doc ? "sheet" : "letter"}>
       {!doc && <span className="unsent">{copy.unsent}</span>}
-      {textarea ? <textarea ref={field} aria-label={doc ? docNames[doc] : copy.editor} rows={12}
+      {textarea ? <textarea ref={field} dir="auto" aria-label={doc ? docNames[doc] : copy.editor} rows={12}
         value={value} onChange={(event) => edit(event.target.value)} />
-        : draft.reply !== null ? <div className="own">{draft.reply}</div>
+        : doc ? <div className="ticks">{ticklist()}</div>
+        : draft.reply !== null ? <div className="own" dir="auto">{draft.reply}</div>
         : <div className="letter-text">{letter()}</div>}
     </div>
     {saved !== null && <div className="edited">
@@ -241,7 +263,7 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
         {/* Both labels share one cell, so the button never changes width. */}
         <span className="labels"><span>{copy.copy(name)}</span><span>{copy.copied}</span></span>
       </Button>
-      {doc ? <Button className="txt" onClick={() => open(null)}>{copy.back}</Button>
+      {doc ? doc === "Checklist" && <Button className="txt" onClick={() => setEditList(!editList)}>{editList ? copy.done : copy.edit}</Button>
         : !(warning && !editing && copyState !== "copied") && <Button className="txt" onClick={() => { setEditing(!editing); setKnow(""); }}>{editing ? copy.done : copy.edit}</Button>}
       <span className={"copy-status" + (copyState === "copied" ? " sr-only" : "")} role="status">{copyState === "copied" ? copy.copiedNotice(doc ? docNames[doc] : "Reply")
         : copyState === "manual" ? copy.manual : ""}</span>

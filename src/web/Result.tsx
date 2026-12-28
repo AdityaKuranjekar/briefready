@@ -1,19 +1,18 @@
 import { Fragment, useState } from "react";
 import type { Brief, Item } from "../engine/types";
 import { contradictions } from "../assist/index";
-import { displayLabel } from "../reply";
 import { Button } from "./Buttons";
 import { ItemRow } from "./ItemRow";
 import { Reply, type Doc } from "./Reply";
 import { Lines } from "./Lines";
-import { marksFor, phraseFor, type Mark } from "./marks";
+import { groupOf, marksFor, phraseFor, toneOf, type Group, type Mark } from "./marks";
 import { composedReply, replyChoices, replyNeedsReview, type Action, type State } from "./state";
-import { hero, result as copy } from "./copy";
+import { hero, point, result as copy } from "./copy";
 import "./home/world.css";
 import "./night.css";
 
-function Source({ brief, marks, active, hot, quoted, onHot, onSelect, full }: {
-  brief: Brief; marks: Mark[]; active: number; hot: number | null; quoted: string;
+function Source({ brief, marks, tones, active, hot, quoted, onHot, onSelect, full }: {
+  brief: Brief; marks: Mark[]; tones: string[]; active: number; hot: number | null; quoted: string;
   onHot: (question: number | null) => void; onSelect: (mark: Mark) => void; full: boolean;
 }) {
   let done = 0;
@@ -22,12 +21,12 @@ function Source({ brief, marks, active, hot, quoted, onHot, onSelect, full }: {
     done = mark.end;
     const words = brief.source.slice(mark.start, mark.end);
     const on = quoted ? mark.items.includes(quoted) : mark.questions.includes(active);
-    // Shared words take the colour of the question being looked at.
+    // Shared words take the status colour of the question being looked at.
     const shown = mark.questions.find((at) => at === hot) ?? mark.questions.find((at) => at === active) ?? mark.questions[0];
     const hover = shown === undefined ? {} : { onPointerEnter: () => onHot(shown), onPointerLeave: () => onHot(null),
       onFocus: () => onHot(shown), onBlur: () => onHot(null) };
     return <Fragment key={mark.start}>{before}<mark role="button" tabIndex={0} {...hover}
-      className={"quote " + mark.kind + (shown === undefined ? "" : " c" + (shown % 3 + 1)) + (on ? " on" : "") +
+      className={"quote " + mark.kind + (shown === undefined ? "" : " t-" + tones[shown]) + (on ? " on" : "") +
         (hot !== null && mark.questions.includes(hot) ? " hot" : "") + (words.length <= 28 ? " whole" : "")}
       data-q={mark.questions.join(" ") || undefined} data-n={mark.questions.map((at) => at + 1).join(" ") || undefined}
       aria-description={mark.questions.length ? mark.questions.map((at) => copy.question(at + 1)).join(", ") : undefined}
@@ -37,7 +36,7 @@ function Source({ brief, marks, active, hot, quoted, onHot, onSelect, full }: {
         onSelect(mark);
       }}>{words}</mark></Fragment>;
   });
-  return <p className={"source" + (full ? " full" : "") + (brief.source.length > 420 ? " long" : "")}>{parts}{brief.source.slice(done)}</p>;
+  return <p dir="auto" className={"source" + (full ? " full" : "") + (brief.source.length > 420 ? " long" : "")}>{parts}{brief.source.slice(done)}</p>;
 }
 
 /** One calm screen when there is no work to price. Their message stays, and there is one thing to do. */
@@ -51,7 +50,7 @@ function Refusal({ brief, onBack }: { brief: Brief; onBack: () => void }) {
       <Button variant="primary" onClick={onBack}>{text.next}</Button>
       <section aria-labelledby="wrote-title">
         <h2 id="wrote-title">{copy.wrote}</h2>
-        <div id="client-message" role="region" aria-label={copy.message} tabIndex={0}><p>{brief.source}</p></div>
+        <div id="client-message" role="region" aria-label={copy.message} tabIndex={0}><p dir="auto">{brief.source}</p></div>
       </section>
     </div>
   </main>;
@@ -76,13 +75,16 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
   const marks = marksFor(brief, composed.questions);
   const activeAt = composed.questions.findIndex(({ id }) => id === active?.id);
   const unmentioned = composed.questions.map((line) => line.question !== undefined && !phraseFor(brief, line));
-  const clear = brief.items.filter((item) => item.place !== "waiting" || displayLabel(item) === "confirmed");
-  const unclear = brief.items.filter((item) => !clear.includes(item) && displayLabel(item) !== "missing");
-  const missing = brief.items.filter((item) => !clear.includes(item) && !unclear.includes(item));
+  const tones = composed.questions.map((line) => toneOf(brief, line));
+  const clear = brief.items.filter((item) => groupOf(item) === "confirmed");
+  const unclear = brief.items.filter((item) => groupOf(item) === "unclear");
+  const missing = brief.items.filter((item) => groupOf(item) === "missing");
   const open = [...unclear, ...missing];
   const pull = draft.reply === null && !added.has("both") ? contradictions(brief.source)[0] : undefined;
   const count = composed.questions.length;
-  const heading = count ? copy.heading(count) : left.size && open.length ? copy.asksNothing(open.length) : copy.nothingLeft;
+  // The title names what is in front of them, so it follows the tab.
+  const heading = doc ? copy.docTitle[doc]
+    : count ? copy.heading(count) : left.size && open.length ? copy.asksNothing(open.length) : copy.nothingLeft;
   const busy = draft.reason === "AI is busy" || draft.reason === "AI took too long";
   const note = draft.mode === "ai" ? copy.byAi
     : draft.mode !== "rules" ? "" : busy ? copy.busy : copy.byRules + (draft.reason ? copy.because + draft.reason : "") + ".";
@@ -114,21 +116,21 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
       }));
     }
   }
-  function row(item: Item) {
-    return <ItemRow key={item.id} item={item} selected={lit.includes(item.id)} dispatch={dispatch} requestFocus={focus}
+  function row(item: Item, group: Group) {
+    return <ItemRow key={item.id} item={item} group={group} selected={lit.includes(item.id)} dispatch={dispatch} requestFocus={focus}
       showQuote={() => {
         setQuoted(item.id);
         setFull(true);
         focus("selected-quote");
       }} />;
   }
-  const list = (title: string, name: string, items: Item[]) => items.length > 0 && <>
-    <h3 className="list-title">{title}</h3>
-    <ul className="rows" aria-label={name}>{items.map(row)}</ul>
-  </>;
+  const list = (group: Group, name: string, items: Item[]) => items.length > 0 && <div className={"group t-" + group}>
+    <h3 className="list-title"><span>{point.states[group]}</span> <b>{items.length}</b></h3>
+    <ul className="rows" aria-label={name}>{items.map((item) => row(item, group))}</ul>
+  </div>;
 
   return <main className={"result" + (arriving ? " arriving" : "")}>
-    <Lines ids={composed.questions.map(({ id }) => id)} hot={hot} hidden={Boolean(arriving)} />
+    <Lines ids={composed.questions.map(({ id }) => id)} tones={tones} hot={hot} hidden={Boolean(arriving)} />
     <header className="result-top">
       <span className="wordmark">{hero.brand}</span>
       <div>
@@ -149,7 +151,7 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
       <section className="wrote" aria-labelledby="wrote-title">
         <h2 id="wrote-title">{copy.wrote}</h2>
         <div id="client-message" role="region" aria-label={copy.message} tabIndex={brief.source.length > 420 ? 0 : undefined}>
-          <Source brief={brief} marks={marks} active={activeAt} hot={hot} quoted={quoted} onHot={setHot} onSelect={choose} full={full} />
+          <Source brief={brief} marks={marks} tones={tones} active={activeAt} hot={hot} quoted={quoted} onHot={setHot} onSelect={choose} full={full} />
         </div>
         {brief.source.length > 110 && <Button className="txt show-all" aria-expanded={full} onClick={() => setFull(!full)}>
           {full ? copy.showLess : copy.showAll}</Button>}
@@ -165,10 +167,10 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
           }}>{copy.addQuestion}</Button>
         </div>}
         <section className="brief" aria-labelledby="brief-title">
-          <h2 id="brief-title">{copy.fullBrief}</h2>
-          {list(copy.clearCount(clear.length), copy.clearList, clear)}
-          {list(copy.unclearCount(unclear.length), copy.unclearList, unclear)}
-          {list(copy.missingCount(missing.length), copy.missingList, missing)}
+          <h2 id="brief-title" tabIndex={-1}>{copy.fullBrief}</h2>
+          {list("confirmed", copy.clearList, clear)}
+          {list("unclear", copy.unclearList, unclear)}
+          {list("missing", copy.missingList, missing)}
         </section>
         <div className="foot">
           {brief.rejected.length > 0 && <details className="unused">
@@ -186,7 +188,7 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
     <div className="answer">
       <Reply state={state} brief={brief} composed={composed} stale={replyNeedsReview(state)} active={active?.id ?? ""} onSelect={pick}
         doc={doc} onDoc={setDoc} dispatch={change} hot={hot} onHot={setHot}
-        unmentioned={unmentioned} onUndo={onUndo} focus={focus} onFollowUp={onFollowUp} />
+        unmentioned={unmentioned} tones={tones} onUndo={onUndo} focus={focus} onFollowUp={onFollowUp} />
     </div>
   </main>;
 }

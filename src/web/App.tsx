@@ -57,6 +57,10 @@ export function App() {
   const [fileBusy, setFileBusy] = useState(false);
   const [fileError, setFileError] = useState("");
   const reading = useRef<ReturnType<typeof startReading> | null>(null);
+  /** Back was pressed while reading: whatever comes back is dropped. */
+  const cancelled = useRef(false);
+  const latest = useRef(state);
+  latest.current = state;
   const finish = useRef<(() => void) | null>(null);
   const arrived = useRef(false);
 
@@ -82,9 +86,11 @@ export function App() {
     const task = startReading(source);
     reading.current = task;
     let skipped = false;
+    cancelled.current = false;
     finish.current = () => { skipped = true; task.useQuickReading(); };
     try {
       const { points, mode, reason, work, questions, also, summary, reading: kind } = await task.result;
+      if (cancelled.current) return;
       const details = work || questions || also || summary || kind ? { work, questions, also, summary, reading: kind } : undefined;
       const brief = buildBrief(source, points, details);
       const request = !brief.reading || brief.reading.kind === "request";
@@ -100,6 +106,7 @@ export function App() {
         ready.current = resolve;
         setPending({ source, arrived: announce(brief, mode, reason), landing: false });
       });
+      if (cancelled.current) return;
       arrived.current = true;
       show();
       if (skipped) return;
@@ -130,6 +137,8 @@ export function App() {
       focus("message");
       return;
     }
+    // Back on the first screen with the message unchanged: the work is still here.
+    if (brief) return dispatch({ type: "visit", to: draft.step });
     moving(() => void extract(source));
   }
 
@@ -170,11 +179,11 @@ export function App() {
     focus(target);
   }
 
-  /** Moves between the questions and the reply. */
-  function step(next: number | undefined) {
+  /** Moves between the questions and the reply. On a phone the brief is further down, so asking for it goes there. */
+  function step(next: number | undefined, toBrief = false) {
     dispatch({ type: "step", step: next });
     window.scrollTo(0, 0);
-    focus("work-title");
+    focus(toBrief && matchMedia("(max-width: 899px)").matches ? "brief-title" : "work-title");
   }
 
   function fresh() {
@@ -191,7 +200,45 @@ export function App() {
   const asks = brief ? asksFor(brief, draft.edits) : [];
   const asking = draft.step !== undefined && draft.step < asks.length;
 
-  const screen = !brief ? <Home message={draft.message} error={error} file={file?.name ?? ""}
+  const home = !brief || draft.home;
+  // Each screen is one history entry. Only its name is stored, never their words.
+  const here = pending ? "reading" : home ? "home" : asking ? "q" + draft.step : "result";
+  useEffect(() => {
+    const entry = history.state as { screen?: string; from?: string } | null;
+    if (entry?.screen === here) return;
+    if (!entry?.screen) {
+      history.replaceState({ screen: "home" }, "");
+      if (here !== "home") history.pushState({ screen: here, from: "home" }, "");
+    } else if (entry.from === here && (here.startsWith("q") || entry.screen === "reading")) history.back();
+    else if (entry.screen === "reading") history.replaceState({ screen: here, from: entry.from }, "");
+    else history.pushState({ screen: here, from: entry.screen }, "");
+  }, [here]);
+  useEffect(() => {
+    function pop({ state: entry }: PopStateEvent) {
+      const target = (entry as { screen?: string } | null)?.screen;
+      if (!target || target === "reading") return;
+      if (reading.current) {
+        cancelled.current = true;
+        finish.current?.();
+        reading.current = null;
+        setPending(null);
+      }
+      setError(null);
+      const { brief, draft, previousDraft } = latest.current;
+      if (target !== "home") {
+        // Back after "New message" brings the work back, as long as nothing new was typed.
+        if (!brief && previousDraft?.points && !draft.message) dispatch({ type: "undo" });
+        else if (!brief) return history.replaceState({ screen: "home" }, "");
+      }
+      dispatch({ type: "visit", to: target === "home" ? "home" : target === "result" ? undefined : Number(target.slice(1)) });
+      window.scrollTo(0, 0);
+      focus(target === "home" ? "message" : "work-title");
+    }
+    addEventListener("popstate", pop);
+    return () => removeEventListener("popstate", pop);
+  }, []);
+
+  const screen = !brief || home ? <Home message={draft.message} error={error} file={file?.name ?? ""}
     fileBusy={fileBusy} fileError={fileError} notice={state.notice}
     undo={state.previousDraft ? undo : undefined} onRead={read} onChange={changeMessage}
     onExample={(value) => { setFile(null); changeMessage(value); }}
