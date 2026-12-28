@@ -9,6 +9,8 @@ import { Lines } from "./Lines";
 import { marksFor, phraseFor, type Mark } from "./marks";
 import { composedReply, replyChoices, replyNeedsReview, type Action, type State } from "./state";
 import { hero, result as copy } from "./copy";
+import "./home/world.css";
+import "./night.css";
 
 function Source({ brief, marks, active, hot, quoted, onHot, onSelect, full }: {
   brief: Brief; marks: Mark[]; active: number; hot: number | null; quoted: string;
@@ -55,8 +57,8 @@ function Refusal({ brief, onBack }: { brief: Brief; onBack: () => void }) {
   </main>;
 }
 
-export function Result({ arriving, problem, state, brief, dispatch, onNew, onBack, onUndo, onFollowUp, focus }: {
-  arriving?: boolean; problem?: string; state: State; brief: Brief; dispatch: (action: Action) => void; onNew: () => void; onBack: () => void;
+export function Result({ onAnswers, arriving, problem, state, brief, dispatch, onNew, onBack, onUndo, onFollowUp, focus }: {
+  onAnswers?: () => void; arriving?: boolean; problem?: string; state: State; brief: Brief; dispatch: (action: Action) => void; onNew: () => void; onBack: () => void;
   onUndo: () => void; onFollowUp: (text: string) => void; focus: (id: string) => void;
 }) {
   const [picked, setPicked] = useState("");
@@ -131,6 +133,7 @@ export function Result({ arriving, problem, state, brief, dispatch, onNew, onBac
     <header className="result-top">
       <span className="wordmark">{hero.brand}</span>
       <div>
+        {onAnswers && <Button className="txt" onClick={onAnswers}>{copy.changeAnswers}</Button>}
         {(state.previousDraft || draft.before || draft.edits.length > 0) && <Button id="undo" className="txt" onClick={() => {
           setQuoted("");
           onUndo();

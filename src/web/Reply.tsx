@@ -212,7 +212,6 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
         <Button className="txt" onClick={() => setReplace(false)}>{copy.keep}</Button></p>}
       {unsupported.map((fact) => <p key={fact} className="error">{copy.check(fact)}</p>)}
     </div>}
-    {suggested && current >= 0 && about(composed.questions[current]!)}
     {suggested && brief.also && !added.has("also") && <div className="offer">
       <p><strong>{copy.also}</strong> {brief.also.question}</p>
       <Button className="line" onClick={() => {
@@ -249,6 +248,7 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
       <span className={"copy-status" + (copyState === "copied" ? " sr-only" : "")} role="status">{copyState === "copied" ? copy.copiedNotice(doc ? docNames[doc] : "Reply")
         : copyState === "manual" ? copy.manual : ""}</span>
     </div>
+    {suggested && current >= 0 && about(composed.questions[current]!)}
     {/* With a hand-edited reply the questions stay reachable, so answers can still be recorded. */}
     {!doc && !suggested && composed.questions.some((line) => line.question) && <div className="still-open">
       <h2>{copy.stillToAnswer}</h2>
