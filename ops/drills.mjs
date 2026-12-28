@@ -51,8 +51,8 @@ await drill("Provider slow: the Worker gives up by itself at 18 s", async () => 
     checks: { "answers with rules": data.mode === "rules" && data.problem === "timeout", "within 19 s": seconds < 19 },
   };
 });
-await drill("Provider 429 (rate limited)", () => visitorDrill({ provider: status(429), reason: "AI is busy", calls: 2, status: 429 }));
-await drill("Provider 503", () => visitorDrill({ provider: status(503), reason: "AI is busy", calls: 2, status: 503 }));
+await drill("Provider 429 (rate limited)", () => visitorDrill({ provider: status(429), reason: "AI is busy", calls: 3, status: 429 }));
+await drill("Provider 503", () => visitorDrill({ provider: status(503), reason: "AI is busy", calls: 3, status: 503 }));
 await drill("Provider unreachable", () => visitorDrill({ provider: async () => { throw new TypeError("connect failed"); }, reason: "AI is busy", calls: 1, status: 503 }));
 await drill("Provider sends broken JSON", () => visitorDrill({ provider: async () => answer("{ broken"), reason: "AI was unavailable", calls: 2, status: 502 }));
 await drill("Provider sends half an answer", () => visitorDrill({
