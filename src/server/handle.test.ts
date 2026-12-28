@@ -304,6 +304,12 @@ describe("quota and upstream failures", () => {
     for (const log of logs) expect(log).not.toHaveBeenCalled();
   });
 
+  it("tries a busy model twice more, then stops", async () => {
+    const fetch = vi.fn(async () => new Response("", { status: 503 }));
+    await expectError(await setup({ fetch }).post(), 503, "unavailable");
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
   it("sanitizes exceptions from the model fetch", async () => {
     const app = setup({ fetch: async () => { throw new Error(message + secret); } });
     await expectError(await app.post(), 503, "unavailable");

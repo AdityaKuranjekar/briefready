@@ -9,6 +9,7 @@ export const MAX_QUOTE_LENGTH = 300;
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 export const DEFAULT_TIMEOUT_MS = 18_000;
 const MIN_RETRY_MS = 2_000;
+const BUSY_RETRIES = 2;
 /** Caps what one answer can cost. The spend guard reserves this much before each call. */
 export const MAX_OUTPUT_TOKENS = 8_192;
 
@@ -259,8 +260,10 @@ async function requestGeminiText(
   });
   try {
     response = await send();
-    const wait = 200 + Math.floor(Math.random() * 500);
-    if (retry.left > 0 && (response.status === 429 || response.status === 503) && budget.deadline - budget.now() > wait + MIN_RETRY_MS) {
+    // A busy service usually clears quickly, so the second wait is longer than the first.
+    while (retry.left > 0 && (response.status === 429 || response.status === 503)) {
+      const wait = (retry.left === BUSY_RETRIES ? 200 : 1_000) + Math.floor(Math.random() * 500);
+      if (budget.deadline - budget.now() <= wait + MIN_RETRY_MS) break;
       retry.left--;
       await new Promise((resolve) => setTimeout(resolve, wait));
       checkBudget(budget);
@@ -327,7 +330,7 @@ export function createGeminiExtractor(options: GeminiExtractorOptions): Extracto
     });
 
     let parsed: unknown;
-    const retry = { left: options.retryBusy ? 1 : 0 };
+    const retry = { left: options.retryBusy ? BUSY_RETRIES : 0 };
     for (let attempt = 0; attempt < 2; attempt++) {
       const text = await requestGeminiText(endpoint, apiKey, body, fetchFn, budget, retry);
       try {
