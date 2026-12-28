@@ -160,9 +160,9 @@ describe("money", () => {
   });
 
   it("shows only a rounded share of the ceiling on health", async () => {
-    const configuration = { ...env, AI_DAILY_BUDGET_USD: "0.03" };
+    const configuration = { ...env, AI_DAILY_BUDGET_USD: "0.04" };
     const { send } = await read(() => answer({ points: [video] }, { promptTokenCount: 20_000, candidatesTokenCount: 3_600 }), { env: configuration });
-    expect(await (await send("/api/health", { headers: { Origin: base } })).json()).toEqual({ ok: true, ai: true, spentShare: 0.5 });
+    expect(await (await send("/api/health", { headers: { Origin: base } })).json()).toEqual({ ok: true, ai: true, spentShare: 0.4 });
   });
 
   it("counts the same way through the Durable Object", async () => {

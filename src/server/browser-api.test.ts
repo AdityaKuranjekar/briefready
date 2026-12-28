@@ -3,6 +3,7 @@ import type { FetchLike } from "../extract/model";
 import { extractWithRules } from "../extract/rules";
 import { extractSafely } from "../extract/run";
 import { createServerExtractor } from "../web/api";
+import { extractMessage } from "../web/extract";
 
 const source = "Contact form goes to private@example.in.";
 const key = "private-api-key";
@@ -91,5 +92,18 @@ describe("browser server extraction", () => {
     expect(result.points).toEqual(extractWithRules(source));
     expect(result.problem).toBe("Server extraction timed out.");
     expect(signal?.aborted).toBe(true);
+  });
+});
+
+describe("what the person is told when a limit answers", () => {
+  it.each([
+    ["too-many-requests", "you read several messages quickly; wait a minute for AI"],
+    ["shared-hourly-limit", "many people are reading right now; AI is back within the hour"],
+  ])("explains %s and reads with our own rules, asking only once", async (error, reason) => {
+    const fetch = vi.fn(async () => Response.json({ error }, { status: 429, headers: { "Retry-After": "60" } }));
+    vi.stubGlobal("fetch", fetch);
+    await expect(extractMessage(source)).resolves.toMatchObject({ mode: "rules", reason });
+    expect(fetch).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
   });
 });

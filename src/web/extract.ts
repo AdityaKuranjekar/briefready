@@ -18,8 +18,11 @@ const reasons: ReadonlyMap<string, string> = new Map([
   ["timeout", tooSlow],
   ["privacy-blocked", "the server detected private details"],
   ["visitor-minute-limit", "you read several messages quickly; wait a minute for AI"],
+  ["visitor-hourly-limit", "you have read many messages this hour; AI is back within the hour"],
   ["visitor-daily-limit", "today's AI readings for you are used up"],
   ["shared-daily-limit", "today's shared AI readings are used up"],
+  ["shared-hourly-limit", "many people are reading right now; AI is back within the hour"],
+  ["too-many-requests", "you read several messages quickly; wait a minute for AI"],
   ["The model found nothing; used local rules.", "AI found no usable points"],
 ]);
 

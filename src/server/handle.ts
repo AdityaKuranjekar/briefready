@@ -8,7 +8,7 @@ import { extractWithRules } from "../extract/rules";
 import { mask } from "../privacy/mask";
 import { visibleText } from "../privacy/readable";
 import { hashVisitor, type Counter } from "./counter";
-import { budgetMicroUsd, meteredFetch, SPEND_KEY, SpendError, type Usage } from "./spend";
+import { budgetMicroUsd, meteredFetch, smallestReservation, SPEND_KEY, SpendError, type Usage } from "./spend";
 
 export interface Env {
   GEMINI_API_KEY?: string;
@@ -19,12 +19,23 @@ export interface Env {
   AI_DAILY_BUDGET_USD?: string;
   VISITOR_MINUTE_CAP?: string;
   VISITOR_DAILY_CAP?: string;
+  VISITOR_HOURLY_CAP?: string;
+  /** Raise only for a benchmark run. */
+  SHARED_HOURLY_CAP?: string;
 }
 
 export interface Dependencies {
   counter: Counter;
   visitorKey: (request: Request) => string;
   assets?: { fetch(request: Request): Promise<Response> };
+  /** A cheap first limit for one network. False refuses; absent or failing allows. */
+  limit?: (network: string) => Promise<boolean>;
+  /** Lives as long as the isolate, so repeated health checks do not reach storage. */
+  cache?: {
+    health?: { until: number; body: Promise<object> };
+    /** Everyone's share was full a moment ago, so storage is not asked again yet. */
+    full?: { until: number; code: "shared-hourly-limit" | "shared-daily-limit"; window: number };
+  };
   fetch?: FetchLike;
   now?: () => number;
   logger: (line: string) => void;
@@ -33,10 +44,18 @@ export interface Dependencies {
 const MAX_BODY_BYTES = 32 * 1024;
 const MAX_TEXT_UNITS = 9_000;
 const VISITOR_MINUTE_CAP = 10;
-const VISITOR_DAILY_CAP = 30;
+const VISITOR_DAILY_CAP = 100;
+// Half of everyone's hour, so one network can never take it all.
+const VISITOR_HOURLY_CAP = 50;
 const DAILY_CAP = 500;
+// A burst from many computers takes at most a fifth of the day, and AI is back within the hour.
+const SHARED_HOURLY_CAP = 100;
 const MINUTE = 60_000;
+const HOUR = 3_600_000;
 const DAY = 86_400_000;
+const HEALTH_CACHE_MS = 10_000;
+// Short, because a slot given back can free a share again.
+const FULL_MEMO_MS = 10_000;
 const PLACEHOLDER = /\[(?:EMAIL|PHONE|UPI|URL|PAN|AADHAAR|BANK|ADDRESS|NAME)_\d+\]/g;
 
 const errorStatuses = {
@@ -48,8 +67,11 @@ const errorStatuses = {
   "invalid-json": 400,
   "invalid-text": 400,
   "visitor-minute-limit": 429,
+  "visitor-hourly-limit": 429,
   "visitor-daily-limit": 429,
   "shared-daily-limit": 429,
+  "shared-hourly-limit": 429,
+  "too-many-requests": 429,
   "rate-limited": 429,
   "not-set-up": 503,
   "unavailable": 503,
@@ -84,6 +106,8 @@ export const securityHeaders = {
     "font-src 'self'", "img-src 'self'", "connect-src 'self'",
     "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'",
   ].join("; "),
+  // Nothing from another site is loaded, so the browser may refuse all of it.
+  "Cross-Origin-Embedder-Policy": "require-corp",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
@@ -103,6 +127,35 @@ function error(log: RequestLog, code: ErrorCode, headers?: HeadersInit): Respons
   log.outcome = code;
   return json({ error: code }, errorStatuses[code], headers);
 }
+
+/** Retry-After, in whole seconds until the window that refused ends. */
+function retryAfter(now: number, window: number): HeadersInit {
+  return { "Retry-After": String(Math.ceil((window - now % window) / 1000)) };
+}
+
+async function health(env: Env, deps: Dependencies, now: number, model: string): Promise<object> {
+  const day = Math.floor(now / DAY) * DAY;
+  const ceiling = budgetMicroUsd(env.AI_DAILY_BUDGET_USD);
+  const count = async (key: string, start: number) => await deps.counter.read?.(key, start) ?? 0;
+  let spent = 0;
+  let usedUp: boolean;
+  try {
+    const [money, daily, hourly] = await Promise.all([
+      count(SPEND_KEY, day), count("daily", day), count("hourly", Math.floor(now / HOUR) * HOUR),
+    ]);
+    spent = money;
+    usedUp = money + smallestReservation(model) > ceiling || daily >= DAILY_CAP ||
+      hourly >= cap(env.SHARED_HOURLY_CAP, SHARED_HOURLY_CAP);
+  } catch {
+    usedUp = true;
+  }
+  const ai = Boolean(env.GEMINI_API_KEY?.trim()) && !switchedOff(env) && !usedUp;
+  // A rounded share of the ceiling, never amounts or anything about visitors.
+  const spentShare = spent ? Math.min(1, Math.round(spent / Math.max(ceiling, 1) * 10) / 10) : 0;
+  return { ok: true, ai, ...(spentShare ? { spentShare } : {}) };
+}
+
+const switchedOff = (env: Env) => /^(?:1|true|on|yes)$/i.test(env.AI_OFF?.trim() ?? "");
 
 function visitorNetwork(address: string): string {
   if (!address.includes(":") || !/^[0-9a-f:.]+$/i.test(address)) return address;
@@ -177,6 +230,10 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
     if (response.status >= 400) log.outcome = "asset-error";
     return response;
   }
+  // Before the body is read or storage is touched, so that junk stays cheap.
+  if (deps.limit && !await deps.limit(visitorNetwork(deps.visitorKey(request))).catch(() => true)) {
+    return error(log, "too-many-requests", retryAfter(now(), MINUTE));
+  }
   if (path !== "/api/extract" && path !== "/api/health") return error(log, "not-found");
 
   const origin = request.headers.get("Origin");
@@ -188,14 +245,16 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
   const method = path === "/api/health" ? "GET" : "POST";
   if (request.method !== method) return error(log, "method-not-allowed", { Allow: method });
   const apiKey = env.GEMINI_API_KEY?.trim();
-  const off = /^(?:1|true|on|yes)$/i.test(env.AI_OFF?.trim() ?? "");
+  const off = switchedOff(env);
   const ceiling = budgetMicroUsd(env.AI_DAILY_BUDGET_USD);
   if (path === "/api/health") {
-    const today = Math.floor(now() / DAY) * DAY;
-    const spent = await deps.counter.read?.(SPEND_KEY, today).catch(() => 0) ?? 0;
-    // A rounded share of the ceiling, never amounts or anything about visitors.
-    const spentShare = spent ? Math.min(1, Math.round(spent / Math.max(ceiling, 1) * 10) / 10) : 0;
-    return json({ ok: true, ai: Boolean(apiKey) && !off, ...(spentShare ? { spentShare } : {}) });
+    const current = now();
+    let cached = deps.cache?.health;
+    if (!cached || cached.until <= current) {
+      cached = { until: current + HEALTH_CACHE_MS, body: health(env, deps, current, log.model) };
+      if (deps.cache) deps.cache.health = cached;
+    }
+    return json(await cached.body);
   }
 
   if (origin === null) return error(log, "forbidden-origin");
@@ -204,7 +263,18 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
 
   const metadata = { model: log.model, promptVersion: log.promptVersion };
   let source: string | undefined;
-  let slot: number | undefined;
+  // Slots that go back if no AI call is made. The minute slot is never one: it is the brake on this path.
+  const held: { key: string; start: number; length: number }[] = [];
+  async function take(key: string, length: number, limit: number): Promise<boolean> {
+    const start = Math.floor(now() / length) * length;
+    const allowed = await deps.counter.take(key, start, limit, start + length);
+    if (allowed) held.push({ key, start, length });
+    return allowed;
+  }
+  async function giveBack(): Promise<void> {
+    await Promise.all(held.splice(0).map(({ key, start, length }) =>
+      deps.counter.take(key, start, Number.MAX_SAFE_INTEGER, start + length, -1).catch(() => {})));
+  }
   function fallback(text: string, problem: RulesProblem): Response {
     const view = messageView(text);
     const points = view.blocked ? [] : extractWithRules(view.text);
@@ -236,20 +306,41 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
       if (!apiKey) return error(log, "not-set-up");
 
       const current = now();
+      const full = deps.cache?.full;
+      if (full && full.until > current) return error(log, full.code, retryAfter(current, full.window));
+      function sharedFull(code: "shared-hourly-limit" | "shared-daily-limit", window: number): Response {
+        const until = Math.min(current + FULL_MEMO_MS, current - current % window + window);
+        if (deps.cache) deps.cache.full = { until, code, window };
+        return error(log, code, retryAfter(current, window));
+      }
       const minute = Math.floor(current / MINUTE) * MINUTE;
       const day = Math.floor(current / DAY) * DAY;
       const visitor = await hashVisitor(visitorNetwork(deps.visitorKey(request)), day, apiKey);
       checkBudget(budget);
       const minuteAllowed = await deps.counter.take(`visitor-minute:${visitor}`, minute, cap(env.VISITOR_MINUTE_CAP, VISITOR_MINUTE_CAP), minute + MINUTE);
       checkBudget(budget);
-      if (!minuteAllowed) return error(log, "visitor-minute-limit");
-      const dayAllowed = await deps.counter.take(`visitor-daily:${visitor}`, day, cap(env.VISITOR_DAILY_CAP, VISITOR_DAILY_CAP), day + DAY);
+      if (!minuteAllowed) return error(log, "visitor-minute-limit", retryAfter(current, MINUTE));
+      const dayAllowed = await take(`visitor-daily:${visitor}`, DAY, cap(env.VISITOR_DAILY_CAP, VISITOR_DAILY_CAP));
       checkBudget(budget);
-      if (!dayAllowed) return error(log, "visitor-daily-limit");
-      const sharedAllowed = await deps.counter.take("daily", day, DAILY_CAP, day + DAY);
+      if (!dayAllowed) return error(log, "visitor-daily-limit", retryAfter(current, DAY));
+      const ownHour = await take(`visitor-hourly:${visitor}`, HOUR, cap(env.VISITOR_HOURLY_CAP, VISITOR_HOURLY_CAP));
       checkBudget(budget);
-      if (!sharedAllowed) return error(log, "shared-daily-limit");
-      slot = day;
+      if (!ownHour) {
+        await giveBack();
+        return error(log, "visitor-hourly-limit", retryAfter(current, HOUR));
+      }
+      const hourAllowed = await take("hourly", HOUR, cap(env.SHARED_HOURLY_CAP, SHARED_HOURLY_CAP));
+      checkBudget(budget);
+      if (!hourAllowed) {
+        await giveBack();
+        return sharedFull("shared-hourly-limit", HOUR);
+      }
+      const sharedAllowed = await take("daily", DAY, DAILY_CAP);
+      checkBudget(budget);
+      if (!sharedAllowed) {
+        await giveBack();
+        return sharedFull("shared-daily-limit", DAY);
+      }
 
       let usage: Usage | undefined;
       const extractor = createGeminiExtractor({
@@ -281,12 +372,11 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
     });
   } catch (cause) {
     if (cause instanceof ExtractionDeadlineError && source !== undefined) return fallback(source, "timeout");
-    // Refused for money before any AI call, so the shared slot goes back to the next visitor.
-    if (cause instanceof SpendError && slot !== undefined && !log.attempts) {
-      await deps.counter.take("daily", slot, DAILY_CAP, slot + DAY, -1).catch(() => {});
-    }
+    // Refused for money before any AI call, so the visitor and everyone else keep their slots.
+    if (cause instanceof SpendError && !log.attempts) await giveBack();
     if (cause instanceof SpendError && source !== undefined) return fallback(source, cause.reason);
-    return error(log, cause instanceof ExtractionError ? cause.code : "unavailable");
+    const code = cause instanceof ExtractionError ? cause.code : "unavailable";
+    return error(log, code, code === "rate-limited" ? { "Retry-After": "30" } : undefined);
   }
 }
 

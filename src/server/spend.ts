@@ -16,6 +16,11 @@ export const SPEND_KEY = "spend";
 /** Above what the 500-call daily cap should cost at list prices, so it only bites if something runs away. An estimate. */
 export const DEFAULT_DAILY_BUDGET_USD = 3;
 
+/** The least one call can be held at. With less than this left, every call is refused. */
+export function smallestReservation(model: string): number {
+  return Math.ceil(MAX_OUTPUT_TOKENS * (PRICES[model] ?? HIGHEST).output);
+}
+
 export interface Usage { inputTokens: number; outputTokens: number; costUsd: number }
 
 export class SpendError extends ExtractionError {
