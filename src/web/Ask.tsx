@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, KeyboardEvent } from "react";
 import { choicesFor, titleFor } from "../assist/choices";
 import type { Brief, Question } from "../engine/types";
-import { displayLabel } from "../reply";
+import { displayLabel, rowTitle } from "../reply";
 import { Button } from "./Buttons";
 import { ask as copy, hero, know, point, result } from "./copy";
 import { ease } from "./home/autopilot";
@@ -187,7 +187,7 @@ export function Ask({ state, brief, asks, at, dispatch, onStep, onNew }: {
 
   const understood = [...new Set(brief.items
     .filter((item) => item.origin === "client" && (item.place !== "waiting" || displayLabel(item) === "confirmed"))
-    .flatMap((item) => item.evidence.slice(0, 1).map(({ quote }) => short(quote))))];
+    .map((item) => short(rowTitle(item))))];
   const meanings = meaningsLeft(brief, edits);
   const typed = typeof picked === "string" && !options.some(({ value }) => value === picked) ? picked : "";
 

@@ -51,7 +51,9 @@ export function phraseFor(brief: Brief, line: ReplyLine): Span | undefined {
 /** Their message cut into stretches. Only asked and vague words are marked; settled ones are underlined. */
 export function marksFor(brief: Brief, lines: ReplyLine[]): Mark[] {
   const asked = lines.map((line) => phraseFor(brief, line));
-  const vague = brief.items.filter(({ place }) => place === "waiting").flatMap(({ id, vagueWords }) => vagueWords.map((span) => ({ ...span, id })));
+  const vague = brief.items
+    // "Quickly" stays vague beside a real date: the date is what counts, not the word.
+    .filter(({ place, type }) => place === "waiting" || type === "deadline").flatMap(({ id, vagueWords }) => vagueWords.map((span) => ({ ...span, id })));
   // An open item's first quote names the thing itself; any further one is them settling part of it.
   const settled = brief.items.flatMap((item) => item.evidence
     .filter((_, at) => item.place !== "waiting" || displayLabel(item) === "confirmed" || at > 0)

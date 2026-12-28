@@ -22,6 +22,14 @@ describe("what is marked in their message", () => {
     expect(marks.find(({ words }) => words.includes("catchy"))?.kind).not.toBe("clear");
   });
 
+  it("keeps a hurry word marked vague beside a real date", async () => {
+    const text = "Build a website quickly for our bakery. It needs Home and Menu pages. Need it before 15 February.";
+    const brief = buildBrief(text, (await extractMessage(text)).points);
+    const kindOf = (words: string) => marksFor(brief, []).find(({ start, end }) => text.slice(start, end).includes(words))?.kind;
+    expect(kindOf("quickly")).toBe("vague");
+    expect(kindOf("15 February")).toBe("clear");
+  });
+
   it("never pins an AI question on a word it is not about", () => {
     const text = "We need a modern website for our bakery. Customers should be able to order online.";
     const brief = buildBrief(text, [
