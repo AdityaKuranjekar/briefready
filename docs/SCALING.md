@@ -8,8 +8,8 @@ A "read" is one message turned into a brief. Nothing here was measured on Cloudf
 |---|---|---|
 | AI reads for one network | 10 a minute, 30 a day | `VISITOR_MINUTE_CAP`, `VISITOR_DAILY_CAP` |
 | AI reads for everyone | 500 a day (UTC) | code, `src/server/handle.ts` |
-| AI money | 1 USD a day | `AI_DAILY_BUDGET_USD` |
-| AI calls in flight at that budget | about 47 (calculated) | money held for each call |
+| AI money | 3 USD a day unless set | `AI_DAILY_BUDGET_USD` |
+| AI calls in flight at 1 USD | about 47 (calculated) | money held for each call |
 | Worker requests, free plan | 100,000 a day | [Cloudflare](https://developers.cloudflare.com/workers/platform/limits/) |
 | Worker CPU, free plan | 10 ms a request | same page |
 | Counter rows written, free plan | 100,000 a day | [Cloudflare](https://developers.cloudflare.com/durable-objects/platform/pricing/) |
@@ -41,7 +41,7 @@ Estimates. Assumed: a 1,000 character message, 300 output tokens, no retries, ab
 | 10,000 | The same cap. Free Worker requests are nearly full (about 80,000 of 100,000) | 11.86 USD a day, 356 a month | Free plan, little room | Workers Paid; free static files (`ops/REQUESTS.md` 6); Gemini tier with a cap above 356 USD a month |
 | 100,000 | On the free plan the site itself answers 429 | 118.59 USD a day, 3,558 a month | about 12 USD a month, CPU time not counted | Workers Paid, a higher Gemini tier, then split the shared counters |
 
-- With today's caps the AI cost stays at or under 1 USD a day whatever the traffic.
+- With today's caps the AI cost stays at or under 3 USD a day whatever the traffic.
 - Google lists a monthly cap of 250 USD on Tier 1 and 2,000 USD on Tier 2, and does not publish requests per minute on that page. Check the project's limits in AI Studio ([rate limits](https://aistudio.google.com/docs/rate-limits)).
 - The simulation counted up to 7.3 counter writes and alarms for each read, before the later clean-up deletes. Past the 500 cap, a read still writes to the visitor's counters.
 - At 100,000 reads a day the average is about 1.2 a second, far under one counter object's limit. Bursts were not tested on Cloudflare.

@@ -442,6 +442,13 @@ function choose(brief: Brief, items: Item[], candidates: Question[], fixed: Read
     .find((question) => question && items.some(({ id, evidence }) => question.itemIds.includes(id) && evidence.length > 0));
   const asked = costly && ahead.findIndex((question) => question === costly || questionTopics[costly.id]?.test(question.ask));
   const first = costly && (asked! >= 0 ? ahead.splice(asked!, 1)[0]! : costly);
+  // For a logo the look is the job, so "bold" is asked about before file formats.
+  const look = first && newLogo && /\b(?:bold|modern|minimal\w*|premium|classy|playful|elegant|simple|clean|catchy|unique|creative)\b/iu.exec(brief.source)?.[0];
+  if (look && !ahead.some(({ id, ask }) => id === "logo.reference" || ask.toLowerCase().includes(look.toLowerCase()))) {
+    const about = candidates.find(({ id }) => id === "logo.reference");
+    if (about) ahead.unshift(about);
+  }
+  ahead.sort((a, b) => Number(b.id === "logo.reference") - Number(a.id === "logo.reference"));
   const added = must.filter((question) => !ahead.includes(question) && question !== first).slice(0, first ? 2 : 3);
   const picked = [...(first ? [first] : []), ...ahead.slice(0, 3 - added.length - (first ? 1 : 0)), ...added];
 

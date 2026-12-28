@@ -155,6 +155,7 @@ describe("other things the live test found", () => {
     expect(asked([files, use])).toContain("deadline.date");
     const bold = { decisionId: "new", question: "Which brands do you find bold?", quote: "Something bold" };
     expect(asked([files, bold, use]).slice(0, 1)).toEqual(["logo.use"]);
+    expect(asked([files, use])).toEqual(["logo.use", "logo.reference", "deadline.date"]);
     expect(asked([{ decisionId: "deadline.date", question: "What date do you need the logo by?", quote: "ASAP" }, files]).filter((id) => id === "deadline.date")).toHaveLength(1);
   });
   it("puts the costliest open thing first when the model forgets it", () => {
