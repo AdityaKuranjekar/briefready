@@ -396,11 +396,18 @@ function parseDraft(value: unknown): Draft | null {
     ...(before && { before, base: typeof value.base === "number" ? value.base : 0 }) };
 }
 
+/** What this browser keeps. Work left by typing a new message stays until that message is read. */
+export const savedDraft = ({ draft, previousDraft }: State): string =>
+  JSON.stringify(draft.points === null && previousDraft?.points ? { ...draft, previous: previousDraft } : draft);
+
 export function restoreDraft(raw: string | null): State {
   if (raw === null) return initialState();
   try {
-    const draft = parseDraft(JSON.parse(raw));
-    return draft ? openDraft(draft) : initialState();
+    const saved: unknown = JSON.parse(raw);
+    const draft = parseDraft(saved);
+    if (!draft) return initialState();
+    const previousDraft = draft.points === null && record(saved) ? parseDraft(saved.previous) : null;
+    return { ...openDraft(draft), ...(previousDraft?.points && { previousDraft }) };
   } catch {
     return initialState();
   }

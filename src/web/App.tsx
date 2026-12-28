@@ -9,7 +9,7 @@ import { Home } from "./Home";
 import { readMessageFile } from "./readFile";
 import { Reading } from "./Reading";
 import { Result } from "./Result";
-import { DRAFT_KEY, MESSAGE_LIMIT, asksFor, composedReply, initialState, reducer, restoreDraft } from "./state";
+import { DRAFT_KEY, MESSAGE_LIMIT, asksFor, composedReply, initialState, reducer, restoreDraft, savedDraft } from "./state";
 import "./styles.css";
 import { errors, notices, reading as readingCopy } from "./copy";
 import type { Brief } from "../engine/types";
@@ -66,10 +66,10 @@ export function App() {
 
   useEffect(() => {
     try {
-      if (draft.message || draft.points !== null) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      if (draft.message || draft.points !== null) localStorage.setItem(DRAFT_KEY, savedDraft(state));
       else localStorage.removeItem(DRAFT_KEY);
     } catch { /* The draft remains available during this visit. */ }
-  }, [draft]);
+  }, [draft, state.previousDraft]);
 
   useLayoutEffect(() => {
     if (!brief || pending || !arrived.current) return;
