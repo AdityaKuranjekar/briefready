@@ -76,9 +76,11 @@ async function scenario(label, visitors, { budget = set.budget, oneNetwork = fal
   while (running.size) await Promise.allSettled([...running]);
 
   const outcomes = {};
+  let returned = 0; // Slots given back: the budget said no before any AI call.
   for (const line of logs) {
-    const { outcome } = JSON.parse(line);
+    const { outcome, attempts } = JSON.parse(line);
     outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
+    if ((outcome === "spend-ceiling" || outcome === "spend-unknown") && attempts === 0) returned++;
   }
   const ms = results.map((result) => result.ms).sort((a, b) => a - b);
   const ai = results.filter((result) => result.mode === "ai").length;
@@ -93,7 +95,8 @@ async function scenario(label, visitors, { budget = set.budget, oneNetwork = fal
   check("one log line per request", logs.length === visitors);
   check("shared daily count at most 500", store.count("daily") <= 500);
   const passedVisitorCaps = visitors - (outcomes["visitor-minute-limit"] ?? 0) - (outcomes["visitor-daily-limit"] ?? 0);
-  check("shared daily count matches admitted requests", store.count("daily") === Math.min(500, passedVisitorCaps));
+  const admitted = passedVisitorCaps - (outcomes["shared-daily-limit"] ?? 0);
+  check("shared daily count matches admitted requests, less the slots given back", store.count("daily") === admitted - returned);
   check("visitor counts within caps", perVisitor.every((count) => count <= 30));
   check(`spend counter ${store.count(spend.SPEND_KEY)} matches provider bill ${provider.bill.microUsd}`, store.count(spend.SPEND_KEY) === provider.bill.microUsd);
   check("spend within ceiling", store.count(spend.SPEND_KEY) <= budget * 1_000_000);
