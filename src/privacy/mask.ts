@@ -376,11 +376,14 @@ function trimAddressStart(prefix: string): number {
   return start;
 }
 
+const CITIES = "Mumbai|Navi Mumbai|Delhi|New Delhi|Noida|Greater Noida|Gurgaon|Gurugram|Faridabad|Ghaziabad|Pune|Bengaluru|Bangalore|Hyderabad|Secunderabad|Chennai|Kolkata|Ahmedabad|Gandhinagar|Surat|Vadodara|Rajkot|Jaipur|Jodhpur|Udaipur|Kota|Chandigarh|Mohali|Panchkula|Ludhiana|Amritsar|Lucknow|Kanpur|Agra|Varanasi|Prayagraj|Meerut|Indore|Bhopal|Nagpur|Nashik|Thane|Aurangabad|Kolhapur|Goa|Panaji|Kochi|Thiruvananthapuram|Kozhikode|Coimbatore|Madurai|Mysuru|Mysore|Mangaluru|Visakhapatnam|Vijayawada|Patna|Ranchi|Raipur|Bhubaneswar|Cuttack|Guwahati|Dehradun|Shimla|Jammu|Srinagar";
+
 /** A house number with a named road or colony, or a numbered sector with its city. No PIN needed. */
 function findStreetAddresses(source: string): Candidate[] {
-  const locality = String.raw`(?:\s*,\s*[A-Z][a-zA-Z]+(?:[ \t][A-Z][a-z]+)?){0,2}(?:\s*[-,]?\s*[1-9]\d{2}[ \t]?\d{3}(?!\d))?`;
+  // Only a known city, on the same line. "MG Road, Website chahiye" must keep its request.
+  const locality = String.raw`(?:[ \t]*,[ \t]*(?:${CITIES})\b)?(?:[ \t]*[-,]?[ \t]*[1-9]\d{2}[ \t]?\d{3}(?!\d))?`;
   const street = String.raw`(?:(?:H\.?[ \t]?No\.?|House|Flat|Plot|Shop)(?:[ \t]+No\.?)?[ \t]*)?(?<![\d.,])\d{1,4}[A-Za-z]?(?:[/-]\d{1,4})?,?[ \t]+(?:(?:[A-Z]\.){1,3}[ \t]*|[A-Z][\w'-]*[ \t]+){1,3}(?:Road|Rd\b|Street|Nagar|Marg|Lane|Colony|road|street|nagar|marg)\b`;
-  const sector = String.raw`\b[Ss]ector[ \t-]*\d{1,3},[ \t]*[A-Z][a-z]+`;
+  const sector = String.raw`\b[Ss]ector[ \t-]*\d{1,3},[ \t]*(?:${CITIES})\b`;
   return [...source.matchAll(new RegExp("(?:" + street + "|" + sector + ")" + locality, "g"))]
     .map((match) => ({ kind: "ADDRESS" as const, start: match.index, end: match.index + match[0].length, priority: PRIORITY.ADDRESS }));
 }
