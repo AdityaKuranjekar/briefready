@@ -240,20 +240,20 @@ describe("quota and upstream failures", () => {
     expect((await app.post()).status).toBe(200);
   });
 
-  it("caps a visitor at 30 per UTC day before counting against the shared cap", async () => {
+  it("caps a visitor at 100 per UTC day before counting against the shared cap", async () => {
     let now = 0;
     const counter = createMemoryCounter();
     const take = vi.spyOn(counter, "take");
-    const app = setup({ now: () => now, counter });
-    for (let minute = 0; minute < 3; minute++) {
+    const app = setup({ now: () => now, counter }, { ...env, SHARED_HOURLY_CAP: "500", VISITOR_HOURLY_CAP: "500" });
+    for (let minute = 0; minute < 10; minute++) {
       now = minute * 60_000;
       const responses = await Promise.all(Array.from({ length: 10 }, () => app.post()));
       expect(responses.every(({ status }) => status === 200)).toBe(true);
     }
     now += 60_000;
     await expectError(await app.post(), 429, "visitor-daily-limit");
-    expect(take.mock.calls.filter(([key]) => key === "daily")).toHaveLength(30);
-    expect(app.fetch).toHaveBeenCalledTimes(30);
+    expect(take.mock.calls.filter(([key]) => key === "daily")).toHaveLength(100);
+    expect(app.fetch).toHaveBeenCalledTimes(100);
     expect((await app.post(undefined, { "test-visitor": "other" })).status).toBe(200);
     now = 86_400_000;
     expect((await app.post()).status).toBe(200);
@@ -261,7 +261,7 @@ describe("quota and upstream failures", () => {
 
   it("enforces the global daily cap and resets at midnight UTC", async () => {
     let now = 86_399_999;
-    const app = setup({ now: () => now });
+    const app = setup({ now: () => now }, { ...env, SHARED_HOURLY_CAP: "1000" });
     for (let i = 0; i < 500; i++) {
       expect((await app.post(undefined, { "test-visitor": String(i) })).status).toBe(200);
     }

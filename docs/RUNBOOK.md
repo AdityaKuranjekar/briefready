@@ -6,13 +6,13 @@ Run commands from the repository with Node.js 22, Chrome and the locked npm pack
 
 1. `npm ci`, `npm run typecheck`, `npm test`, `npm run e2e` (also builds `dist/`).
 2. `node ops/drills.mjs`, `node ops/load.mjs`, `node ops/secret-scan.mjs`, `npm audit`.
-3. `npx wrangler login`, check the account with `npx wrangler whoami`, then `npx wrangler deploy`.
+3. `npx wrangler login`, check the account with `npx wrangler whoami`, then `npx wrangler deploy`. The bindings list must show `API_LIMIT`. If the account refuses the rate limit binding, delete `ratelimits` from `wrangler.jsonc` and deploy again; the other limits still apply.
 4. Note the version ID.
 5. First time: add the key (see Rotate the key) and set a Google budget alert.
 
 ## Check
 
-1. `curl SITE/api/health` returns 200 and `{"ok":true,"ai":true}`. `ai:false` means no key or the off switch. Health does not test the key or Google.
+1. `curl SITE/api/health` returns 200 and `{"ok":true,"ai":true}`. `ai:false` means no key, the off switch, a used-up budget, hourly or daily share, or a counter that cannot be reached. The answer can be 10 seconds old. Health does not test the key or Google.
 2. `curl -I SITE` shows `content-security-policy` and `x-frame-options`.
 3. Read an example on the site. It should say "Read by AI. Our code checked every quote."
 
@@ -57,12 +57,27 @@ Logs: Cloudflare dashboard, the Worker's Logs tab. Each line has an `outcome`. I
 | `spend-ceiling` | Today's budget is held or used | Check spend; raise the budget only on purpose |
 | `spend-unknown` | Money counter unreachable | Check Cloudflare status |
 | `visitor-minute-limit`, `visitor-daily-limit` | One network's limit | None; shared offices can hit it |
+| `visitor-hourly-limit` | One network read 50 this hour | Resets on the hour |
+| `shared-hourly-limit` | 100 reads this hour | Resets on the hour; see Abuse if it keeps happening |
 | `shared-daily-limit` | 500 reads today | Resets at midnight UTC; raising it needs a code change |
+| `too-many-requests` | One network passed 60 API requests a minute | None; see Abuse if it keeps happening |
 | Site shows 429 or error 1027 | Cloudflare free daily limit | Move to Workers Paid |
 
 ## Abuse
 
-Watch request counts and outcomes. To contain: off switch. If the key is exposed: rotate it. Record the UTC times and counts. Keep client messages and keys out of notes.
+Watch request counts and outcomes. Record the UTC times and counts. Keep client messages and keys out of notes.
+
+| What you see | Do |
+|---|---|
+| Many `too-many-requests` | Nothing is being spent. If requests near 100,000 a day, lower `ratelimits` in `wrangler.jsonc` and redeploy, or move to Workers Paid. |
+| `shared-hourly-limit` hour after hour | Someone is using the share up. Off switch if the spend or the day matters more than AI. |
+| Spend rising fast | Off switch, or `AI_DAILY_BUDGET_USD`. The default ceiling is 3 USD a day. |
+| Counter errors (`unavailable`, `spend-unknown`) with high traffic | The free counter limits are used up. No AI call is made; wait for midnight UTC or move to Workers Paid. |
+| Key exposed | Rotate it. |
+
+Limits: 60 API requests a minute for one network at each Cloudflare location (`wrangler.jsonc`); 10 reads a minute, 50 an hour and 100 a day for one network (`VISITOR_MINUTE_CAP`, `VISITOR_HOURLY_CAP`, `VISITOR_DAILY_CAP`); 100 reads an hour for everyone (`SHARED_HOURLY_CAP`); 500 a day (code). Raise the four variables only for a benchmark run, then delete them.
+
+An AI-off switch does not stop requests reaching the Worker.
 
 ## Practise
 

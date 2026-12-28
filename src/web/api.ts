@@ -21,7 +21,7 @@ export const serverProblems = {
 
 const busyCodes = new Set(["unavailable", "rate-limited"]);
 const rulesProblems = new Set(["timeout", "privacy-blocked", "blocked", "ai-off", "spend-ceiling", "spend-unknown"]);
-const quotaCodes = new Set(["visitor-minute-limit", "visitor-daily-limit", "shared-daily-limit"]);
+const quotaCodes = new Set(["too-many-requests", "visitor-minute-limit", "visitor-hourly-limit", "visitor-daily-limit", "shared-hourly-limit", "shared-daily-limit"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);

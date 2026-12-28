@@ -1,4 +1,4 @@
-// Local simulation: what happens at 10, 100 and 1,000 visitors. No network, no real AI, no real Cloudflare.
+// Local simulation: 10, 100 and 1,000 visitors, then a flood from many computers. No network, no real AI, no real Cloudflare.
 // node ops/load.mjs [--delay=1500] [--p429=3] [--p503=2] [--badjson=1] [--slow=2] [--budget=1]
 import { parseArgs } from "node:util";
 import { SOURCE, answer, call, counters, logs, model, print, running, sleep, spend, visit, workerEnv } from "./env.mjs";
@@ -14,7 +14,7 @@ const set = Object.fromEntries(Object.entries(values).map(([name, value]) => {
 const PARALLEL = 100;
 const OUTPUT_TOKENS = 300;
 const price = { input: 0.3, output: 2.5 }; // gemini-3.5-flash-lite, the Worker's default
-const DAY = 86_400_000;
+const HOUR = 3_600_000;
 
 // Seeded, so two runs draw the same failures.
 function random(seed) {
@@ -54,14 +54,49 @@ function fakeProvider(seed) {
   return { fetch, bill };
 }
 
+/** Many computers at once, each under its own limits: half send real reads, half junk. */
+async function flood(networks, each) {
+  const store = counters();
+  const provider = fakeProvider(7);
+  const perNetwork = new Map();
+  const env = workerEnv(store, { API_LIMIT: { limit: async ({ key }) => {
+    perNetwork.set(key, (perNetwork.get(key) ?? 0) + 1);
+    return { success: perNetwork.get(key) <= 60 };
+  } } });
+  const statuses = {};
+  const started = performance.now();
+  let next = 0;
+  await Promise.all(Array.from({ length: PARALLEL }, async () => {
+    while (next < networks * each) {
+      const index = next++;
+      const network = index % networks;
+      const junk = network % 2 === 1;
+      const response = await call({
+        env, provider: provider.fetch, ip: `10.2.${network >> 8}.${network & 255}`,
+        path: junk ? "/api/junk" : "/api/extract", body: JSON.stringify({ text: SOURCE }),
+      });
+      await response.text();
+      statuses[response.status] = (statuses[response.status] ?? 0) + 1;
+    }
+  }));
+  while (running.size) await Promise.allSettled([...running]);
+  const wrong = [];
+  if (provider.bill.calls > 100 * 3) wrong.push("flood: more than 100 reads reached the provider");
+  if (store.count("daily") > 100) wrong.push("flood: took more than an hour's share of the day");
+  if (store.count(spend.SPEND_KEY) > 3_000_000) wrong.push("flood: spent past the ceiling");
+  print(`\nFLOOD: ${networks * each} requests from ${networks} networks in ${((performance.now() - started) / 1000).toFixed(1)} s. Answers: ${Object.entries(statuses).map(([code, n]) => `HTTP ${code} ${n}`).join(", ")}.`);
+  print(`  Shared day used ${store.count("daily")} of 500, ${provider.bill.calls} AI calls, ${store.ops.requests} counter requests, ${store.ops.writes} rows written.`);
+  return wrong;
+}
+
 const percentile = (sorted, p) => Math.round(sorted[Math.ceil(sorted.length * p) - 1]);
 
-async function scenario(label, visitors, { budget = set.budget, oneNetwork = false } = {}) {
+async function scenario(label, visitors, { budget = set.budget, oneNetwork = false, hourly = 100 } = {}) {
   const store = counters();
   const provider = fakeProvider(visitors);
-  const env = workerEnv(store, { AI_DAILY_BUDGET_USD: String(budget) });
+  const env = workerEnv(store, { AI_DAILY_BUDGET_USD: String(budget), SHARED_HOURLY_CAP: String(hourly) });
   logs.length = 0;
-  const day = Math.floor(Date.now() / DAY) * DAY;
+  const hour = Math.floor(Date.now() / HOUR) * HOUR;
   const results = [];
   let next = 0;
   const started = performance.now();
@@ -94,14 +129,15 @@ async function scenario(label, visitors, { budget = set.budget, oneNetwork = fal
   check("every visitor has a brief", results.length === visitors && results.every((result) => result.points.length > 0));
   check("one log line per request", logs.length === visitors);
   check("shared daily count at most 500", store.count("daily") <= 500);
+  check("shared hourly count within its cap", store.count("hourly") <= hourly);
   const passedVisitorCaps = visitors - (outcomes["visitor-minute-limit"] ?? 0) - (outcomes["visitor-daily-limit"] ?? 0);
-  const admitted = passedVisitorCaps - (outcomes["shared-daily-limit"] ?? 0);
+  const admitted = passedVisitorCaps - (outcomes["shared-daily-limit"] ?? 0) - (outcomes["shared-hourly-limit"] ?? 0);
   check("shared daily count matches admitted requests, less the slots given back", store.count("daily") === admitted - returned);
-  check("visitor counts within caps", perVisitor.every((count) => count <= 30));
+  check("visitor counts within caps", perVisitor.every((count) => count <= 100));
   check(`spend counter ${store.count(spend.SPEND_KEY)} matches provider bill ${provider.bill.microUsd}`, store.count(spend.SPEND_KEY) === provider.bill.microUsd);
   check("spend within ceiling", store.count(spend.SPEND_KEY) <= budget * 1_000_000);
-  // The day boundary would reset counters in the middle of a run.
-  check("run stayed inside one UTC day", day === Math.floor(Date.now() / DAY) * DAY);
+  // An hour boundary would reset counters in the middle of a run.
+  check("run stayed inside one UTC hour", hour === Math.floor(Date.now() / HOUR) * HOUR);
 
   return {
     wrong, outcomes, bill: provider.bill,
@@ -125,7 +161,7 @@ const runs = [
   await scenario("100 at once", 100),
   await scenario("1000, 100 in flight", 1000),
   await scenario("100 on one network", 100, { oneNetwork: true }),
-  await scenario("1000, budget $50", 1000, { budget: 50 }),
+  await scenario("1000, budget $50, no hourly cap", 1000, { budget: 50, hourly: 500 }),
 ];
 const columns = Object.keys(runs[0].row);
 const widths = columns.map((name) => Math.max(name.length, ...runs.map((run) => String(run.row[name]).length)));
@@ -152,7 +188,8 @@ async function cpu(length, extra) {
 }
 print(`MEASURED CPU per request on this computer, not on Cloudflare (100 runs, fake provider answers at once):`);
 for (const length of [500, 6000]) print(`  ${length} characters: AI path ${await cpu(length)} ms, rules path ${await cpu(length, { AI_OFF: "1" })} ms`);
-const failures = runs.flatMap((run) => run.wrong.map((name) => `${run.row.scenario}: ${name}`));
+const floodWrong = await flood(2000, 10);
+const failures = [...runs.flatMap((run) => run.wrong.map((name) => `${run.row.scenario}: ${name}`)), ...floodWrong];
 for (const failure of failures) print(`WRONG COUNT ${failure}`);
 print(`${failures.length ? "FAIL" : "PASS"}: ${failures.length} wrong counts. Total ${((performance.now() - started) / 1000).toFixed(1)} s.`);
 process.exit(failures.length ? 1 : 0);

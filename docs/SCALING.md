@@ -6,8 +6,8 @@ A "read" is one message turned into a brief. Nothing here was measured on Cloudf
 
 | Limit | Value | Set by |
 |---|---|---|
-| AI reads for one network | 10 a minute, 30 a day | `VISITOR_MINUTE_CAP`, `VISITOR_DAILY_CAP` |
-| AI reads for everyone | 500 a day (UTC) | code, `src/server/handle.ts` |
+| AI reads for one network | 10 a minute, 50 an hour, 100 a day | `VISITOR_MINUTE_CAP`, `VISITOR_HOURLY_CAP`, `VISITOR_DAILY_CAP` |
+| AI reads for everyone | 100 an hour, 500 a day (UTC) | code, `src/server/handle.ts` |
 | AI money | 3 USD a day unless set | `AI_DAILY_BUDGET_USD` |
 | AI calls in flight at 1 USD | about 47 (calculated) | money held for each call |
 | Worker requests, free plan | 100,000 a day | [Cloudflare](https://developers.cloudflare.com/workers/platform/limits/) |
