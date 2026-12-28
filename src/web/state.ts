@@ -1,6 +1,10 @@
 import { addUserItem, answerDecision, buildBrief, editItem, removeItem, suggestDecision, withCondition } from "../engine/buildBrief";
 import { DECISIONS } from "../engine/decisions";
-import type { Brief, ExtractedPoint, ItemType } from "../engine/types";
+import type { Brief, ExtractedPoint, ItemType, Question, ReadingDetails } from "../engine/types";
+import { replyParts, replyString, tasteChoices, type TasteKind } from "../assist/index";
+import { parseDetails } from "../extract/proposals";
+import { replyText } from "../reply";
+import { notices, reply as replyCopy } from "./copy";
 
 // The browser counts UTF-16 units with .length, while the server counts code points.
 export const MESSAGE_LIMIT = 6000;
@@ -14,17 +18,25 @@ type ItemEdit =
 
 /** `mine` marks the user's own suggestion, which the client has not agreed to. */
 type AnswerEdit = { type: "answer"; id: string; value: string | null; mine?: boolean };
-type Edit = ItemEdit | AnswerEdit;
+/** What goes into the suggested reply: a question the user left out, or an extra one they tapped to add. */
+type ReplyEdit = { type: "leave"; id: string } | { type: "ask"; id: string; question: string };
+type Edit = ItemEdit | AnswerEdit | ReplyEdit;
 
 interface Draft {
   message: string;
   points: ExtractedPoint[] | null;
+  /** What the model said besides its points, such as its own wording of a question. */
+  details?: ReadingDetails;
   edits: Edit[];
   reply: string | null;
   documents?: Partial<Record<"Brief" | "Checklist", string>>;
   mode?: "ai" | "rules";
   reason?: string;
   replyBasis?: string;
+  /** The draft before the client's follow-up was added, so Undo can return to it. */
+  before?: Draft;
+  /** How many edits came with the follow-up. Undo steps back past these to `before`. */
+  base?: number;
 }
 
 export interface State {
@@ -35,9 +47,13 @@ export interface State {
   notice: string;
 }
 
+type Read = { source: string; points: ExtractedPoint[]; mode?: Draft["mode"]; reason?: string; details?: ReadingDetails };
+
 export type Action = Edit
   | { type: "message"; value: string }
-  | { type: "read"; source: string; points: ExtractedPoint[]; mode?: Draft["mode"]; reason?: string }
+  | ({ type: "read" } & Read)
+  | ({ type: "followup"; answers?: { id: string; value: string }[] } & Read)
+  | { type: "back" }
   | { type: "reply"; value: string | null }
   | { type: "document"; name: "Brief" | "Checklist"; value: string | null }
   | { type: "undo" }
@@ -67,10 +83,11 @@ function spent(before: Brief, after: Brief, id: string): boolean {
 }
 
 function openDraft(draft: Draft): State {
-  let brief = draft.points === null ? null : buildBrief(draft.message, draft.points);
+  let brief = draft.points === null ? null : buildBrief(draft.message, draft.points, draft.details);
   const answers: State["answers"] = {};
   if (brief) {
     for (const edit of draft.edits) {
+      if (edit.type === "leave" || edit.type === "ask") continue;
       if (edit.type === "answer") {
         const next = applyAnswer(brief, edit);
         if (edit.mine || spent(brief, next, edit.id)) delete answers[edit.id];
@@ -90,8 +107,76 @@ export function replyNeedsReview({ brief, draft }: State): boolean {
   return brief !== null && draft.reply !== null && draft.replyBasis !== JSON.stringify(brief);
 }
 
+export type ReplyLine = { id: string; text: string; question?: Question };
+
+/** The questions the user left out and the extra ones they added, after every edit in order. */
+export function replyChoices(edits: Edit[]) {
+  const left = new Set<string>();
+  const added = new Map<string, string>();
+  for (const edit of edits) {
+    if (edit.type === "leave") {
+      left.add(edit.id);
+      added.delete(edit.id);
+    } else if (edit.type === "ask") {
+      left.delete(edit.id);
+      added.set(edit.id, edit.question);
+    }
+  }
+  return { left, added };
+}
+
+/** The first of these that the brief holds is the work a look is wanted for. */
+const KINDS: [ItemType, TasteKind][] = [["video", "video"], ["writing", "writing"], ["photo", "photo"], ["pages", "web"], ["app", "web"], ["logo", "logo"]];
+
+/** The taste word a look question is about, with choices that fit the work. */
+export function tasteFor(brief: Brief, question: Question) {
+  if (!/^(?:style|logo)\.reference$/.test(question.id)) return undefined;
+  const words = brief.items.filter(({ id, type }) => type === "style" || question.itemIds.includes(id)).flatMap(({ evidence }) => evidence);
+  const kind = question.id === "logo.reference" ? "logo" : KINDS.find(([type]) => brief.items.some((item) => item.type === type))?.[1];
+  return tasteChoices(brief.source, kind).find(({ start, end }) => words.some((span) => start < span.end && span.start < end));
+}
+
+/** A taste word is easier to answer as a choice, so its question offers some. */
+function withChoices(brief: Brief, question: Question, text: string): string {
+  const taste = tasteFor(brief, question);
+  if (!taste) return text;
+  return text.replace(question.ask, () => taste.options.length ? replyCopy.taste(taste.word, taste.options) : replyCopy.tasteExample(taste.word));
+}
+
+/** The suggested reply with the user's choices in it, and which of its lines are questions. */
+export function composedReply(brief: Brief, edits: Edit[]): { text: string; questions: ReplyLine[] } {
+  const engine = replyText(brief);
+  const all = [...brief.questions, ...brief.laterQuestions];
+  const parts = replyParts(engine, all);
+  const { left, added } = replyChoices(edits);
+  const asked = parts.questions.map(({ id, text }) => {
+    const question = all.find((entry) => entry.id === id)!;
+    return { id, question, text: withChoices(brief, question, text) };
+  });
+  const kept: ReplyLine[] = [...asked, ...[...added].map(([id, text]) => ({ id, text }))].filter(({ id }) => !left.has(id));
+  const same = kept.length === parts.questions.length && kept.every(({ id, text }, index) =>
+    parts.questions[index]!.id === id && parts.questions[index]!.text === text);
+  if (same || !engine) return { text: engine, questions: asked };
+  // With nothing asked so far, the added question needs its own introduction.
+  const frame = parts.questions.length ? parts
+    : { ...parts, before: [...parts.before, ""], heading: replyCopy.askHeading, numbered: true };
+  return { text: replyString({ ...frame, questions: kept }), questions: kept };
+}
+
 export function initialState(): State {
   return openDraft({ message: "", points: null, edits: [], reply: null });
+}
+
+/** Item ids can move when the message grows, so item edits follow the words they were made on. */
+function carried(draft: Draft, next: Brief): Edit[] {
+  const old = buildBrief(draft.message, draft.points ?? [], draft.details);
+  return draft.edits.flatMap((edit): Edit[] => {
+    if (edit.type === "answer" || edit.type === "add" || !edit.id.startsWith("client-")) return [edit];
+    const item = old.items.find(({ id }) => id === edit.id);
+    const match = item && next.items.find(({ type, evidence }) =>
+      type === item.type && evidence[0]?.start === item.evidence[0]?.start);
+    return match ? [{ ...edit, id: match.id }] : [];
+  });
 }
 
 export function reducer(state: State, action: Action): State {
@@ -102,7 +187,31 @@ export function reducer(state: State, action: Action): State {
       return { ...state, draft: { ...draft, message: action.value } };
     case "read":
       if (brief || action.source !== draft.message || !action.source.trim() || action.source.length > MESSAGE_LIMIT) return state;
-      return openDraft({ ...draft, points: action.points, mode: action.mode, reason: action.reason });
+      return openDraft({ ...draft, points: action.points, details: action.details, mode: action.mode, reason: action.reason });
+    case "followup": {
+      if (!brief || !action.source.startsWith(draft.message) || action.source.length > MESSAGE_LIMIT) return state;
+      const { source, points, details, mode, reason } = action;
+      let edits = carried(draft, buildBrief(source, points, details));
+      const follow = (): Draft => ({ message: source, points, details, mode, reason, edits, reply: null, before: draft, base: edits.length });
+      const reread = openDraft(follow()).brief!;
+      const stillOpen = new Set([...reread.questions, ...reread.laterQuestions].map(({ id }) => id));
+      // Their words close what they plainly answer. Everything else stays open.
+      const found = (action.answers ?? []).filter(({ id }) => stillOpen.has(id));
+      const answered = new Set((action.answers ?? []).map(({ id }) => id));
+      edits = [...edits.filter((edit) => !(edit.type === "ask" && answered.has(edit.id))),
+        ...found.map(({ id, value }): Edit => ({ type: "answer", id, value }))];
+      const next = openDraft(follow());
+      const left = composedReply(next.brief!, edits).questions.length;
+      return { ...next, notice: found.length
+        ? notices.answered(found.map(({ value }) => value), left) : notices.answerAdded };
+    }
+    case "back":
+      return { ...initialState(), draft: { message: draft.message, points: null, edits: [], reply: null } };
+    case "leave":
+    case "ask":
+      if (!brief) return state;
+      return { ...state, draft: { ...draft, edits: [...draft.edits, action] },
+        notice: action.type === "leave" ? notices.leftOut : notices.asked };
     case "reply":
       return { ...state, draft: { ...draft, reply: action.value,
         replyBasis: action.value !== null && brief ? JSON.stringify(brief) : undefined } };
@@ -113,11 +222,14 @@ export function reducer(state: State, action: Action): State {
       return { ...state, draft: { ...draft, documents } };
     }
     case "new":
-      return { ...initialState(), previousDraft: draft, notice: "Ready for a new message." };
+      return { ...initialState(), previousDraft: draft, notice: notices.fresh };
     case "undo":
-      if (state.previousDraft) return { ...openDraft(state.previousDraft), notice: "Previous draft restored." };
+      if (state.previousDraft) return { ...openDraft(state.previousDraft), notice: notices.previous };
+      if (draft.before && draft.edits.length <= (draft.base ?? 0)) {
+        return { ...openDraft(draft.before), notice: notices.answerRemoved };
+      }
       if (!draft.edits.length) return state;
-      return { ...openDraft({ ...draft, edits: draft.edits.slice(0, -1) }), notice: "Last change undone." };
+      return { ...openDraft({ ...draft, edits: draft.edits.slice(0, -1) }), notice: notices.undone };
     case "answer":
       if (!brief?.questions.some(({ id }) => id === action.id) || action.value === "") return state;
       {
@@ -130,10 +242,10 @@ export function reducer(state: State, action: Action): State {
           brief: next,
           draft: { ...draft, edits: [...draft.edits, action] },
           answers: action.mine || (action.value !== null && spent(brief, next, action.id)) ? otherAnswers : { ...state.answers, [action.id]: action.value },
-          notice: action.mine ? "Saved as your suggestion. It stays open until they agree."
-            : action.value === null ? "Marked as not sure. It stays open."
-            : next === brief ? "That answer is still open, so nothing moved. Ask for something more exact."
-            : moved.length ? `Now clear: ${moved.map(({ title }) => title).join(", ")}.` : "Answer saved. This item still needs another answer.",
+          notice: action.mine ? notices.suggested
+            : action.value === null ? notices.unsure
+            : next === brief ? notices.stillOpen
+            : moved.length ? notices.nowClear(moved.map(({ title }) => title).join(", ")) : notices.needsMore,
         };
       }
     default: {
@@ -141,16 +253,16 @@ export function reducer(state: State, action: Action): State {
       if ("title" in action && !action.title.trim()) return state;
       const next = applyItemEdit(brief, action);
       let notice: string;
-      if (action.type === "add") notice = "Item added.";
-      else if (action.type === "remove") notice = "Item removed.";
-      else if (action.type === "rename") notice = "Item renamed.";
-      else notice = action.condition ? "Condition saved." : "Condition removed.";
+      if (action.type === "add") notice = notices.added;
+      else if (action.type === "remove") notice = notices.removed;
+      else if (action.type === "rename") notice = notices.renamed;
+      else notice = action.condition ? notices.condition : notices.noCondition;
       const wentUp = next.items.some((item) => item.place !== "waiting" &&
         brief.items.some((before) => before.id === item.id && before.place === "waiting"));
       const wentDown = next.items.some((item) => item.place === "waiting" &&
         brief.items.some((before) => before.id === item.id && before.place !== "waiting"));
-      if (wentUp) notice += " It is now clear.";
-      if (wentDown) notice += " It is open again.";
+      if (wentUp) notice += notices.isClear;
+      if (wentDown) notice += notices.isOpen;
       return { ...state, brief: next, draft: { ...draft, edits: [...draft.edits, action] }, notice };
     }
   }
@@ -181,31 +293,38 @@ function edit(value: unknown): value is Edit {
       (value.mine === undefined || typeof value.mine === "boolean");
     case "rename": return typeof value.title === "string";
     case "condition": return typeof value.condition === "string";
-    case "remove": return true;
+    case "remove":
+    case "leave": return true;
+    case "ask": return typeof value.question === "string";
     default: return false;
   }
+}
+
+function parseDraft(value: unknown): Draft | null {
+  if (!(record(value) && typeof value.message === "string" &&
+    (value.points === null || (Array.isArray(value.points) && value.points.every(point) &&
+      value.message.trim() && value.message.length <= MESSAGE_LIMIT)) &&
+    Array.isArray(value.edits) && value.edits.every(edit) &&
+    (value.reply === null || typeof value.reply === "string"))) return null;
+  const before = value.before === undefined ? null : parseDraft(value.before);
+  return { message: value.message, points: value.points,
+    details: value.details === undefined ? undefined : parseDetails(value.details), edits: value.edits, reply: value.reply,
+    documents: record(value.documents) ? {
+      Brief: typeof value.documents.Brief === "string" ? value.documents.Brief : undefined,
+      Checklist: typeof value.documents.Checklist === "string" ? value.documents.Checklist : undefined,
+    } : undefined,
+    mode: value.mode === "ai" || value.mode === "rules" ? value.mode : undefined,
+    reason: typeof value.reason === "string" ? value.reason : undefined,
+    replyBasis: typeof value.replyBasis === "string" ? value.replyBasis : undefined,
+    ...(before && { before, base: typeof value.base === "number" ? value.base : 0 }) };
 }
 
 export function restoreDraft(raw: string | null): State {
   if (raw === null) return initialState();
   try {
-    const value: unknown = JSON.parse(raw);
-    if (record(value) && typeof value.message === "string" &&
-      (value.points === null || (Array.isArray(value.points) && value.points.every(point) &&
-        value.message.trim() && value.message.length <= MESSAGE_LIMIT)) &&
-      Array.isArray(value.edits) && value.edits.every(edit) &&
-      (value.reply === null || typeof value.reply === "string")) {
-      return openDraft({ message: value.message, points: value.points, edits: value.edits, reply: value.reply,
-        documents: record(value.documents) ? {
-          Brief: typeof value.documents.Brief === "string" ? value.documents.Brief : undefined,
-          Checklist: typeof value.documents.Checklist === "string" ? value.documents.Checklist : undefined,
-        } : undefined,
-        mode: value.mode === "ai" || value.mode === "rules" ? value.mode : undefined,
-        reason: typeof value.reason === "string" ? value.reason : undefined,
-        replyBasis: typeof value.replyBasis === "string" ? value.replyBasis : undefined });
-    }
+    const draft = parseDraft(JSON.parse(raw));
+    return draft ? openDraft(draft) : initialState();
   } catch {
     return initialState();
   }
-  return initialState();
 }

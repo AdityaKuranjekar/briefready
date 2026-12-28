@@ -1,167 +1,195 @@
-import { useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import { Fragment, useState } from "react";
 import type { Brief, Item } from "../engine/types";
+import { contradictions } from "../assist/index";
 import { displayLabel } from "../reply";
 import { Button } from "./Buttons";
 import { ItemRow } from "./ItemRow";
-import { Output } from "./Output";
-import { Question } from "./Question";
-import { replyNeedsReview, type Action, type State } from "./state";
-import { Tabs } from "./Tabs";
+import { Reply, type Doc } from "./Reply";
+import { Lines } from "./Lines";
+import { marksFor, phraseFor, type Mark } from "./marks";
+import { composedReply, replyChoices, replyNeedsReview, type Action, type State } from "./state";
+import { hero, result as copy } from "./copy";
 
-const topics: Record<string, string> = {
-  "logo.use": "Logo use", "logo.deliverables": "Files needed", "style.reference": "Style",
-  "video.length": "Length", "video.footage": "Footage", "video.platform": "Where it's shown",
-  "video.use": "Where it's shown", "video.where": "Where it's shown", "video.format": "Format",
-  "deadline.date": "Date", "approval.who": "Approval", "ordering.how": "Ordering",
-  "pages.list": "Pages", "content.who": "Text & photos", "payments.how": "Payment",
-  "social.count": "Post schedule", "social.captions": "Captions", "social.platform": "Platforms",
-  "writing.length": "Length", "writing.reviewer": "Fact check", "app.features": "App features",
-  "app.platform": "Devices",
-};
-
-function topic(id: string) {
-  const [area, detail] = id.split(".");
-  const label = detail && !["what", "who", "how", "where", "when", "which"].includes(detail) ? detail : area!;
-  return topics[id] ?? label.charAt(0).toUpperCase() + label.slice(1).replace(/[-_]/g, " ");
-}
-
-function Source({ brief, selected, onSelect }: {
-  brief: Brief; selected: string[]; onSelect: (ids: string[]) => void;
+function Source({ brief, marks, active, hot, quoted, onHot, onSelect, full }: {
+  brief: Brief; marks: Mark[]; active: number; hot: number | null; quoted: string;
+  onHot: (question: number | null) => void; onSelect: (mark: Mark) => void; full: boolean;
 }) {
-  const evidence = brief.items.flatMap((item) => item.evidence.map((span) => ({ ...span, id: item.id })));
-  const boundaries = [...new Set([0, brief.source.length, ...evidence.flatMap(({ start, end }) => [start, end])])]
-    .sort((a, b) => a - b);
-  return <p className="source">{boundaries.slice(0, -1).map((start, index) => {
-    const end = boundaries[index + 1]!;
-    const words = brief.source.slice(start, end);
-    const ids = [...new Set(evidence.filter((span) => span.start <= start && span.end >= end).map(({ id }) => id))];
-    return ids.length ? <span key={start} role="button" tabIndex={0} className="quote"
-      aria-pressed={ids.some((id) => selected.includes(id))} onClick={() => onSelect(ids)} onKeyDown={(event) => {
+  let done = 0;
+  const parts = marks.map((mark) => {
+    const before = brief.source.slice(done, mark.start);
+    done = mark.end;
+    const words = brief.source.slice(mark.start, mark.end);
+    const on = quoted ? mark.items.includes(quoted) : mark.questions.includes(active);
+    // Shared words take the colour of the question being looked at.
+    const shown = mark.questions.find((at) => at === hot) ?? mark.questions.find((at) => at === active) ?? mark.questions[0];
+    const hover = shown === undefined ? {} : { onPointerEnter: () => onHot(shown), onPointerLeave: () => onHot(null),
+      onFocus: () => onHot(shown), onBlur: () => onHot(null) };
+    return <Fragment key={mark.start}>{before}<mark role="button" tabIndex={0} {...hover}
+      className={"quote " + mark.kind + (shown === undefined ? "" : " c" + (shown % 3 + 1)) + (on ? " on" : "") +
+        (hot !== null && mark.questions.includes(hot) ? " hot" : "") + (words.length <= 28 ? " whole" : "")}
+      data-q={mark.questions.join(" ") || undefined} data-n={mark.questions.map((at) => at + 1).join(" ") || undefined}
+      aria-description={mark.questions.length ? mark.questions.map((at) => copy.question(at + 1)).join(", ") : undefined}
+      aria-pressed={on} onClick={() => onSelect(mark)} onKeyDown={(event) => {
         if (event.key !== "Enter" && event.key !== " ") return;
         event.preventDefault();
-        onSelect(ids);
-      }}>{words}</span> : <span key={start}>{words}</span>;
-  })}</p>;
+        onSelect(mark);
+      }}>{words}</mark></Fragment>;
+  });
+  return <p className={"source" + (full ? " full" : "") + (brief.source.length > 420 ? " long" : "")}>{parts}{brief.source.slice(done)}</p>;
 }
 
-export function Result({ state, brief, dispatch, onNew, onUndo, onCopy, onCopyError, dot, sheetDot, focus }: {
-  state: State; brief: Brief; dispatch: (action: Action) => void; onNew: () => void; onUndo: () => void;
-  onCopy: () => void; onCopyError: () => void; dot: ReactNode; sheetDot: ReactNode; focus: (id: string) => void;
+/** One calm screen when there is no work to price. Their message stays, and there is one thing to do. */
+function Refusal({ brief, onBack }: { brief: Brief; onBack: () => void }) {
+  const text = copy.refusal[brief.reading!.kind as keyof typeof copy.refusal];
+  return <main className="refusal">
+    <header className="result-top"><span className="wordmark">{hero.brand}</span></header>
+    <div>
+      <h1 id="work-title" tabIndex={-1}>{text.title}</h1>
+      <p>{text.help}</p>
+      <Button variant="primary" onClick={onBack}>{text.next}</Button>
+      <section aria-labelledby="wrote-title">
+        <h2 id="wrote-title">{copy.wrote}</h2>
+        <div id="client-message" role="region" aria-label={copy.message} tabIndex={0}><p>{brief.source}</p></div>
+      </section>
+    </div>
+  </main>;
+}
+
+export function Result({ arriving, problem, state, brief, dispatch, onNew, onBack, onUndo, onFollowUp, focus }: {
+  arriving?: boolean; problem?: string; state: State; brief: Brief; dispatch: (action: Action) => void; onNew: () => void; onBack: () => void;
+  onUndo: () => void; onFollowUp: (text: string) => void; focus: (id: string) => void;
 }) {
-  const [questionId, setQuestionId] = useState("");
-  const [selected, setSelected] = useState<string[]>([]);
-  const [wholeOpen, setWholeOpen] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [otherOpen, setOtherOpen] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [picked, setPicked] = useState("");
+  const [full, setFull] = useState(false);
+  const [shown, setShown] = useState(false);
+  const [hot, setHot] = useState<number | null>(null);
+  const [quoted, setQuoted] = useState("");
+  const [doc, setDoc] = useState<Doc | null>(null);
   const { draft } = state;
-  const asks = brief.questions;
-  const active = asks.find(({ id }) => id === questionId) ?? asks[0];
-  const owner = active && brief.items.find(({ id, place }) => place === "waiting" && active.itemIds.includes(id));
-  const clear = brief.items.filter((item) => item !== owner &&
-    (item.place !== "waiting" || displayLabel(item) === "confirmed"));
-  const waiting = brief.items.filter((item) => item !== owner && !clear.includes(item));
-  const addressed = draft.edits.some((edit) => edit.type === "answer" && edit.value !== null && !edit.mine);
-  const note = draft.mode === "ai" ? "Read by AI. Our code checked every quote."
-    : draft.mode === "rules" && draft.reason ? "Read by our own rules, because " + draft.reason + "."
-    : draft.mode === "rules" ? "Read by our own rules." : "";
+  if (brief.reading && brief.reading.kind !== "request") return <Refusal brief={brief} onBack={onBack} />;
 
-  function add(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const title = String(new FormData(event.currentTarget).get("title") ?? "").trim();
-    if (!title) return;
-    dispatch({ type: "add", title, itemType: "other" });
-    setOtherOpen(true);
-    setAdding(false);
-    focus("add-item");
+  const composed = composedReply(brief, draft.edits);
+  const { left, added } = replyChoices(draft.edits);
+  const active = composed.questions.find(({ id }) => id === picked) ?? composed.questions[0];
+  const lit = quoted ? [quoted] : active?.question?.itemIds ?? [];
+  const marks = marksFor(brief, composed.questions);
+  const activeAt = composed.questions.findIndex(({ id }) => id === active?.id);
+  const unmentioned = composed.questions.map((line) => line.question !== undefined && !phraseFor(brief, line));
+  const asked = new Set(composed.questions.flatMap(({ question }) => question?.itemIds ?? []));
+  const clear = brief.items.filter((item) => item.place !== "waiting" || displayLabel(item) === "confirmed");
+  const open = brief.items.filter((item) => !clear.includes(item) && !asked.has(item.id));
+  const pull = draft.reply === null && !added.has("both") ? contradictions(brief.source)[0] : undefined;
+  const count = composed.questions.length;
+  const heading = count ? copy.heading(count) : left.size && open.length ? copy.asksNothing(open.length) : copy.nothingLeft;
+  const busy = draft.reason === "AI is busy" || draft.reason === "AI took too long";
+  const note = draft.mode === "ai" ? copy.byAi
+    : draft.mode !== "rules" ? "" : busy ? copy.busy : copy.byRules + (draft.reason ? copy.because + draft.reason : "") + ".";
+
+  function pick(id: string) {
+    setPicked(id);
+    setQuoted("");
+    setDoc(null);
   }
-  function answer(action: Action) {
+  function choose(mark: Mark) {
+    const line = composed.questions[mark.questions.includes(activeAt) ? activeAt : mark.questions[0] ?? -1];
+    if (line) {
+      pick(line.id);
+      focus("question-" + line.id);
+      return;
+    }
+    const item = mark.items[0];
+    if (!item) return;
+    setQuoted(item);
+    setShown(true);
+    focus("item-" + item);
+  }
+  function change(action: Action) {
     dispatch(action);
-    if (action.type === "answer" && action.value !== null && !action.mine && owner) focus("item-" + owner.id);
+    if (action.type === "answer" && !action.mine) {
+      // If the question is gone the answer settled it, so move on to whatever is next.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (document.getElementById("question-" + action.id)) return;
+        document.querySelector<HTMLElement>(".q-text, .act .copy")?.focus();
+      }));
+    }
   }
-
-  const question = active && <Question key={active.id} question={active}
-    answer={state.answers[active.id]} suggestion={brief.suggestions?.[active.id]} dispatch={answer} />;
-  function row(item: Item, child?: ReactNode) {
-    return <ItemRow key={item.id} item={item} selected={selected.includes(item.id)} dispatch={dispatch} requestFocus={focus}
+  function row(item: Item) {
+    return <ItemRow key={item.id} item={item} selected={lit.includes(item.id)} dispatch={dispatch} requestFocus={focus}
       showQuote={() => {
-        setSelected([item.id]);
-        setWholeOpen(true);
+        setQuoted(item.id);
+        setFull(true);
         focus("selected-quote");
-      }}>{child}</ItemRow>;
+      }} />;
   }
+  const list = (title: string, name: string, items: Item[]) => items.length > 0 && <>
+    <h3 className="list-title">{title}</h3>
+    <ul className="rows" aria-label={name}>{items.map(row)}</ul>
+  </>;
 
-  return <div className="result-page">
+  return <main className={"result" + (arriving ? " arriving" : "")}>
+    <Lines ids={composed.questions.map(({ id }) => id)} hot={hot} hidden={Boolean(arriving)} />
     <header className="result-top">
-      <div className="wrap topbar-inner">
-        <span className="wordmark">BriefReady</span>
-        <div className="actions">
-          {(state.previousDraft || draft.edits.length > 0) && <Button id="undo" onClick={() => {
-            setSelected([]);
-            onUndo();
-          }}>Undo</Button>}
-          <Button variant="choice" onClick={onNew}>New message</Button>
-        </div>
+      <span className="wordmark">{hero.brand}</span>
+      <div>
+        {(state.previousDraft || draft.before || draft.edits.length > 0) && <Button id="undo" className="txt" onClick={() => {
+          setQuoted("");
+          onUndo();
+        }}>{copy.undo}</Button>}
+        <Button className="txt" onClick={onNew}>{copy.newMessage}</Button>
       </div>
     </header>
-    <main className="wrap workbench">
-      <section className="work" aria-labelledby="work-title">
-        <h1 id="work-title" tabIndex={-1}>{asks.length === 0 ? "Nothing left to ask."
-          : asks.length === 1 ? "1 thing to ask." : asks.length + " things to ask."}</h1>
-        {state.notice && <p className="notice fine" role="status">{state.notice}</p>}
-        {note && <p className="reading-note fine">{note}</p>}
-        {brief.rejected.length > 0 && <p className="fine">Partly read. Some points couldn't be used.</p>}
-        <details id="whole-message" open={wholeOpen} onToggle={(event) => setWholeOpen(event.currentTarget.open)}>
-          <summary id="letter-title">Their whole message</summary>
-          <div role="region" aria-label="Client message"><Source brief={brief} selected={selected} onSelect={(ids) => {
-            setSelected(ids);
-            const related = asks.find((ask) => ask.itemIds.some((id) => ids.includes(id)));
-            if (related) setQuestionId(related.id);
-            if (waiting.some(({ id }) => ids.includes(id))) setOtherOpen(true);
-            focus("item-" + ids[0]);
-          }} /></div>
-        </details>
-        {active ? <div className="question-area">
-          {asks.length > 1 && <Tabs id="questions" label="Questions" values={asks.map(({ id }) => id)}
-            value={active.id} onChange={setQuestionId} name={topic}
-            accessibleName={(id, index) => topic(id) + ": " + asks[index]!.question} />}
-          <div id="questions-panel" role={asks.length > 1 ? "tabpanel" : undefined}
-            aria-labelledby={asks.length > 1 ? "questions-tab-" + active.id : undefined}>
-            {owner ? <ul className="rows" aria-label="Ask first">{row(owner, question)}</ul> : question}
-          </div>
-        </div> : <div className="nothing-to-ask">
-          {!waiting.length && addressed && <h2>All answered</h2>}
-          {waiting.length > 0 ? <p>These points still need a look before you quote.</p>
-            : clear.length === 0 ? <p>No clear points came through. Check their message or add an item.</p>
-            : <p>Review the work and the reply before you quote.</p>}
-        </div>}
-        {!mobileOpen && dot}
-        {waiting.length > 0 && <details className="other-points" open={otherOpen || !active}
-          onToggle={(event) => { if (active) setOtherOpen(event.currentTarget.open); }}>
-          <summary>Other open points ({waiting.length})</summary>
-          <ul className="rows" aria-label="Other open points">{waiting.map((item) => row(item))}</ul>
-        </details>}
-        {clear.length > 0 && <section className="clear-points" aria-labelledby="clear-title">
-          <h2 id="clear-title">Clear points</h2>
-          <ul className="rows" aria-labelledby="clear-title">{clear.map((item) => row(item))}</ul>
-        </section>}
-        {brief.rejected.length > 0 && <details className="unused">
-          <summary>Not used ({brief.rejected.length})</summary>
-          <ul>{brief.rejected.map(({ point, reason }, index) => <li key={index}>
-            <strong>{point.title}</strong>
-            <p>{reason === "quote-not-found" ? <>“{point.quote}”</> : <mark>“{point.quote}”</mark>}</p>
-            <p>{reason === "quote-not-found" ? "These words are not in their message" : reason === "client-does-it" ? "They will do this themselves" : "They said no to this"}</p>
-          </li>)}</ul>
-        </details>}
-        {adding ? <form className="edit-form add-item" onSubmit={add}>
-          <label>New item name<input autoFocus name="title" required /></label>
-          <div className="actions"><Button variant="choice" type="submit">Add item</Button>
-            <Button onClick={() => { setAdding(false); focus("add-item"); }}>Cancel</Button></div>
-        </form> : <Button className="add-item" id="add-item" onClick={() => setAdding(true)}>Add an item</Button>}
+    <div className="title">
+      <h1 id="work-title" tabIndex={-1}>{heading}</h1>
+      {!count && !clear.length && <p className="quiet">{copy.nothingClear}</p>}
+      {problem && <p className="error" role="alert">{problem}</p>}
+    </div>
+    <div className="side">
+      <section className="wrote" aria-labelledby="wrote-title">
+        <h2 id="wrote-title">{copy.wrote}</h2>
+        <div id="client-message" role="region" aria-label={copy.message} tabIndex={brief.source.length > 420 ? 0 : undefined}>
+          <Source brief={brief} marks={marks} active={activeAt} hot={hot} quoted={quoted} onHot={setHot} onSelect={choose} full={full} />
+        </div>
+        {brief.source.length > 110 && <Button className="txt show-all" aria-expanded={full} onClick={() => setFull(!full)}>
+          {full ? copy.showLess : copy.showAll}</Button>}
       </section>
-      <Output brief={brief} draft={draft} stale={replyNeedsReview(state)} answers={state.answers} dispatch={dispatch}
-        onCopy={onCopy} onCopyError={onCopyError} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} dot={sheetDot} />
-    </main>
-  </div>;
+      <div className="more">
+        {pull && <div className="pull" role="group" aria-label={copy.pull}>
+          <p>{copy.pull}</p>
+          <p><mark>“{pull.first.quote}”</mark> <mark>“{pull.second.quote}”</mark></p>
+          <Button className="txt" onClick={() => {
+            dispatch({ type: "ask", id: "both", question: pull.question });
+            pick("both");
+            focus("question-both");
+          }}>{copy.addQuestion}</Button>
+        </div>}
+        <details className="brief" open={shown}>
+          <summary onClick={(event) => { event.preventDefault(); setShown(!shown); }}><span className="see">{copy.fullBrief}</span></summary>
+          {list(copy.clearCount(clear.length), copy.clearList, clear)}
+          {list(copy.openCount(open.length), copy.openList, open)}
+          <Button className="txt" id="docs" aria-pressed={doc !== null} onClick={() => {
+            setDoc("Brief");
+            focus("doc-title");
+          }}>{copy.docs}</Button>
+        </details>
+        <div className="foot">
+          {brief.rejected.length > 0 && <details className="unused">
+            <summary>{copy.notUsed(brief.rejected.length)}</summary>
+            <ul>{brief.rejected.map(({ point, reason }, index) => <li key={index}>
+              <strong>{point.title}</strong>
+              <p>“{point.quote}”</p>
+              <p>{reason === "quote-not-found" ? copy.notFound : reason === "client-does-it" ? copy.clientDoes : copy.refused}</p>
+            </li>)}</ul>
+          </details>}
+          {note && <p className="quiet">{note}{brief.rejected.length > 0 && copy.partly}</p>}
+        </div>
+      </div>
+    </div>
+    <div className="answer">
+      <Reply state={state} brief={brief} composed={composed} stale={replyNeedsReview(state)} active={active?.id ?? ""} onSelect={pick}
+        doc={doc} onDoc={(next) => { setDoc(next); if (!next) setShown(true); }} dispatch={change} hot={hot} onHot={setHot}
+        unmentioned={unmentioned} onUndo={onUndo} focus={focus} onFollowUp={onFollowUp} itemsFor={(question) =>
+          <ul className="rows" aria-label={copy.thisPoint}>{brief.items.filter((item) =>
+            question.itemIds.includes(item.id) && !clear.includes(item)).map(row)}</ul>} />
+    </div>
+  </main>;
 }

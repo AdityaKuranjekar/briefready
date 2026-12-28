@@ -94,3 +94,21 @@ describe("speed", () => {
     }
   });
 });
+
+describe("taste choices fit the work", () => {
+  const options = (message: string) => tasteChoices(message)[0]!.options;
+
+  it("offers video choices for a video, though a logo is mentioned nearer the word", () => {
+    const video = options("We need a short video for our gym's opening. We'll send the clips and the logo. Something catchy.");
+    expect(video).toEqual(options("Need a catchy video."));
+    expect(video).not.toEqual(options("Need a catchy logo."));
+  });
+
+  it("offers none, and asks for an example, when no set fits", () => {
+    for (const message of ["Need a catchy poster.", "We want something catchy for Diwali."]) {
+      const [choice] = tasteChoices(message);
+      expect(choice!.options).toEqual([]);
+      expect(choice!.question).toContain("example");
+    }
+  });
+});

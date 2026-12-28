@@ -46,7 +46,7 @@ export function startReading(source: string) {
     finishQuick(quickRules(source, reason));
     controller.abort();
   }
-  const timer = setTimeout(() => useRules(tooSlow), 4_000);
+  const timer = setTimeout(() => useRules(tooSlow), 12_000);
   const result = Promise.race([extractMessage(source, controller.signal), quick]).finally(() => clearTimeout(timer));
   return {
     result,

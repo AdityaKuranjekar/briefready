@@ -1,15 +1,14 @@
 import { useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent } from "react";
 import type { Item } from "../engine/types";
 import { displayLabel, rowTitle } from "../reply";
 import { Button } from "./Buttons";
 import type { Action } from "./state";
+import { point as copy, result } from "./copy";
 
-export const stateName = { confirmed: "Clear", unclear: "Unclear", missing: "Missing" } as const;
-
-export function ItemRow({ item, selected, showQuote, dispatch, requestFocus, children }: {
+export function ItemRow({ item, selected, showQuote, dispatch, requestFocus }: {
   item: Item; selected: boolean; showQuote: () => void; dispatch: (action: Action) => void;
-  requestFocus: (id: string) => void; children?: ReactNode;
+  requestFocus: (id: string) => void;
 }) {
   const [editing, setEditing] = useState<"rename" | "condition" | null>(null);
   const [menu, setMenu] = useState(false);
@@ -30,46 +29,43 @@ export function ItemRow({ item, selected, showQuote, dispatch, requestFocus, chi
   }
 
   const quotes = item.evidence.map(({ quote }) => quote);
-  return <li className={"item" + (children ? " active-item" : "") + (selected ? " selected" : "")}
+  return <li className={"item" + (selected ? " selected" : "")}
     aria-labelledby={headingId} onKeyDown={(event) => {
       if (event.key !== "Escape" || !menu) return;
       closeEdit();
     }}>
     <div className="item-head">
       <h3 id={headingId} tabIndex={-1}>{rowTitle(item)}</h3>
-      <span className={"label " + label}>{stateName[label]}</span>
-      <Button className="row-menu" aria-label={"Change " + item.title} aria-expanded={menu}
+      <span className={"label " + label}>{copy.states[label]}</span>
+      <Button className="row-menu" aria-label={copy.changeNamed(item.title)} aria-expanded={menu}
         onClick={() => { setMenu(!menu); setEditing(null); }}>
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-          <circle cx="4" cy="10" r="1.5" /><circle cx="10" cy="10" r="1.5" /><circle cx="16" cy="10" r="1.5" />
-        </svg>
+        {copy.change}
       </Button>
     </div>
     {quotes.length ? <Button className="evidence" aria-pressed={selected}
-      aria-label={"Show in their message: " + quotes.join(", ")} onClick={showQuote}>
-      {quotes.map((quote, index) => <span key={index}>{index > 0 && " and "}<mark data-result-quote={quote}>“{quote}”</mark></span>)}
-    </Button> : <p className="fine">{item.origin === "user" ? "You added this." : "They didn't mention it."}</p>}
-    {item.answers?.map(({ decisionId, text }) => <p key={decisionId}>Their answer: <mark>{text}</mark></p>)}
-    {item.condition && <p>Included only if <strong>{item.condition}</strong></p>}
+      aria-label={copy.show(quotes.join(", "))} onClick={showQuote}>
+      {quotes.map((quote, index) => <span key={index}>{index > 0 && copy.and}<mark className={item.place === "waiting" ? "" : "ok"}>“{quote}”</mark></span>)}
+    </Button> : <p className="fine">{item.origin === "user" ? copy.added : copy.unmentioned}</p>}
+    {item.answers?.map(({ decisionId, text }) => <p key={decisionId}>{copy.answer}<mark>{text}</mark></p>)}
+    {item.condition && <p>{copy.onlyIf}<strong>{item.condition}</strong></p>}
     {item.type === "deadline" && item.origin === "client" && (item.evidence.length > 0 || Boolean(item.answers?.length)) && <p className="date-wish">
-      <strong>Their wish, not your promise</strong>{item.reason && <> · {item.reason}</>}
+      {item.reason.startsWith(copy.wish) ? item.reason : <><strong>{copy.wish}</strong>{item.reason && <> · {item.reason}</>}</>}
     </p>}
     {editing ? <form className="edit-form" onSubmit={save}>
-      <label>{editing === "rename" ? "Item name" : "Include it only if…"}
+      <label>{editing === "rename" ? copy.name : copy.condition}
         <input autoFocus name="value" key={editing} defaultValue={editing === "rename" ? item.title : item.condition}
           required={editing === "rename"} />
       </label>
-      {editing === "condition" && item.condition && <p className="fine">Leave blank to remove the condition.</p>}
-      <div className="actions"><Button variant="choice" type="submit">Save</Button>
-        <Button onClick={closeEdit}>Cancel</Button></div>
+      {editing === "condition" && item.condition && <p className="fine">{copy.blank}</p>}
+      <div className="actions"><Button className="line" type="submit">{copy.save}</Button>
+        <Button className="txt" onClick={closeEdit}>{result.cancel}</Button></div>
     </form> : menu && <div className="actions item-menu">
-      <Button variant="choice" onClick={() => setEditing("rename")}>Rename</Button>
-      <Button variant="choice" onClick={() => setEditing("condition")}>Include only if…</Button>
-      <Button variant="choice" onClick={() => {
+      <Button className="line" onClick={() => setEditing("rename")}>{copy.rename}</Button>
+      <Button className="line" onClick={() => setEditing("condition")}>{copy.includeIf}</Button>
+      <Button className="line" onClick={() => {
         requestFocus("undo");
         dispatch({ type: "remove", id: item.id });
-      }}>Remove</Button>
+      }}>{copy.remove}</Button>
     </div>}
-    {children}
   </li>;
 }

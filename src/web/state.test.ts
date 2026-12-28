@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { briefText, checklistText, replyText } from "../reply";
 import { extractMessage } from "./extract";
-import { MESSAGE_LIMIT, initialState, reducer, replyNeedsReview, restoreDraft } from "./state";
+import { MESSAGE_LIMIT, composedReply, initialState, reducer, replyNeedsReview, restoreDraft } from "./state";
 
 async function draftWithItems() {
   const source = "We need a home, menu and contact page, plus online orders.";
@@ -48,7 +48,7 @@ describe("BriefReady state", () => {
     const state = await draftWithItems();
     const open = reducer(state, { type: "answer", id: "ordering.how", value: "you decide" });
     expect(open.brief).toEqual(state.brief);
-    expect(open.notice).toContain("nothing moved");
+    expect(open.notice).toContain("doesn’t settle it yet");
     const unsure = reducer(open, { type: "answer", id: "ordering.how", value: null });
     expect(unsure.answers["ordering.how"]).toBeNull();
     expect(unsure.brief?.items.find(({ type }) => type === "ordering")?.place).toBe("waiting");
@@ -125,5 +125,61 @@ describe("BriefReady state", () => {
     const exact = value.slice(0, -1);
     const atLimit = reducer(state, { type: "message", value: exact });
     expect(reducer(atLimit, { type: "read", source: exact, points: [] }).brief).not.toBeNull();
+  });
+});
+
+describe("the reply the user shapes", () => {
+  const source = "We need a modern website for our bakery, with online orders. I need it soon.";
+  async function read(details?: Parameters<typeof reducer>[1] extends infer A ? A extends { type: "read"; details?: infer D } ? D : never : never) {
+    const points = (await extractMessage(source)).points;
+    return reducer(reducer(initialState(), { type: "message", value: source }), { type: "read", source, points, details });
+  }
+  const reply = (state: Awaited<ReturnType<typeof read>>) => composedReply(state.brief!, state.draft.edits);
+
+  it("is exactly the engine's reply until something is changed", async () => {
+    const state = await read();
+    const plain = { ...state.brief!, items: state.brief!.items.filter(({ type }) => type !== "style") };
+    expect(composedReply(plain, []).text).toBe(replyText(plain));
+  });
+
+  it("offers choices for a taste word, the last being not sure", async () => {
+    const source = "We need a premium logo.";
+    const state = reducer(reducer(initialState(), { type: "message", value: source }),
+      { type: "read", source, points: (await extractMessage(source)).points });
+    const style = reply(state).questions.find(({ id }) => id === "logo.reference")!;
+    expect(style.text).toContain("When you say “premium”, which is closer:");
+    expect(style.text).toMatch(/or are you not sure yet\?$/);
+  });
+
+  it("leaves a question out, adds an extra one, and Undo and reload keep up", async () => {
+    const state = await read();
+    const [first] = reply(state).questions;
+    const left = reducer(state, { type: "leave", id: first!.id });
+    expect(reply(left).text).not.toContain(first!.text);
+    expect(reply(left).questions).toHaveLength(reply(state).questions.length - 1);
+    const added = reducer(left, { type: "ask", id: "also", question: "Who takes the photos?" });
+    expect(reply(added).text).toContain(". Who takes the photos?");
+    expect(reply(restoreDraft(JSON.stringify(added.draft)))).toEqual(reply(added));
+    expect(reply(reducer(reducer(added, { type: "undo" }), { type: "undo" }))).toEqual(reply(state));
+  });
+
+  it("keeps the model's own wording in the draft, and opens a draft saved without it", async () => {
+    const wording = "Should customers order by message, form or cart?";
+    const state = await read({ questions: [{ decisionId: "ordering.how", question: wording }] });
+    expect(reply(state).text).toContain(wording);
+    expect(restoreDraft(JSON.stringify(state.draft)).brief).toEqual(state.brief);
+    const { details: _, ...old } = state.draft;
+    expect(restoreDraft(JSON.stringify(old)).brief).not.toBeNull();
+  });
+
+  it("closes what their reply plainly answers and leaves the rest open", async () => {
+    const state = await read();
+    const followed = source + "\n\n1. A message on WhatsApp.";
+    const next = reducer(state, { type: "followup", source: followed, points: state.draft.points!,
+      answers: [{ id: "ordering.how", value: "Message on WhatsApp" }] });
+    expect(next.brief!.items.find(({ type }) => type === "ordering")?.place).toBe("clear");
+    expect(next.brief!.questions.length).toBeGreaterThan(0);
+    expect(next.notice).toContain("Message on WhatsApp");
+    expect(reducer(next, { type: "undo" }).draft).toEqual(state.draft);
   });
 });

@@ -14,7 +14,9 @@ describe("reading a message", () => {
     [429, "visitor-minute-limit", "you read several messages quickly; wait a minute for AI"],
     [429, "visitor-daily-limit", "today's AI readings for you are used up"],
     [429, "shared-daily-limit", "today's shared AI readings are used up"],
-    [503, "unavailable", "AI isn't set up here"],
+    [503, "not-set-up", "AI isn't set up here"],
+    [503, "unavailable", "AI is busy"],
+    [429, "rate-limited", "AI is busy"],
     [502, "timeout", "AI took too long"],
   ])("uses the error code %s %s for the reason", async (status, error, reason) => {
     vi.stubGlobal("fetch", async () => Response.json({ error }, { status }));
@@ -44,7 +46,7 @@ describe("reading a message", () => {
     await expect(extractMessage(source)).resolves.toEqual({ mode: "rules", reason, points: extractWithRules(source) });
   });
 
-  it("finishes with local rules after four seconds and ignores a late AI result", async () => {
+  it("finishes with local rules after twelve seconds and ignores a late AI result", async () => {
     vi.useFakeTimers();
     let finish!: (response: Response) => void;
     let signal: AbortSignal | null | undefined;
@@ -53,7 +55,7 @@ describe("reading a message", () => {
       return new Promise<Response>((resolve) => { finish = resolve; });
     });
     const reading = startReading(source);
-    await vi.advanceTimersByTimeAsync(3_999);
+    await vi.advanceTimersByTimeAsync(11_999);
     expect(signal?.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     await expect(reading.result).resolves.toEqual({ mode: "rules", reason: "AI took too long", points: extractWithRules(source) });
@@ -73,7 +75,7 @@ describe("reading a message", () => {
     });
   });
 
-  it("keeps a completed AI reading and cancels the four-second fallback", async () => {
+  it("keeps a completed AI reading and cancels the twelve-second fallback", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("fetch", async () => Response.json({ points: [{ type: "form", title: "Contact form", quote: "contact form", settles: [] }] }));
     const reading = startReading(source);
