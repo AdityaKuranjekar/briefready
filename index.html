@@ -3,13 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/webp" href="/src/web/art/dot.webp" />
-    <meta name="theme-color" content="#fbf5ea" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#ff5546" />
     <title>BriefReady</title>
-    <meta name="description" content="See what your client's message makes clear before you quote." />
+    <meta name="description" content="Paste a client message. See what is missing, what to ask and what to reply." />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- The first words are here before any script runs. The app replaces them. -->
+    <div id="root">
+      <main class="home"><div class="h-stage"><section class="h-scene h-start">
+        <header class="h-bar"><span class="wordmark">BriefReady</span></header>
+        <div class="h-first-page"><h1>Did your client tell you enough to price it?</h1></div>
+      </section></div></main>
+    </div>
     <script type="module" src="/src/web/main.tsx"></script>
   </body>
 </html>

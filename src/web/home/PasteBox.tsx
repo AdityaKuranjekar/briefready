@@ -1,0 +1,81 @@
+import { useRef, useState } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
+import { Button } from "../Buttons";
+import { hero as copy, result } from "../copy";
+import { MESSAGE_LIMIT } from "../state";
+import { still } from "./motion";
+
+export interface PasteProps {
+  message: string; error: { text: string; retry?: boolean } | null; file: string; fileBusy: boolean;
+  fileError: string; notice: string; undo?: () => void;
+  onRead: (event?: FormEvent<HTMLFormElement>) => void;
+  onChange: (value: string) => void; onExample: (value: string) => void;
+  onFile: (file: File) => void; onRemoveFile: () => void;
+}
+
+const Arrow = () => <svg className="h-arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h13M11 5l5 5-5 5" /></svg>;
+
+/** Enter reads the message on a keyboard. Shift+Enter makes a new line, and so does Enter on a touch screen. */
+export function enter(event: KeyboardEvent<HTMLTextAreaElement>, busy: boolean) {
+  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+  if (!event.ctrlKey && !event.metaKey && matchMedia("(pointer: coarse)").matches) return;
+  event.preventDefault();
+  const form = event.currentTarget.form!;
+  if (busy || !event.currentTarget.value.trim()) return;
+  const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  if (!still()) button.animate([{ transform: "scale(.97)" }, { transform: "none" }], 120);
+  form.requestSubmit();
+}
+
+export function ReadButton({ disabled, busy }: { disabled: boolean; busy?: boolean }) {
+  return <Button variant="primary" type="submit" className={busy ? "h-busy" : ""} disabled={disabled}>{copy.submit}<Arrow /></Button>;
+}
+
+/** The site says what to do next. It only speaks when what it can say changes, never on each key press. */
+function talk(message: string, fileBusy: boolean) {
+  if (fileBusy) return copy.talk.reading;
+  if (!message.trim()) return copy.talk.empty;
+  // The same floor the app uses before it will read a message.
+  if ((message.match(/\p{L}/gu)?.length ?? 0) < 25) return copy.talk.tooShort;
+  return message.length < 60 ? copy.talk.short : copy.talk.present;
+}
+
+export function PasteBox({ message, error, file, fileBusy, fileError, notice, undo, onRead, onChange, onFile, onRemoveFile }: PasteProps) {
+  const picker = useRef<HTMLInputElement>(null);
+  const tooLong = message.length > MESSAGE_LIMIT;
+  const says = talk(message, fileBusy);
+  // The message that was just sent. A refusal brings an error, which ends the busy look.
+  const [sent, setSent] = useState<string | null>(null);
+  return <div className="h-paste">
+    {(notice || undo) && <div className="draft-notice"><span role="status">{notice}</span>
+      {undo && <Button id="undo" className="txt" onClick={undo} disabled={fileBusy}>{result.undo}</Button>}
+    </div>}
+    <p className="h-talk" aria-live="polite"><span key={says}>{says}</span></p>
+    <form onSubmit={(event) => { setSent(message); onRead(event); }} className="paste">
+      <textarea id="message" rows={2} value={message} readOnly={fileBusy} aria-label={copy.field} placeholder={copy.placeholder}
+        aria-invalid={Boolean(error || tooLong)} aria-describedby={error ? "message-error" : tooLong ? "message-count" : undefined}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => enter(event, fileBusy)} />
+      <div className="paste-actions">
+        {file ? <span className="file-chip"><span title={file}>{file}</span>
+          <Button className="txt" aria-label={copy.removeFile} disabled={fileBusy} onClick={onRemoveFile}>{copy.remove}</Button>
+        </span> : <Button className={"txt" + (fileBusy ? " h-busy" : "")} disabled={fileBusy} onClick={() => picker.current?.click()}>
+          {fileBusy ? copy.opening : copy.addFile}</Button>}
+        <span className="h-send"><span className="h-hint">{copy.orEnter}</span><ReadButton disabled={fileBusy} busy={sent === message && !error} /></span>
+      </div>
+      <input type="file" ref={picker} hidden accept=".docx,.doc,.pdf,.txt" onChange={(event) => {
+        const chosen = event.target.files?.[0];
+        event.target.value = "";
+        if (chosen) onFile(chosen);
+      }} />
+    </form>
+    {error && <p id="message-error" className="error" role="alert">{error.text}</p>}
+    {error?.retry && <Button className="txt" onClick={() => onRead()}>{copy.tryAgain}</Button>}
+    {fileError && <div className="file-error"><p className="error" role="alert">{fileError}</p>
+      <Button className="txt" onClick={() => picker.current?.click()}>{copy.tryAgain}</Button>
+    </div>}
+    {message.length >= 5400 && <p id="message-count" className={tooLong ? "error" : "quiet"}>
+      {copy.count(message.length.toLocaleString("en-US"))}{tooLong && copy.shorten}
+    </p>}
+  </div>;
+}

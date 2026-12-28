@@ -1,0 +1,71 @@
+/* 4. Money, 5. under the hood, 6. the end. */
+.home .h-prices { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); grid-template-rows: auto auto auto auto; align-content: center; gap: clamp(14px, 3.4svh, 34px) 4vw; padding: 70px var(--x) 16px; }
+.home .h-prices h2, .home .h-prices .h-so, .home .h-prices .h-source { grid-column: 1 / -1; }
+.home .h-prices h2 { font-size: clamp(30px, min(3.4vw, 6svh), 52px); }
+.home .h-prices figure { align-self: start; padding: 20px 24px; border-radius: 22px; background: var(--w-paper); }
+.home .h-prices figcaption { font-size: 16px; color: #4a4e5c; margin-bottom: 6px; }
+.home .h-prices blockquote { font-size: clamp(19px, min(2vw, 3.6svh), 30px); line-height: 1.4; }
+.home .h-rows { display: grid; align-content: space-between; gap: clamp(8px, 2svh, 22px); list-style: none; }
+.home .h-rows li { display: grid; grid-template-columns: minmax(0, 15em) minmax(0, 1fr); gap: 16px; align-items: center; line-height: 1.25; font-size: clamp(19px, min(1.67vw, 3.4svh), 24px); }
+.home .h-amount { display: flex; align-items: center; gap: .4em; font-size: clamp(30px, min(3vw, 5.75svh), 48px); line-height: 1.1; white-space: nowrap; }
+.home .h-amount b { font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+/* The room kept free is what the longest price needs after the longest bar. */
+.home .h-amount i { flex: none; width: calc((100% - 5.6em) * var(--share)); height: .85em; border-radius: 0 6px 6px 0; background: linear-gradient(90deg, var(--w-slate) var(--from), #11131c66 var(--from)); }
+.home .h-rows li:last-child i { background: var(--w-blue); }
+.home .h-so { font-size: clamp(22px, min(2.6vw, 4.6svh), 38px); font-weight: 600; line-height: 1.25; }
+.home .h-amount i { transform-origin: 0 50%; }
+.home .h-source { font-size: 16px; color: #4a4e5c; }
+@media (min-width: 900px) { .home .h-prices .h-source { white-space: nowrap; max-width: none; } }
+
+.home .h-inside { perspective: 1700px; }
+.home .h-lead { position: absolute; left: var(--x); top: 80px; width: min(400px, 30vw); display: flex; flex-direction: column; gap: 22px; }
+.home .h-lead h2 { font-size: clamp(30px, min(3.8vw, 7svh), 62px); }
+.home .h-sheets { touch-action: pan-y; user-select: none; position: absolute; left: 65%; top: 52%; transform-style: preserve-3d; }
+.home .h-sheet { position: absolute; --size: min(430px, 29vw, 62svh); width: var(--size); height: var(--size); left: calc(var(--size) / -2); top: calc(var(--size) / -2); display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 9px; padding: 26px 30px; border: 0; border-radius: 26px; overflow: hidden; text-align: left; font-size: clamp(19px, min(1.6vw, 2.9svh), 22px); line-height: 1.42; background: var(--w-paper); color: var(--w-slate); box-shadow: 0 0 0 1px #11131c14, 0 44px 60px -36px #11131c80; transition: background-color var(--w-fast) var(--w-ease), color var(--w-fast) var(--w-ease); will-change: transform; }
+.home .h-sheet strong { font-weight: 650; margin-bottom: 10px; }
+.home .h-sheet.on { background: var(--w-blue); color: #fff; }
+.home .h-sheet em { font-style: normal; font-weight: 650; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.home .h-sheet .h-reading .h-phrase { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.home .h-big { font-size: 2.1em; line-height: 1.1; font-weight: 600; letter-spacing: -.03em; }
+.home .h-say { line-height: 1.35; min-height: 4.1em; }
+.home .h-progress { height: 3px; background: #11131c24; }
+.home .h-progress i { display: block; height: 100%; background: var(--w-blue); transform-origin: 0 50%; transition: transform var(--w-fast) var(--w-ease); }
+
+.home .h-end { display: flex; flex-direction: column; padding: 76px var(--x) 14px; }
+.home .h-last { position: relative; margin: auto 0; }
+.home .h-last h2 { font-size: clamp(38px, min(6.6vw, 12svh), 108px); max-width: 8.6em; }
+.home .h-last .h-talk { margin-top: 24px; }
+.home .h-again { display: flex; align-items: center; gap: 8px; width: min(660px, 100%); padding: 8px 8px 8px 22px; border-radius: 36px; background: var(--w-cream); }
+.home .h-again:focus-within { box-shadow: 0 0 0 4px #2b070340; }
+.home .h-again textarea { flex: 1; min-width: 0; height: 54px; border: 0; background: none; resize: none; overflow: hidden; padding: 14px 0; line-height: 1.4; outline: 0; }
+.home footer { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; border-top: 1.5px solid #2b070340; padding-top: 6px; }
+.home footer .wordmark { margin-right: auto; }
+.home summary { display: flex; align-items: center; min-width: 44px; font-weight: 600; list-style: none; }
+.home details > div { position: absolute; right: 0; bottom: 100%; width: min(440px, 100%); max-height: 56svh; overflow-y: auto; padding: 18px 22px; border-radius: 20px; background: var(--w-cream); line-height: 1.4; box-shadow: 0 20px 50px -24px #2b0703a0; }
+.home details p + p { margin-top: 10px; }
+
+@media (max-width: 899px) {
+  .home .h-prices { display: flex; flex-direction: column; gap: 12px; padding-top: 64px; overflow-y: auto; }
+  .home .h-prices > * { flex: none; }
+  .home .h-prices h2 { font-size: clamp(28px, 4svh, 42px); }
+  .home .h-prices figure { padding: 10px 16px; }
+  .home .h-prices blockquote { font-size: 17px; line-height: 1.35; }
+  .home .h-rows { margin-block: auto; }
+  .home .h-rows li { grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: 17px; }
+  .home .h-amount { font-size: clamp(22px, 6.2vw, 34px); }
+  .home .h-so { font-size: 19px; }
+  .home .h-lead { top: 62px; right: var(--x); width: auto; gap: 10px; }
+  .home .h-lead h2 { font-size: clamp(28px, 4.4svh, 46px); }
+  .home .h-say { min-height: 2.7em; }
+  .home .h-sheets { left: 50%; top: 68%; }
+  .home .h-sheet { width: min(440px, 80vw); height: min(440px, 46svh); left: calc(min(440px, 80vw) / -2); top: calc(min(440px, 46svh) / -2); font-size: clamp(17px, 2.1svh, 19px); padding: 18px 20px; gap: 6px; }
+  .home .h-again { flex-wrap: wrap; border-radius: 28px; padding-left: 16px; }
+  .home .h-again textarea { flex-basis: 100%; }
+  .home .h-again .primary { width: 100%; }
+  .home .h-again textarea { font-size: 17px; }
+  .home footer { gap: 0 18px; }
+  .home footer .wordmark { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+}

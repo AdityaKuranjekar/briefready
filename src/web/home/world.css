@@ -1,0 +1,7 @@
+/* The page's colour worlds. The result screen may use these names too. */
+:root {
+  --w-coral: #ff5546; --w-ink: #2b0703; --w-cream: #fff6f0; --w-night: #0a0a12; --w-peach: #ffd9cf; --w-paper: #fff;
+  --w-light: #e9ebf2; --w-slate: #11131c; --w-blue: #2747ff;
+  --w-mint: #7cf5c4; --w-amber: #ffb03a; --w-pink: #ff6fa8;
+  --w-fast: 140ms; --w-mid: 200ms; --w-ease: cubic-bezier(.2, .7, .2, 1); --w-spring: cubic-bezier(.3, 1.5, .5, 1);
+}

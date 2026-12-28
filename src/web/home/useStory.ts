@@ -1,0 +1,120 @@
+import { createContext, useContext, useEffect, useLayoutEffect, useRef } from "react";
+import type { RefObject } from "react";
+import { ease, follow, restStop } from "./autopilot";
+import { still } from "./motion";
+import { LAST, SNAPS } from "./timeline";
+
+/** Called while the page is moving. Return true to be called again on the next frame. */
+export type Paint = (at: number, now: number, stage: DOMRect) => boolean | void;
+export interface Story { painters: Set<Paint>; wake: () => void; goTo: (at: number, time?: number, wait?: number) => void }
+export const StoryContext = createContext<Story | null>(null);
+export const useStory = () => useContext(StoryContext)!;
+
+export function usePaint(paint: Paint) {
+  const { painters, wake } = useStory();
+  const latest = useRef(paint);
+  useLayoutEffect(() => {
+    latest.current = paint;
+    wake();
+  });
+  useLayoutEffect(() => {
+    const call: Paint = (...given) => latest.current(...given);
+    painters.add(call);
+    wake();
+    return () => { painters.delete(call); };
+  }, [painters, wake]);
+}
+
+/** Turns scrolling into the eased clock every scene draws from. Nothing runs while the page is at rest. */
+export function useClock(track: RefObject<HTMLDivElement | null>, stage: RefObject<HTMLDivElement | null>): Story {
+  const story = useRef<Story | null>(null);
+  const run = useRef(() => {});
+  const glide = useRef((_at: number, _time?: number, _wait?: number) => {});
+  story.current ??= { painters: new Set(), wake: () => run.current(), goTo: (...to) => glide.current(...to) };
+
+  useEffect(() => {
+    let frame = 0, last = 0, shown: number | null = null;
+    let gliding = 0, waiting = 0, idle = 0, finger = false, seen = scrollY, direction = 1;
+    const top = () => track.current!.getBoundingClientRect().top + scrollY;
+    const unit = () => stage.current!.offsetHeight;
+    const position = () => (scrollY - top()) / unit();
+    let placed = -1;
+    const jump = (y: number) => {
+      window.scrollTo({ top: y, behavior: "instant" });
+      placed = scrollY;
+    };
+
+    function tick(now: number) {
+      frame = 0;
+      const box = stage.current!.getBoundingClientRect();
+      const target = Math.max(0, Math.min(LAST, position()));
+      const calm = still();
+      // Without motion the page rests on whole steps, halves inside "under the hood".
+      const goal = !calm ? target : target > 5 && target < 7 ? Math.round(target * 2) / 2 : Math.round(target);
+      shown = calm || shown === null ? goal : follow(shown, goal, last ? Math.min(now - last, 50) : 16.7);
+      if (Math.abs(goal - shown) < .001) shown = goal;
+      stage.current!.dataset.at = shown.toFixed(4);
+      let again = shown !== goal;
+      for (const paint of story.current!.painters) again = paint(shown, now, box) === true || again;
+      last = again ? now : 0;
+      if (again) run.current();
+    }
+    run.current = () => { frame ||= requestAnimationFrame(tick); };
+
+    /** Any touch of the controls by the visitor takes them back at once. */
+    function cancel() {
+      cancelAnimationFrame(gliding);
+      clearTimeout(waiting);
+      clearTimeout(idle);
+      gliding = 0;
+    }
+    glide.current = (at, time = 650, wait = 0) => {
+      cancel();
+      if (still()) return jump(top() + at * unit());
+      waiting = window.setTimeout(() => {
+        const from = scrollY, to = top() + at * unit();
+        let start = 0;
+        const step = (now: number) => {
+          start ||= now;
+          const u = (now - start) / time;
+          jump(from + (to - from) * ease(u));
+          gliding = u < 1 ? requestAnimationFrame(step) : 0;
+        };
+        gliding = requestAnimationFrame(step);
+      }, wait);
+    };
+    function settle() {
+      if (finger || still() || document.activeElement?.matches("textarea, input")) return;
+      const rest = restStop(position(), direction, SNAPS);
+      if (rest) glide.current(rest.stop, rest.time);
+    }
+    const arm = () => {
+      clearTimeout(idle);
+      idle = window.setTimeout(settle, 140);
+    };
+    const scrolled = () => {
+      run.current();
+      if (scrollY !== seen) direction = Math.sign(scrollY - seen);
+      seen = scrollY;
+      // A late event from the glide itself must not restart one the visitor just stopped.
+      if (!gliding && scrollY !== placed) arm();
+    };
+    const press = () => { cancel(); };
+    const touch = () => { cancel(); finger = true; };
+    const lift = () => { finger = false; arm(); };
+
+    run.current();
+    const listeners = [["scroll", scrolled], ["resize", run.current], ["wheel", press], ["keydown", press], ["pointerdown", press],
+      ["touchstart", touch], ["touchend", lift], ["touchcancel", lift]] as const;
+    for (const [type, call] of listeners) addEventListener(type, call, { passive: true });
+    void document.fonts.ready.then(() => run.current());
+    return () => {
+      cancel();
+      cancelAnimationFrame(frame);
+      for (const [type, call] of listeners) removeEventListener(type, call);
+      run.current = () => {};
+    };
+  }, [stage, track]);
+
+  return story.current;
+}
