@@ -2,7 +2,7 @@
 
 | What | Kind | Where used |
 |---|---|---|
-| Claude Code | AI tool | Research, planning, code and review |
+| Claude Code | AI tool | Research, planning, code, tests, writing and review, including reviews in the role of a judge, freelancer or client |
 | Codex and Antigravity (Gemini) | AI tools | Code for separate modules, and the test runs of Gemini models. Reviewed and tested before merging |
 | OpenAI image generation | AI tool | Tanka the tailorbird, in every pose |
 | OpenAI image generation | AI tool | Redesign, 28 Dec: Dot the clay ink bottle and every clay and paper photo in `src/web/art/` |

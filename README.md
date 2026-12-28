@@ -2,11 +2,13 @@
 
 A client writes: "a modern website, plus online orders". Is that a WhatsApp button, an order form or a cart with payment? A freelancer who guesses pays for the guess.
 
-Paste the message into BriefReady. It shows what the client really settled, in their own words, asks at most three questions, and writes a reply that never promises a price or a date for you.
+**Open it: https://briefready.briefready.workers.dev** (no sign-in)
 
-![The question screen: the client wrote "bold", and the graph branches into three choices and "I'm not sure"](docs/images/ask.jpg)
+Paste the message. BriefReady drafts a brief that keeps three things apart: what the client confirmed, in their own words, what is unclear, and what is missing. It adds a deliverables checklist and a reply with at most three questions. You can edit and copy all of it. It never guesses, and it never promises a price or a date for you.
 
-![The reply screen: the client's message on the left, the reply with three questions on the right](docs/images/result.jpg)
+![The result page: the client's message on the left with the draft brief in three groups, and the reply with questions on the right](docs/images/result.jpg)
+
+![The question screen: the client wrote "order online", and the graph branches into three choices and "I'm not sure"](docs/images/ask.jpg)
 
 ## Why not just ask an AI?
 
@@ -50,6 +52,14 @@ If an isolated test environment prevents Chrome's own sandbox from starting, set
 ## Limits
 
 The editor accepts up to 6,000 JavaScript string units per message. The API allows each visitor 10 reads a minute, 50 an hour and 100 a day, and everyone together 100 an hour and 500 a day in total. Days and minutes are counted in UTC. Masking and extraction use heuristics. Review the result before sending it. Price, effort, and delivery commitments are yours to decide.
+
+## What comes next
+
+Three additions are planned for Round 3. None of them is built yet.
+
+1. **The client answers through a private link.** Today you paste their answer back by hand.
+2. **Compare two versions of a brief.** See each point as added, changed or dropped when a client changes their mind.
+3. **It learns your trade.** Your usual questions come first, kept only in your browser.
 
 ## AI assistance
 
