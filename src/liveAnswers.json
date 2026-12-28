@@ -1,0 +1,203 @@
+[
+ {
+  "message": "Build a modern website quickly",
+  "points": [
+   {
+    "type": "other",
+    "title": "Build a modern website quickly",
+    "quote": "Build a modern website quickly",
+    "settles": []
+   },
+   {
+    "type": "deadline",
+    "quote": "quickly",
+    "title": "Quickly",
+    "settles": []
+   }
+  ],
+  "details": {
+   "questions": [
+    {
+     "decisionId": "new",
+     "question": "What pages or features do you need on your website?",
+     "quote": "Build a modern website quickly"
+    },
+    {
+     "decisionId": "hosting.who",
+     "question": "Do you already have a domain and hosting?",
+     "quote": "Build a modern website quickly"
+    },
+    {
+     "decisionId": "content.who",
+     "question": "Will you provide the text and images?",
+     "quote": "Build a modern website quickly"
+    }
+   ]
+  }
+ },
+ {
+  "message": "Build a modern website quickly for our bakery. It needs 4 pages: Home, Menu, About and Contact. Customers should be able to order online. We will send the photos. Need it before 15 February. Keep it simple.",
+  "points": [
+   {
+    "type": "pages",
+    "title": "4 pages",
+    "quote": "It needs 4 pages: Home, Menu, About and Contact.",
+    "settles": [
+     {
+      "decisionId": "pages.list",
+      "quote": "It needs 4 pages: Home, Menu, About and Contact."
+     }
+    ]
+   },
+   {
+    "type": "ordering",
+    "title": "Order online",
+    "quote": "Customers should be able to order online.",
+    "settles": [
+     {
+      "decisionId": "ordering.how",
+      "quote": "Customers should be able to order online."
+     }
+    ]
+   },
+   {
+    "type": "content",
+    "title": "Send photos",
+    "quote": "We will send the photos.",
+    "settles": [
+     {
+      "decisionId": "content.who",
+      "quote": "We will send the photos."
+     }
+    ]
+   },
+   {
+    "type": "deadline",
+    "title": "Need it before 15 February",
+    "quote": "Need it before 15 February.",
+    "settles": [
+     {
+      "decisionId": "deadline.date",
+      "quote": "Need it before 15 February."
+     }
+    ]
+   },
+   {
+    "type": "style",
+    "quote": "modern",
+    "title": "Modern",
+    "settles": []
+   },
+   {
+    "type": "style",
+    "quote": "simple",
+    "title": "Simple",
+    "settles": []
+   }
+  ],
+  "details": {
+   "work": [
+    {
+     "type": "pages",
+     "quote": "Build a modern website quickly for our bakery."
+    }
+   ],
+   "questions": [
+    {
+     "decisionId": "payments.how",
+     "question": "How should online payments be collected from customers?",
+     "quote": "Customers should be able to order online."
+    },
+    {
+     "decisionId": "hosting.who",
+     "question": "Do you already have a domain and hosting ready for the website?",
+     "quote": "Build a modern website quickly for our bakery."
+    },
+    {
+     "decisionId": "new",
+     "question": "Do you have a specific system or software in mind for the online ordering?",
+     "quote": "Customers should be able to order online."
+    }
+   ],
+   "also": {
+    "question": "Do you want to display prices on the menu page?",
+    "quote": "It needs 4 pages: Home, Menu, About and Contact."
+   },
+   "summary": "So you need a modern website for your bakery with 4 pages: Home, Menu, About and Contact, online ordering, and you'll send the photos, ready before 15 February."
+  }
+ },
+ {
+  "message": "Bhai website chahiye apni coaching ke liye, 4 page ka. Logo hum denge. Diwali se pehle, budget 8 hazaar",
+  "points": [
+   {
+    "type": "pages",
+    "title": "4 page ka",
+    "quote": "4 page ka",
+    "settles": [
+     {
+      "decisionId": "pages.list",
+      "quote": "4 page ka"
+     }
+    ]
+   },
+   {
+    "type": "logo",
+    "title": "Logo hum denge",
+    "quote": "Logo hum denge",
+    "settles": [
+     {
+      "decisionId": "logo.exists",
+      "quote": "Logo hum denge"
+     }
+    ]
+   },
+   {
+    "type": "deadline",
+    "title": "Diwali se pehle",
+    "quote": "Diwali se pehle",
+    "settles": [
+     {
+      "decisionId": "deadline.date",
+      "quote": "Diwali se pehle"
+     }
+    ]
+   },
+   {
+    "type": "budget",
+    "title": "Budget 8 hazaar",
+    "quote": "budget 8 hazaar",
+    "settles": [
+     {
+      "decisionId": "budget.range",
+      "quote": "budget 8 hazaar"
+     }
+    ]
+   }
+  ],
+  "details": {
+   "work": [
+    {
+     "type": "pages",
+     "quote": "Bhai website chahiye apni coaching ke liye, 4 page ka."
+    }
+   ],
+   "questions": [
+    {
+     "decisionId": "hosting.who",
+     "question": "Kya aapke paas domain aur hosting pehle se hai?",
+     "quote": "Bhai website chahiye apni coaching ke liye"
+    },
+    {
+     "decisionId": "new",
+     "question": "Website par kaun kaun se sections ya features chahiye?",
+     "quote": "4 page ka"
+    }
+   ],
+   "also": {
+    "question": "Kya website par students ke liye online admission ya inquiry form lagana hai?",
+    "quote": "Bhai website chahiye apni coaching ke liye"
+   },
+   "summary": "Toh aapko apni coaching ke liye 4 page ki website chahiye, aur aap logo denge."
+  }
+ }
+]

@@ -459,10 +459,16 @@ function choose(brief: Brief, items: Item[], candidates: Question[], fixed: Read
   const answered = new Set(items.flatMap(({ answers }) => (answers ?? []).map(({ decisionId }) => decisionId)));
   const settled = (pattern: RegExp, type: ItemType, id: string, ask: string) =>
     pattern.test(ask) && items.some((item) => item.type === type && !item.openDecisions.includes(id));
+  // Until we know how customers order, asking about payment or a system for it is too early.
+  const orderOpen = candidates.some(({ id }) => id === "ordering.how");
+  const site = items.some(({ type }) => type === "pages");
+  const early = (id: string, ask: string) => orderOpen && id !== "ordering.how" && /\b(?:pay\w*|orders?|ordering)\b/iu.test(ask) ||
+    // Every website needs a domain. It never takes the place of a question about what they wrote.
+    site && /\b(?:domain|hosting)\b/iu.test(ask) && !/\b(?:domain|hosting)\b/iu.test(brief.source);
   const own = (brief.questionWording ?? []).flatMap(({ decisionId, question, quote }, index): Question[] => {
     if (hindi && !soundsHinglish(question)) return [];
     const listed = candidates.find(({ id }) => id === decisionId);
-    if (neverAsked.has(decisionId)) return [];
+    if (neverAsked.has(decisionId) || early(decisionId, question)) return [];
     if (listed) return [listed];
     const decision = DECISIONS.find(({ id }) => id === decisionId);
     // A decision the brief has already settled is not asked again in other words.
@@ -480,7 +486,7 @@ function choose(brief: Brief, items: Item[], candidates: Question[], fixed: Read
   // Three things change a price more than anything else and are easy to miss. If they named one and the model did
   // not ask about it, we do. If it did, its question goes first, so adding a date never pushes it out. In every other trade the model's own questions fit better than ours.
   const newLogo = !/\b(?:animat\w*|have (?:the|a|our|my) logo|logo files?|existing logo)\b/iu.test(brief.source);
-  const costly = !fromModel ? undefined : ["payments.how", "booking.how", ...(newLogo ? ["logo.use"] : [])]
+  const costly = !fromModel ? undefined : ["ordering.how", "payments.how", "booking.how", ...(newLogo ? ["logo.use"] : [])]
     .map((wanted) => candidates.find(({ id }) => id === wanted))
     .find((question) => question && items.some(({ id, evidence }) => question.itemIds.includes(id) && evidence.length > 0));
   const asked = costly && ahead.findIndex((question) => question === costly || questionTopics[costly.id]?.test(question.ask));
