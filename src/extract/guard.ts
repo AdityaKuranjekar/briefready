@@ -70,8 +70,8 @@ const smallTalk = /\b(?:need|want|make|buy|order)\s+(?:(?:a|an|some|the|my|our)\
 const oldWork = /\b(?:existing|already|we (?:have|used|made|saw|launched)|i (?:have|used|made|saw)|is (?:live|ready|done)|(?:looks?|worked) great|is working|got your|no (?:changes|work) needed|we (?:received|liked)|we(?:['’]ll| will) (?:send|share|supply|provide))\b/iu;
 const asksForWork = /\b(?:need|want|would like|looking for|make|build|add|create|develop|design|edit|write|translate|migrate|shoot|set up|chah(?:i)?ye|(?:bana|kar)\s*(?:do|de|na|dijiye)|ke liye|could you|can you|please)\b|चाहिए|बना/iu;
 const requestCue = /\b(?:need|want|would like|looking for|make|build|create|design|edit|write|translate|quote|price|charge|chah(?:i)?ye|chahiye|(?:bana|kar)\s*(?:do|de|na|dijiye)|banana|karni|karna|likhne)\b|चाहिए|बना/iu;
-const features = new Set(["ordering", "booking", "payments", "form", "hosting"]);
-const workTypes = new Set(["pages", "app", "logo", "video", "social", "writing", "photo", "document", "translation", "other", "ordering", "booking", "payments", "form", "hosting"]);
+const features = new Set(["ordering", "booking", "payments", "form", "hosting", "upkeep"]);
+const workTypes = new Set(["pages", "app", "logo", "video", "social", "writing", "photo", "document", "translation", "other", "ordering", "booking", "payments", "form", "hosting", "upkeep"]);
 
 export function classifyReading(view: ReturnType<typeof messageView>, points: readonly ExtractedPoint[], proposed?: Reading): Reading {
   if (view.blocked) return view.blocked;

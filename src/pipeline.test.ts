@@ -14,6 +14,7 @@ const priceNext = "I’ll send you the price next.";
 const contentQuestion = "Will you send the text and photos, or should I make them?";
 const deadlineQuestion = "What date do you need it by?";
 const pagesQuestion = "Which pages do you need? For example home, about and contact.";
+const upkeepQuestion = "After launch, who keeps the website up to date: you, or me for a monthly fee?";
 const orderingQuestion = "How should your customers order: a message on WhatsApp, an order form, or a cart with online payment?";
 
 interface Scenario {
@@ -37,6 +38,7 @@ const scenarios: Scenario[] = [
       soYouNeed("home, menu and contact pages, plus online orders, ready before 15 February, and you’ll send the photos and the menu text"),
       "", ask,
       "1. " + orderingQuestion,
+      "2. " + upkeepQuestion,
       "", confirmDate,
     ],
   },
@@ -69,6 +71,7 @@ const scenarios: Scenario[] = [
       thanks + " Toh aapko one-page website aur WhatsApp pe order chahiye, aur photos aap bhejenge.",
       "", "Price batane se pehle, yeh bata dijiye:",
       "1. Kis date tak chahiye?",
+      "2. Launch ke baad website kaun update karega: aap, ya main monthly fee par?",
       "", "Phir price batate hain.",
     ],
   },
@@ -150,6 +153,8 @@ const scenarios: Scenario[] = [
     ],
     reply: [
       soYouNeed("a website with home, about and contact pages, plus orders on WhatsApp, ready before 15 February, and you’ll send the photos and the menu text"),
+      "", ask,
+      "1. " + upkeepQuestion,
       "", confirmDate,
     ],
   },

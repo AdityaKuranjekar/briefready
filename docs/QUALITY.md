@@ -14,6 +14,15 @@ Targets are not results. Nothing has been measured in production.
 | Counting | No wrong counts under load: every visitor gets a brief, caps hold, spend matches the fake provider's bill. | `node ops/load.mjs` |
 | Secrets and packages | No key found; no high or critical advisory. | `node ops/secret-scan.mjs`, `npm audit` |
 
+## Engine branch run, 29 Dec 2026
+
+| Check | Result |
+|---|---|
+| `tsc --noEmit` | Passed |
+| `vitest run` | 1,531 passed, 1 skipped |
+| `STRESS=1 vitest run bench/invariants.test.ts` | Passed |
+| `vite build`, then both browser test parts | Passed, 30 of 30 and 30 of 30 |
+
 ## Last local run, 28 Dec 2026
 
 | Check | Result |

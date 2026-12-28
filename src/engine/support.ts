@@ -49,11 +49,11 @@ const omission = /\b(?:skip|omit|exclude|drop|leave out|remove|forget)\s+(?:(?:a
 /** A dislike or a past event is not a request: "payments would be a headache", "our last developer promised 1 March". */
 const notARequest = /\b(?:headache|nightmare|hated?|useless|tried|avoid|worried|scared|too\s+(?:much|complicated|expensive)|not\s+a\s+fan|(?:our|my|the)\s+(?:last|previous|old|ex)\W+(?:\w+\s+)?(?:developer|designer|agency|freelancer|vendor|guy|site|website|person|team)|promised|vanished|disappeared|ran\s+away|bhaag\s+gaya)\b/iu;
 const wants = /\b(?:want|need|please|add|include|chahiye|looking\s+for|but|just|only)\b/iu;
-const notTheirs = /\b(?:my\s+(?:cousin|brother|sister|uncle|aunt|neighbou?r|colleague)['’]?s?\s+(?:\w+\s+)?(?:has|have|had|uses?)|my\s+friend|friend['’]?s|competitors?|other\s+(?:shops?|sites?|people|companies)|someone(?!\s+(?:to|who)\b)|he\s+has|she\s+has|they\s+have|earlier|previously|used\s+to|we\s+had|i\s+had|pehle)\b/iu;
+const notTheirs = /\b(?:my\s+(?:cousin|brother|sister|uncle|aunt|neighbou?r|colleague)['’]?s?\s+(?:\w+\s+)?(?:has|have|had|got|added|uses?)|my\s+friend|friend['’]?s|competitors?|other\s+(?:shops?|sites?|people|companies)|someone(?!\s+(?:to|who)\b)|he\s+has|she\s+has|they\s+have|earlier|previously|used\s+to|we\s+had|i\s+had|(?<!\bse\s)pehle)\b/iu;
 /** "Actually 8000 max" corrects the number just before it without naming it again. */
 const newNumber = /^[^\p{L}\p{N}]*(?:actually|sorry|correction|no|wait|make\s+(?:it|that))\b.*\d/iu;
 const politeRequest = /\b(?:(?:can|could|would|will)\s+(?:you|u)|please|how\s+much|price|cost|quote|charge|kitna|kitne|sakte|sakoge)\b/iu;
-const leftOpen = /\b(?:you\s+decide|up\s+to\s+you|whichever|either|your\s+call|not\s+(?:yet\s+)?decided|jo\s+aap|(?:we'?re|we\s+are|i'?m|i\s+am|was|were)\s+(?:thinking|hoping|considering|wondering|leaning)|thinking\s+(?:of|about)|(?:i|we)(?:'?ll|\s+will)\s+(?:confirm|let\s+you\s+know|get\s+back|check|see|tell\s+you|decide)|soch\s+rahe?|bata(?:unga|ungi|enge|denge)|dekhte\s+hain)\b/iu;
+const leftOpen = /\b(?:you\s+decide|up\s+to\s+you|whichever|either|your\s+call|not\s+(?:yet\s+)?decided|jo\s+aap|(?:we'?re|we\s+are|i'?m|i\s+am|was|were)\s+(?:thinking|hoping|considering|wondering|leaning)|thinking\s+(?:of|about)|(?:i|we)(?:'?ll|\s+will)\s+(?:confirm(?!\s+(?:each|every|all)\b)|let\s+you\s+know|get\s+back|check(?!\s+(?:the\s+)?(?:facts|translation))|see|tell\s+you|decide)|soch\s+rahe?|bata(?:unga|ungi|enge|denge)|dekhte\s+hain)\b/iu;
 
 /** "My friend has online booking" describes someone else's work, not this project. */
 export const aboutSomeoneElse = (sentence: string): boolean => notTheirs.test(sentence) && !wants.test(sentence);
@@ -65,11 +65,12 @@ const clientProduces = /\b(?:I|we)(?:['’]ll| will| can)\s+(?:write|film|shoot|
 const quoteDate = /\b(?:quote|quotation|estimate)\b/iu;
 /** "I will do the order form myself" and "I will send the advance by UPI" are the client's side, not work to build. */
 export function clientDoesIt(source: string, span: Span, type: string): boolean {
-  if (type === "content") return false;
+  if (type === "content" || type === "upkeep") return false;
   const sentence = sentences(source).find((part) => overlaps(part, span));
   if (!sentence) return false;
   const own = clauses(sentence).filter((clause) => overlaps(clause, span)).map(({ quote }) => quote).join(" ");
-  return themselves.test(own) || ((type === "payments" || type === "deadline") && payingUs.test(own)) || (type === "deadline" && quoteDate.test(own)) ||
+  // "We'll confirm each booking ourselves" says how booking works. It does not take the work away.
+  return themselves.test(own) && !(type === "booking" && /\b(?:confirm|approve)/iu.test(own)) || ((type === "payments" || type === "deadline") && payingUs.test(own)) || (type === "deadline" && quoteDate.test(own)) ||
     (["writing", "photo", "video", "social", "logo"].includes(type) && clientProduces.test(own));
 }
 
@@ -85,7 +86,7 @@ function clauses(sentence: Span): Span[] {
   return result.filter(({ quote }) => quote.trim());
 }
 
-const saysNo = (text: string) => negation.test(text.replace(/\bnot\s+sure\b/giu, ""));
+const saysNo = (text: string) => negation.test(text.replace(/\bnot\s+sure\b|\bno\s+(?:rush|hurry)\b/giu, ""));
 
 /** When in doubt this returns something other than "ok": a needless question costs less than a false promise. */
 export function checkSupport(source: string, span: Span): "ok" | "negated" | "hedged" | "corrected" {

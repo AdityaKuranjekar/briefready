@@ -2,6 +2,17 @@
 
 The worst mistake BriefReady can make is a **wrong Clear**: telling the freelancer something is settled when it is not. That is the main number. A needless question is the second.
 
+## 25 new messages, our rules only, 29 December 2026
+
+Messages and expected labels were written by AI (Claude) and saved before the rules were run on any of them. No person labelled them, and no model was called. The author had just worked on the same code, so this is not a blind set. Labels are per type of point, so a right type with the wrong quote is not caught. Cases are in `bench/unseen-cases.json`; run `npx vitest run bench/unseen.test.ts --silent=false`.
+
+| Run | Wrong Clears | Settled points held back, of 20 | Open points not listed, of 36 | Refused or absent work listed, of 28 |
+|---|---|---|---|---|
+| First run | 2 | 5 | 2 | 1 |
+| Tuned, after fixing what it showed | 2 | 2 | 0 | 0 |
+
+The first row is the fairer one, and the second is a tuning result. The two wrong Clears left are a video with its count and length, and posts with their count, platform and captions writer. The rules mark that core point Confirmed and list the other details apart; our labels had called the whole point open. We kept the labels. The two points still held back are cash on delivery said straight after a refusal, and a date changed with "make that".
+
 ## Result on the model we ship, 28 December 2026
 
 Gemini 3.5 Flash-Lite over its API, one run each, the same 40 messages and answer key as below.
@@ -53,6 +64,7 @@ Each row is a permanent test in `src/engine/falseClear.test.ts`, `src/engine/set
 
 ## Other checks
 
+- The two results below were run before the 29 December changes to the rules and the prompt (an updates-after-launch decision), and have not been repeated.
 - `npm test`: unit and pipeline tests.
 - `STRESS=1 npx vitest run bench/invariants.test.ts`: 20,000 generated messages; every quote must exist in its message, and nothing refused may be promised.
 - `npm run e2e`: the built site in real Chrome, by mouse, by keyboard, at phone width, offline and with broken drafts.

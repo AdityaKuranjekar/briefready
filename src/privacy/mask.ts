@@ -376,6 +376,15 @@ function trimAddressStart(prefix: string): number {
   return start;
 }
 
+/** A house number with a named road or colony, or a numbered sector with its city. No PIN needed. */
+function findStreetAddresses(source: string): Candidate[] {
+  const locality = String.raw`(?:\s*,\s*[A-Z][a-zA-Z]+(?:[ \t][A-Z][a-z]+)?){0,2}(?:\s*[-,]?\s*[1-9]\d{2}[ \t]?\d{3}(?!\d))?`;
+  const street = String.raw`(?:(?:H\.?[ \t]?No\.?|House|Flat|Plot|Shop)(?:[ \t]+No\.?)?[ \t]*)?(?<![\d.,])\d{1,4}[A-Za-z]?(?:[/-]\d{1,4})?,?[ \t]+(?:(?:[A-Z]\.){1,3}[ \t]*|[A-Z][\w'-]*[ \t]+){1,3}(?:Road|Rd\b|Street|Nagar|Marg|Lane|Colony|road|street|nagar|marg)\b`;
+  const sector = String.raw`\b[Ss]ector[ \t-]*\d{1,3},[ \t]*[A-Z][a-z]+`;
+  return [...source.matchAll(new RegExp("(?:" + street + "|" + sector + ")" + locality, "g"))]
+    .map((match) => ({ kind: "ADDRESS" as const, start: match.index, end: match.index + match[0].length, priority: PRIORITY.ADDRESS }));
+}
+
 function findAddresses(source: string): Candidate[] {
   const results: Candidate[] = [];
   const pinPattern = /(?<!\d)[1-9]\d{2}[^\S\r\n]?\d{3}(?!\d)/g;
@@ -511,6 +520,7 @@ export function mask(source: string): MaskResult {
     ...findEmails(source),
     ...findUpiIds(source),
     ...findAddresses(numericSource),
+    ...findStreetAddresses(numericSource),
     ...findBankDetails(source),
     ...findPans(source),
     ...findAadhaar(numericSource),

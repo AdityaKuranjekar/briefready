@@ -1,3 +1,4 @@
+import { SCOPE_ANSWERS } from "../engine/decisions";
 import type { ExtractedPoint, ItemType } from "../engine/types";
 import { aboutSomeoneElse, checkSupport, clientDoesIt } from "../engine/support";
 import { isSubjectPoint, relativeDeadline, workMentions, workTerms } from "../engine/work";
@@ -13,8 +14,9 @@ const month = String.raw`(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may
 const day = String.raw`(?:3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?`;
 const date = String.raw`(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])|${day}[\s-]+${month}(?:[,\s]+\d{4})?|${month}\s+${day}(?:[,\s]+\d{4})?)`;
 const dateAnswer = new RegExp(String.raw`(?<=\b(?:we\s+(?:open|launch)|(?:opening|launch|event|wedding)(?:\s+day)?\s+is)\s+)${date}\b|\b(?:by|before|on(?: or before)?|no later than|due(?: on)?|deadline(?: is|:)?|zaroorat hai)\s+(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,?\s+)?${date}\b|\b${date}\s+(?:tak|ke pehle)\b|\b(?:in|within)\s+\d+\s+(?:days?|weeks?|months?)\b`, "i");
+const namedPages = String.raw`\b${page}\s+page(?:(?:\s*,\s*(?:and\s+)?|\s+(?:and|aur|&)\s+)${page}\s+page\b)+`;
 const amount = String.raw`(?:₹|\$|£|€|(?:rs\.?|inr|usd)\s*)\s*\d+(?:,\d+)*(?:\.\d+)?(?:\s*(?:k|lakh|lac|crore))?\b|\b\d+(?:,\d+)*(?:\.\d+)?\s*(?:rupees|dollars|(?:k\s*)?(?:inr|usd)|lakh|lac|crore)\b`;
-const money = String.raw`(?:${amount}|\d+(?:,\d+)*(?:\.\d+)?(?:\s*k\b)?)`;
+const money = String.raw`(?:${amount}|\d+(?:,\d+)*(?:\.\d+)?(?:\s*(?:k|hazaar|hazar|thousand)\b)?)`;
 
 const rules: Rule[] = [
   {
@@ -22,7 +24,7 @@ const rules: Rule[] = [
     mention: workTerms.pages,
     answer: {
       id: "pages.list",
-      pattern: new RegExp(String.raw`\b(?:one|single|1|(?:bas|sirf)\s+ek)[- ]page\b(?!\s+(?:each|per)\b)(?:\s+(?:web\s?site|site)\b)?|\b(?:one[- ]pager|landing page only)\b|\b${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+|\s*,\s*)${page}\s+pages?\b|\b(?:pages?\s*:\s*|pages?\s+(?:are|chahiye)\s+)${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+${page})?\b|(?<=\b(?:web\s?site|site)\s*(?::|-|with)\s*)${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+|\s*,\s*)${page}\b(?!\s+form)`, "i"),
+      pattern: new RegExp(namedPages + "|" + String.raw`\b(?:one|single|1|(?:bas|sirf)\s+ek)[- ]page\b(?!\s+(?:each|per)\b)(?:\s+(?:web\s?site|site)\b)?|\b(?:one[- ]pager|landing page only)\b|\b${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+|\s*,\s*)${page}\s+pages?\b|\b(?:pages?\s*:\s*|pages?\s+(?:are|chahiye)\s+)${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+${page})?\b|(?<=\b(?:web\s?site|site)\s*(?::|-|with)\s*)${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+|\s*,\s*)${page}\b(?!\s+form)`, "i"),
     },
   },
   {
@@ -46,7 +48,7 @@ const rules: Rule[] = [
     mention: /\b(?:bookings?|appointments?|reservations?)\b/i,
     answer: {
       id: "booking.how",
-      pattern: /\b(?:instant(?:ly)?[- ]confirmed bookings?|instant (?:booking|reservation) confirmation|(?:bookings?|appointments?|reservations?)\s+(?:(?:are|will be)\s+)?(?:confirmed (?:instantly|automatically|at once)|auto-confirmed)|(?:I|we)\s+(?:(?:will|must)\s+)?(?:manually\s+)?(?:confirm|approve)\s+(?:(?:all|every|each|the)\s+)?(?:booking|appointment|reservation)s?|(?:I|we)\s+(?:will\s+)?confirm each one|booking\s+hum\s+confirm\s+karenge|bookings?\s+auto(?:matic(?:ally)?)?\s+(?:ho\s+ja(?:ye|e|aye)|confirm(?:ed)?))\b/i,
+      pattern: /\b(?:instant(?:ly)?[- ]confirmed bookings?|instant (?:booking|reservation) confirmation|(?:bookings?|appointments?|reservations?)\s+(?:(?:are|will be)\s+)?(?:confirmed (?:instantly|automatically|at once)|auto-confirmed)|(?:I|we)(?:['’]ll)?\s+(?:(?:will|must)\s+)?(?:manually\s+)?(?:confirm|approve)\s+(?:(?:all|every|each|the)\s+)?(?:booking|appointment|reservation)s?|(?:I|we)\s+(?:will\s+)?confirm each one|booking\s+hum\s+confirm\s+karenge|bookings?\s+auto(?:matic(?:ally)?)?\s+(?:ho\s+ja(?:ye|e|aye)|confirm(?:ed)?))\b/i,
     },
   },
   {
@@ -67,7 +69,7 @@ const rules: Rule[] = [
   },
   {
     type: "style",
-    mention: /\b(?:modern|simple|clean|professional|minimalist|minimal|sleek|stylish|elegant|beautiful|nice|basic|premium|user-friendly|high quality|aesthetic|sundar|visual style|style|look|design reference)\b/i,
+    mention: /\b(?:modern|simple|clean|professional|minimalist|minimal|sleek|stylish|elegant|beautiful|nice|basic|premium|classy|user-friendly|high quality|aesthetic|sundar|visual style|style|look|design reference)\b/i,
     answer: {
       id: "style.reference",
       pattern: /\b(?:(?:look|style|design)(?:\s+(?:it|similar))?\s+like|(?:design|style|visual)\s+reference(?:\s+is|:)?|inspired by)\s+(?:(?:https?:\/\/|www\.)[^\s<>"!,;]*[^\s<>"!,;.\])]|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|in|org|net|co|io)\b)/i,
@@ -109,6 +111,11 @@ const rules: Rule[] = [
       id: "hosting.who",
       pattern: /\b(?:(?:I|we)\s+(?:already\s+)?have\s+(?:both\s+)?(?:a\s+|the\s+|our\s+)?(?:domain\s+and\s+hosting|hosting\s+and\s+(?:a\s+)?domain|(?:only|just)\s+(?:a\s+)?domain)|(?:I|we)\s+(?:only|just)\s+have\s+(?:a\s+)?domain|neither\s+(?:a\s+)?domain\s+nor\s+hosting|(?:please|need you to)\s+(?:set up|provide|buy)\s+(?:both\s+)?(?:the\s+)?domain and hosting|domain aur hosting\s+(?:hamare paas hai|aap kar do))\b/i,
     },
+  },
+  {
+    type: "upkeep",
+    mention: /\b(?:maintenance|maintain(?:ing|ed|s)?|upkeep|keep(?:ing)? (?:it|(?:the|our) (?:web\s?)?site) (?:updated|up[- ]to[- ]date)|(?:updates?|support|changes) after (?:the )?launch|updat(?:e|ing) (?:it|(?:the|our) (?:web\s?)?site))\b/i,
+    answer: { id: "upkeep.who", pattern: SCOPE_ANSWERS["upkeep.who"]! },
   },
   {
     type: "app",
@@ -154,7 +161,7 @@ const openList = /\b(?:etc|and more|among others|for example|such as)\b|\.{3}/i;
 const otherRequest = /\b(?:(?:build|create|make|add|design|develop|translate|set up|migrate)\s+(?:me\s+|us\s+)?(?:an?|the|our|my)\s+|(?:need|want|would like)\s+(?:an?|the|our)\s+|(?=(?:dashboard|integration|translation|calculator|newsletter)\s+chahiye\b))(?<work>(?!(?:chat|call|meeting|coffee|break|rest|update)\b)\w+(?:[- ](?!chahiye\b|please\b|for\b|so\b|because\b|by\b|before\b)[\w'-]+)*)/i;
 
 const sameWork = /\b(?:same as (?:last time|before|earlier)|like the old one)\b/gi;
-const styleWord = /^(?:modern|simple|clean|professional|minimalist|minimal|sleek|stylish|elegant|beautiful|nice|basic|premium|user-friendly|high quality|sundar)$/i;
+const styleWord = /^(?:modern|simple|clean|professional|minimalist|minimal|sleek|stylish|elegant|beautiful|nice|basic|premium|classy|user-friendly|high quality|sundar)$/i;
 const contentAssets = /\b(?:(?:menu|website)\s+)?(?:text|photos?|copy|content|images?|pictures?)\b/gi;
 
 function capitalize(phrase: string): string {
@@ -167,6 +174,8 @@ function answerTitle(type: ItemType, quote: string): string {
       .replace(/\s+(?:tak|ke pehle)$/i, "");
     return (/^(?:by|before|on or before|no later than|in|within)\b/i.test(date) ? "Finish " : "Finish by ") + date;
   }
+
+  if (type === "upkeep") return "Updates after launch";
 
   if (type === "content") {
     const assets = [...quote.matchAll(contentAssets)].map(([asset]) => asset.toLowerCase());
@@ -216,11 +225,13 @@ export function extractWithRules(source: string): ExtractedPoint[] {
       for (const mention of mentions.filter(isWork)) {
         if (supportedAnswers.length && (rule.type !== "style" || !styleWord.test(mention[0]))) continue;
         if (rule.type === "form" && /^order forms?$/i.test(mention[0])) continue;
+        // A fee for each month is not the budget for the build.
+        if (rule.type === "budget" && !/\bbudget\b/i.test(text) && /\b(?:a|per|every|each) month\b|\bmonthly\b/i.test(text) && /\bmaint|\bupdat|\bupkeep/i.test(text)) continue;
         if (rule.type === "deadline" && relativeDeadline.test(mention[0]) &&
             /\b(?:talk|call|meet|chat|reply|respond|get back|pay)\s*(?:you|us)?\s*$/iu.test(text.slice(0, mention.index))) continue;
         if (rule.type === "deadline" && /^(?:quickly|soon)$/i.test(mention[0]) &&
             !/^(?:quickly|soon)\b|\b(?:build|make|need|want|deliver|finish|launch|send|ready|due|get .* done)\b/i.test(text)) continue;
-        add(rule.type, mention[0], mention.index, undefined, rule.type === "approval" ? "Final approval" : undefined);
+        add(rule.type, mention[0], mention.index, undefined, rule.type === "approval" ? "Final approval" : rule.type === "upkeep" ? "Updates after launch" : undefined);
       }
     }
 

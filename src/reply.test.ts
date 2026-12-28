@@ -110,11 +110,12 @@ describe("reply formats", () => {
 
   it("puts waiting work after the checklist without giving it checkboxes", () => {
     expect(checklistText(fixture())).toBe([
-      "[ ] Home and menu pages",
+      "[ ] Home page",
+      "[ ] Menu page",
       "[ ] Photo placement, if client-supplied photos only. Anything else is quoted separately.",
+      "[ ] Online orders (to be confirmed: how customers order)",
       "",
-      "Not started until answered",
-      "- Online orders",
+      "To be confirmed",
       "- Delivery date",
     ].join("\n"));
   });
@@ -123,8 +124,8 @@ describe("reply formats", () => {
     const brief = fixture();
     expect(replyMarkdown(brief)).toContain("So you need home and menu pages");
     expect(briefMarkdown(brief)).toContain("## Missing\n- Delivery date");
-    expect(checklistMarkdown(brief)).toContain("- [ ] Home and menu pages");
-    expect(checklistMarkdown(brief)).toContain("## Not started until answered\n- Online orders");
+    expect(checklistMarkdown(brief)).toContain("- [ ] Home page");
+    expect(checklistMarkdown(brief)).toContain("- [ ] Online orders (to be confirmed");
   });
 
   it("keeps markup in titles and evidence literal in Markdown", () => {
@@ -141,7 +142,7 @@ describe("reply formats", () => {
   it("keeps a conditional item out of Confirmed even if its label is stale", () => {
     const brief = fixture();
     brief.items = [item({ place: "clear-if", condition: "two pages" })];
-    expect(briefText(brief)).toContain("Confirmed\nNone.");
+    expect(briefText(brief)).toContain("Confirmed\nNothing is confirmed yet.");
     expect(briefText(brief)).toContain("Unclear\n- Home and menu pages");
   });
 
@@ -150,14 +151,14 @@ describe("reply formats", () => {
     brief.items = [item({ place: "clear-if", condition: " " })];
     expect(replyText(brief)).toContain("So you need home and menu pages.");
     expect(replyText(brief)).not.toContain("settle");
-    expect(checklistText(brief)).toBe("Not started until answered\n- Home and menu pages");
+    expect(checklistText(brief)).toBe("[ ] Home and menu pages (to be confirmed: whether it is wanted)");
   });
 
   it("handles an empty brief in all formats", () => {
     const brief: Brief = { source: "", items: [], questions: [], laterQuestions: [], unused: [], rejected: [] };
     expect(replyText(brief)).toBe("Thanks for your message! Could you tell me what you need made?");
     expect(replyMarkdown(brief)).not.toContain("could you tell me:");
-    expect(briefText(brief)).toBe("Confirmed\nNone.\n\nUnclear\nNone.\n\nMissing\nNone.");
+    expect(briefText(brief)).toBe("Confirmed\nNothing is confirmed yet.\n\nUnclear\nNone.\n\nMissing\nNone.");
     expect(briefMarkdown(brief)).toContain("## Confirmed");
     expect(checklistText(brief)).toBe("");
     expect(checklistMarkdown(brief)).toBe("");

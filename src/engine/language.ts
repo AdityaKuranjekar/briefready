@@ -31,6 +31,7 @@ export const hinglishQuestions: Record<string, string> = {
   "budget.range": "Budget kitna socha hai?",
   "approval.who": "Final haan aap denge, ya koi aur bhi dekhega?",
   "hosting.who": "Domain aur hosting pehle se hai?",
+  "upkeep.who": "Launch ke baad website kaun update karega: aap, ya main monthly fee par?",
   "app.platform": "App Android par chahiye, iPhone par, ya dono?",
   "app.features": "App mein log kya-kya kar sakein?",
   "writing.topics": "Kin topics par likhna hai?",

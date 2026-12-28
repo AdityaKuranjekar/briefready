@@ -22,6 +22,7 @@ export const DECISIONS: Decision[] = [
   { id: "budget.range", type: "budget", question: "What budget range do you have in mind?", ask: "What budget do you have in mind?", why: "It helps us suggest what fits.", options: [], rework: 2 },
   { id: "approval.who", type: "approval", question: "Who gives the final yes?", ask: "Will anyone else need to okay the final work, or just you?", why: "So we both know when it is finished.", options: ["I do", "I decide with others"], rework: 2 },
   { id: "hosting.who", type: "hosting", question: "Do you already have a domain and hosting?", ask: "Do you already have a domain and hosting?", why: "Someone has to set it up and pay for it.", options: ["Yes, both", "Only a domain", "Neither"], rework: 1 },
+  { id: "upkeep.who", type: "upkeep", question: "Who keeps the site up to date after launch, and what does it cost each month?", ask: "After launch, who keeps the website up to date: you, or me for a monthly fee?", why: "Updates after launch are ongoing work with a monthly cost.", options: ["I will update it", "You look after it for a monthly fee"], rework: 1 },
   { id: "app.platform", type: "app", question: "Where should the app run?", ask: "Should the app run on Android, iPhone, or both?", why: "Each platform adds work.", options: ["Android", "iPhone", "Both", "Web only"], rework: 3 },
   { id: "app.features", type: "app", question: "What should people be able to do in the app?", ask: "What should people be able to do in the app?", why: "The list of actions sets most of the work.", options: [], rework: 3 },
   { id: "video.length", type: "video", question: "How many videos, and how long is each?", ask: "How many videos do you need, and how long is each?", why: "Length and count set the editing time.", options: [], rework: 3 },
@@ -49,7 +50,7 @@ const sender = String.raw`(?:(?:I|we|you)(?:['’]ll| will| must)\s+(?:send|supp
 export const designFile = String.raw`(?:SVGs?|PNGs?|JPEGs?|JPGs?|PDFs?|EPS|AI files?|vector files?|print[- ]ready (?:files?|artwork))`;
 
 const videos = String.raw`(?:videos?|reels?|films?)`;
-const writing = String.raw`(?:articles?|articals?|blog posts?|posts?|pieces?|scripts?|press releases?)`;
+const writing = String.raw`(?:blog articles?|articles?|articals?|blog posts?|posts?|pieces?|scripts?|press releases?)`;
 const platforms = String.raw`(?:Instagram|Insta|Facebook|LinkedIn|TikTok|YouTube|Threads|Pinterest)`;
 export const platformAnswer = new RegExp(String.raw`^(?:on\s+)?${platforms}(?:\s*(?:,|and|aur|&)\s*${platforms})*$`, "iu");
 const post = String.raw`(?:(?:${platforms}|social media)\s+)?posts?`;
@@ -80,6 +81,10 @@ export const DECISION_PARTS = {
   },
 } satisfies Record<string, Record<string, RegExp>>;
 
+/** An amount each month. "Monthly" alone names no cost. */
+const monthly = String.raw`(?:₹|\$|rs\.?|inr)\s*\d[\d,]*\s*(?:k\s*)?(?:a|per|every|each|\/)\s*month`;
+const site = String.raw`(?:it|(?:the|our|my) (?:web\s?)?site)`;
+
 /** Exact phrases that state the new decisions. Also used to find evidence in the rules path. */
 export const SCOPE_ANSWERS: Record<string, RegExp> = {
   "logo.deliverables": new RegExp(String.raw`\b(?:deliver|export|need|want|send (?:us|me)|(?:logos?|artwork|design) (?:in|as)|(?:file formats?|deliverables)\s*[:=])\s*(?:the (?:logo |design )?(?:files? )?(?:as |in )?)?${designFile}(?:(?:\s*[,/]|\s+(?:and|aur))\s*${designFile})*\b`, "iu"),
@@ -89,7 +94,7 @@ export const SCOPE_ANSWERS: Record<string, RegExp> = {
   "social.captions": new RegExp(String.raw`\b${sender}\s+(?:(?:you|us|the|all|our)\s+){0,3}captions?\b|\bcaptions?\s+(?:hum|main|aap)\s+(?:hi\s+)?(?:likh\w*|denge|dunga|dungi|doge|bhej\w*)\b`, "iu"),
   "writing.topics": /\b(?:topics?\s*(?:are|is|:)|(?:articles?|blog posts?)\s+(?:on|about)|write\s+about)\s+[\p{L}\d][\p{L}\p{N} '’,-]*/iu,
   "writing.reviewer": /\b(?:(?:Dr\.?\s+[\p{L}]+|(?:my|our|the)\s+(?:doctor|editor|medical team|manager|dietitian|vet)|I|we)\s+(?:will|can)\s+(?:fact[- ]check(?: it| them)?|(?:check|review|verify)\s+(?:the\s+)?facts)|facts?\s+(?:hum|main|aap)\s+(?:check|verify)\s+kar\w*)\b/iu,
-  "photo.count": new RegExp(String.raw`\b${count}\s+(?:different\s+)?(?:products?|items?|dishes|rooms?|SKUs?|people|models?|subjects?|log|cheezein)\b`, "iu"),
+  "photo.count": new RegExp(String.raw`(?<=\bphotos? of )${count}\s+\w+s\b|\b${count}\s+(?:different\s+)?(?:products?|items?|dishes|rooms?|SKUs?|people|models?|subjects?|log|cheezein)\b`, "iu"),
   "photo.location": /\b(?:shoot(?:ing)?\s+(?:is\s+)?(?:at|in)|location\s*(?:is|:))\s+(?:(?:our|my|your|the|a)\s+(?:studio|shop|store|factory|warehouse|office|clinic|gym|home)|[A-Z][\p{L}-]+)\b|\b(?:studio|shop|office|ghar|dukaan)\s+(?:pe|par|mein)\s+(?:shoot|photos?)\b/iu,
   "photo.use": new RegExp(String.raw`\b(?:(?:photos?|pictures?|images?)\s+(?:are\s+)?(?:for|will go on)|(?:use|put)\s+(?:them|the photos)\s+(?:on|in|for)|usage\s*(?:is|:))\s+${destinations}\b(?!\s+(?:launch|opening|release|redesign)\b)`, "iu"),
   "document.count": new RegExp(String.raw`${quantity}[- ]+(?:slides?|pages?)\b`, "iu"),
@@ -99,6 +104,8 @@ export const SCOPE_ANSWERS: Record<string, RegExp> = {
   "translation.languages": new RegExp(String.raw`\b(?:into|to|target languages?\s*[:=])\s*${languageList}\b|\b${languageList}\s+(?:mein|me|mai)\b`, "iu"),
   "translation.reviewer": /\b(?:(?:we|I|(?:our|my|the)\s+(?:editor|reviewer|translator|manager|language team))\s+will\s+(?:review|check|proofread|approve)\s+(?:the\s+)?(?:translation|translated (?:text|files?|pages?))|(?:translation|anuvaad)\s+(?:hum|main|aap)\s+(?:check|review)\s+kar\w*)\b/iu,
   "app.platform": /\b(?:Android|iOS|iPhone)\s+(?:pe|par|ke liye)\b/iu,
+  // They do it themselves, or they name what they pay for it each month. "Maintenance" alone says neither.
+  "upkeep.who": new RegExp(String.raw`\b(?:we|I)(?:['’]ll| will)\s+(?:update|maintain|manage|look after)\s+${site}(?:\s+(?:ourselves|myself))?\b|\b(?:maintain|maintenance|look after|updates?|upkeep)\b[^.!?\n]{0,40}?${monthly}\b`, "iu"),
 };
 
 /** What an answer to each decision must contain. A quote that does not fit is ignored, so a model cannot settle
