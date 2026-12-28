@@ -5,12 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="theme-color" content="#ff5546" />
-    <title>BriefReady: know what to ask before you name a price</title>
-    <meta name="description" content="Paste a client’s message. BriefReady shows what is still open and drafts the questions to send before you give a price." />
+    <title>BriefReady: turn a client’s message into a brief</title>
+    <!-- Asked for at once, so the first words are not redrawn when the font arrives. -->
+    <link rel="preload" as="font" type="font/woff2" href="/node_modules/@fontsource-variable/anek-latin/files/anek-latin-latin-wdth-normal.woff2" crossorigin />
+    <meta name="description" content="Paste a client’s message. Get a brief: what is confirmed, unclear and missing, a checklist, and the questions to send before you give a price." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="BriefReady" />
     <meta property="og:title" content="Did your client tell you enough to price it?" />
-    <meta property="og:description" content="Paste their message. See what to ask before you name a price." />
+    <meta property="og:description" content="Paste their message. Get a brief with what’s confirmed, unclear and missing, and the questions to ask." />
     <!-- Link previews need the full address. Change it if the site moves. -->
     <meta property="og:image" content="https://briefready.briefready.workers.dev/preview.jpg" />
     <meta property="og:image:width" content="1200" />
@@ -23,7 +25,7 @@
     <div id="root">
       <main class="home"><div class="h-stage"><section class="h-scene h-start">
         <header class="h-bar"><span class="wordmark">BriefReady</span></header>
-        <div class="h-first-page"><h1>Did your client tell you enough to price it?</h1></div>
+        <div class="h-first-page"><h1>Did your client tell you enough to price it?</h1><p class="h-get">Get a brief: what’s confirmed, unclear and missing, a checklist, and questions to send.</p><div class="h-ghost"></div></div>
       </section></div></main>
     </div>
     <script type="module" src="/src/web/main.tsx"></script>

@@ -37,7 +37,7 @@
 .home .h-last .h-talk { margin-top: 24px; }
 .home .h-again { display: flex; align-items: center; gap: 8px; width: min(660px, 100%); padding: 8px 8px 8px 22px; border-radius: 36px; background: var(--w-cream); }
 .home .h-again:focus-within { box-shadow: 0 0 0 4px rgb(from var(--w-ink) r g b / 0.25); }
-.home .h-again textarea { flex: 1; min-width: 0; height: 54px; border: 0; background: none; resize: none; overflow: hidden; padding: 14px 0; line-height: 1.4; outline: 0; }
+.home .h-again textarea { flex: 1; min-width: 0; field-sizing: content; min-height: 54px; max-height: 130px; border: 0; background: none; resize: none; padding: 14px 0; line-height: 1.4; outline: 0; }
 .home footer { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; border-top: 1.5px solid rgb(from var(--w-ink) r g b / 0.25); padding-top: 6px; }
 .home footer .wordmark { margin-right: auto; }
 .home summary { display: flex; align-items: center; min-width: 44px; font-weight: 600; list-style: none; }

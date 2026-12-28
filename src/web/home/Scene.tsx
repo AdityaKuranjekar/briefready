@@ -27,8 +27,9 @@ export function Scene({ index, stop, name, label, centre, children }: {
   });
 
   function paste() {
-    goTo(0);
+    // Focus first: it asks for the story's slower glide, which this quicker one then replaces.
     document.getElementById("message")?.focus({ preventScroll: true });
+    goTo(0, 280);
   }
 
   const extra = index > 0 || undefined;
@@ -40,7 +41,8 @@ export function Scene({ index, stop, name, label, centre, children }: {
     }}>
     <header className="h-bar" aria-hidden={extra}>
       <span className="wordmark">{hero.brand}</span>
-      <button type="button" className="h-link" tabIndex={extra && -1} onClick={paste}>{hero.paste}</button>
+      {/* The first screen is the paste box itself, so it needs no way to it. */}
+      {extra && <button type="button" className="h-link" tabIndex={-1} onClick={paste}>{hero.paste}</button>}
     </header>
     {children}
   </section>;

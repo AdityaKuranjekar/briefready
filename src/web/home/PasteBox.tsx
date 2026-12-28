@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { Button } from "../Buttons";
-import { hero as copy, result } from "../copy";
+import { close, hero as copy, result } from "../copy";
 import { MESSAGE_LIMIT } from "../state";
 import { still } from "./motion";
 
@@ -40,10 +40,10 @@ function talk(message: string, fileBusy: boolean) {
   return message.length < 60 ? copy.talk.short : copy.talk.present;
 }
 
-export function PasteBox({ message, error, file, fileBusy, fileError, notice, undo, onRead, onChange, onFile, onRemoveFile }: PasteProps) {
+export function PasteBox({ message, error, file, fileBusy, fileError, notice, undo, dropping, onRead, onChange, onFile, onRemoveFile }: PasteProps & { dropping: boolean }) {
   const picker = useRef<HTMLInputElement>(null);
   const tooLong = message.length > MESSAGE_LIMIT;
-  const says = talk(message, fileBusy);
+  const says = dropping ? copy.talk.drop : talk(message, fileBusy);
   // The message that was just sent. A refusal brings an error, which ends the busy look.
   const [sent, setSent] = useState<string | null>(null);
   return <div className="h-paste">
@@ -63,6 +63,11 @@ export function PasteBox({ message, error, file, fileBusy, fileError, notice, un
           {fileBusy ? copy.opening : copy.addFile}</Button>}
         <span className="h-send"><span className="h-hint">{copy.orEnter}</span><ReadButton disabled={fileBusy} busy={sent === message && !error} /></span>
       </div>
+      {/* The short truth sits by the button, and the whole note opens in place. */}
+      <details className="h-safe">
+        <summary><span>{copy.safe} <u>{copy.safeMore}</u></span></summary>
+        {close.privacyText.map((line) => <p key={line}>{line}</p>)}
+      </details>
       <input type="file" ref={picker} hidden accept=".docx,.doc,.pdf,.txt" onChange={(event) => {
         const chosen = event.target.files?.[0];
         event.target.value = "";
