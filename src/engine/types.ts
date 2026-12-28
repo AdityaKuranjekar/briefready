@@ -73,7 +73,11 @@ export interface Item {
   condition?: string;
 }
 
-export interface Question extends Decision { itemIds: string[] }
+export interface Question extends Decision {
+  itemIds: string[];
+  /** The client's words an AI question is about, which may belong to no item. */
+  about?: Span;
+}
 export interface RejectedPoint { point: ExtractedPoint; reason: "quote-not-found" | "negated" | "client-does-it" | "subject" }
 
 export interface Brief {

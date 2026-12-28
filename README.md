@@ -24,17 +24,19 @@ npm run dev
 
 ## How it works
 
-Nothing is online yet. Paste a message, or pick an example (A bakery, In Hinglish, Almost nothing), and press **Read the message**.
+The site is live at https://briefready.briefready.workers.dev, with no sign-in. Paste a message and press **Check this message**. Answer up to three questions, or press **Skip to the reply**. The result page has:
 
-- **They wrote** shows the client's message with the quoted words underlined.
-- **Ask first** lists what is still open, with its questions. Answer with a choice, **Something else** or **Not sure**. **Clear, so it goes in your reply** lists the rest.
-- **Change** on an item renames it, adds an **Include only if** condition or removes it. You can also add an item, and undo changes.
-- **Not used** lists points that were set aside, because the words are not in the message the client said no to them, or will do them on their own.
-- **You reply** holds the reply, brief and checklist, each with a copy button. A reply you edited is kept, and you are warned if the brief has changed since or if it holds a price, date or number that is not in the message or answers.
+- **They wrote**: the client's message, with the quoted words underlined.
+- **Draft brief**: every point, kept apart as confirmed, unclear or missing, with the client's words under it. **Change** renames a point, adds an **Include only if** condition or removes it.
+- **Questions to send**: the reply with its questions, ready to edit and copy.
+- **Project brief** and **Checklist**: both can be edited and copied. What is not settled stays "To be confirmed".
+- **Not used**: points set aside because the words are not in the message, the client said no, or they will do it themselves.
+
+An edited reply is kept. You are warned if the brief changed since, or if the reply holds a price, date or number that is not in the message or answers.
 
 Your draft and edited reply are saved in this browser.
 
-The browser masks recognised sensitive text before sending an extraction request. A deployed Worker would call Google Gemini. The browser checks the returned quotes against your message and uses its own local rules if the API is unavailable, including in local Vite. If reading takes more than six seconds, you can choose the quick local reading.
+The browser masks recognised sensitive text before sending an extraction request. The deployed Worker calls Google Gemini. The browser checks the returned quotes against your message and uses its own local rules if the API is unavailable, including in local Vite. If reading takes more than six seconds, you can choose the quick local reading.
 
 ## Tests
 

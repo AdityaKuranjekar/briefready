@@ -406,7 +406,7 @@ function ownQuestion(items: Item[], source: string, id: string, ask: string, quo
   const item = items.find(({ evidence }) => span && evidence.some((part) => overlaps(part, span))) ??
     items.find(({ evidence }) => evidence.length) ?? items[0];
   return { id, type: item?.type ?? "other", question: ask, ask, why: quote ? `This one is about “${quote}”, which they mentioned.` : "It helps you price the job.",
-    options: [], rework: 2, itemIds: item ? [item.id] : [] };
+    options: [], rework: 2, itemIds: item ? [item.id] : [], ...(span ? { about: span } : {}) };
 }
 
 /** At most three. The model's come first, in its order; ours are added for a rush, a date or an amount that needs one, or to reach two. */

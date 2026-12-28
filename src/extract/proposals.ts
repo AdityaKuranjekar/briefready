@@ -125,10 +125,12 @@ export function checkDetails(source: string, details: ReadingDetails): ReadingDe
 
   const taken = new Set<string>();
   const questions = (details.questions ?? []).flatMap(({ decisionId, question, quote }): QuestionProposal[] => {
-    const asked = question.trim();
+    // "How should customers pay when they order?" is not the ordering question, so that one is asked in our words.
+    const mixedUp = decisionId === "ordering.how" && /order/iu.test(question) && !questionTopics[decisionId]!.test(question);
+    const asked = mixedUp ? DECISIONS.find(({ id }) => id === decisionId)!.ask : question.trim();
     const span = quote ? locateQuote(text, quote) : null;
     const about = span && !["negated", "corrected"].includes(checkSupport(text, span)) ? { quote: span.quote } : {};
-    const listed = Object.hasOwn(questionTopics, decisionId) && honestQuestion(asked, source, decisionId);
+    const listed = mixedUp || Object.hasOwn(questionTopics, decisionId) && honestQuestion(asked, source, decisionId);
     // A question of its own is allowed, but only about words the client really wrote.
     if (!listed && !("quote" in about && honestQuestion(asked, source))) return [];
     const key = listed ? decisionId : asked.toLowerCase();

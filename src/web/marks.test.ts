@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildBrief } from "../engine/buildBrief";
+import { checkDetails } from "../extract/proposals";
 import { extractMessage } from "./extract";
 import { marksFor, phraseFor } from "./marks";
 import { composedReply } from "./state";
@@ -18,6 +19,22 @@ describe("what is marked in their message", () => {
     const { marks } = await read();
     for (const mark of marks.filter(({ words }) => words.includes("send the clips"))) expect(mark.kind).toBe("clear");
     expect(marks.find(({ words }) => words.includes("catchy"))?.kind).not.toBe("clear");
+  });
+
+  it("never pins an AI question on a word it is not about", () => {
+    const text = "We need a modern website for our bakery. Customers should be able to order online.";
+    const brief = buildBrief(text, [
+      { type: "style", title: "Modern", quote: "modern", settles: [] },
+      { type: "ordering", title: "Online orders", quote: "Customers should be able to order online.", settles: [] },
+    ], checkDetails(text, { questions: [
+      { decisionId: "ordering.how", question: "How should customers pay when they order online?", quote: "order online" },
+      { decisionId: "hosting.who", question: "Do you already have a domain and hosting?", quote: "website" },
+    ], summary: "So you need a modern website for your bakery." }));
+    const lines = composedReply(brief, []).questions;
+    const hosting = lines.find(({ text }) => text.includes("hosting"));
+    expect(hosting && phraseFor(brief, hosting)?.quote).toBe("website");
+    // Asked how they order, the reply must not ask how they pay.
+    expect(lines.find(({ id }) => id === "ordering.how")?.text).toContain("How should your customers order");
   });
 
   it("points every question at the words it is about, or at none", async () => {

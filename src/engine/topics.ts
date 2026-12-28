@@ -1,7 +1,8 @@
 /** A rewording must still be about its own decision, in English or Hinglish. */
 export const questionTopics: Record<string, RegExp> = {
   "pages.list": /pages?|section/i,
-  "ordering.how": /order|mangwa/i,
+  // How they pay is another decision, even when the question names the order.
+  "ordering.how": /^(?![^]*\bhow (?:\w+ ){1,3}pay\b)[^]*(?:order|mangwa)/i,
   "payments.how": /pay|bhugtan/i,
   "booking.how": /book|appointment|reservation|slot/i,
   "form.fields": /form|field|enquir|inquir/i,

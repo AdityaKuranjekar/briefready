@@ -20,6 +20,9 @@ export function phraseFor(brief: Brief, line: ReplyLine): Span | undefined {
   }
   const question = line.question;
   if (!question) return undefined;
+  if (question.about) return question.about;
+  // An AI question whose words we cannot find is never pinned on other words.
+  if (question.id.startsWith("extra-")) return undefined;
   const items = brief.items.filter(({ id }) => question.itemIds.includes(id));
   if (/\.reference$/.test(question.id)) {
     const taste = tasteFor(brief, question);
