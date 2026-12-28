@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent } from "react";
 import type { Brief, Question } from "../engine/types";
 import { replyChecks, type ReplyCheck } from "../assist/index";
 import { briefText, checklistText, unsupportedFacts } from "../reply";
@@ -11,10 +11,10 @@ import { know as knowCopy, notices, reply as copy, result } from "./copy";
 export type Doc = "Brief" | "Checklist";
 const docNames = { Brief: copy.brief, Checklist: copy.checklist } as const;
 
-export function Reply({ state, brief, composed, stale, active, onSelect, doc, onDoc, dispatch, focus, onFollowUp, itemsFor, hot, onHot, unmentioned, onUndo }: {
+export function Reply({ state, brief, composed, stale, active, onSelect, doc, onDoc, dispatch, focus, onFollowUp, hot, onHot, unmentioned, onUndo }: {
   state: State; brief: Brief; composed: ReturnType<typeof composedReply>; stale: boolean; active: string;
   onSelect: (id: string) => void; doc: Doc | null; onDoc: (doc: Doc | null) => void; dispatch: (action: Action) => void;
-  focus: (id: string) => void; onFollowUp: (text: string) => void; itemsFor: (question: Question) => ReactNode;
+  focus: (id: string) => void; onFollowUp: (text: string) => void;
   hot: number | null; onHot: (question: number | null) => void; unmentioned: boolean[]; onUndo: () => void;
 }) {
   const [going, setGoing] = useState("");
@@ -102,7 +102,7 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
     setCopy(null);
     setKnow("");
     setAdding(false);
-    if (!next) focus("docs");
+    focus("doc-" + (next ?? "Reply"));
   }
   function addPoint(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -185,18 +185,16 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
         {decision && know !== id && <Button className="txt" onClick={() => unsure(id)}>{knowCopy.unsure}</Button>}
         <Button className="leave" aria-label={copy.leave} title={copy.leave} onClick={() => leave(id)}>×</Button>
       </div>
-      {decision && know === id && <Know key={id} question={decision} dispatch={answer} onClose={() => close(id)} onUnsure={() => unsure(id)}>{itemsFor(decision)}</Know>}
+      {decision && know === id && <Know key={id} question={decision} dispatch={answer} onClose={() => close(id)} onUnsure={() => unsure(id)}></Know>}
     </div>;
   }
 
   return <section className="reply" aria-label={copy.label}>
     {notice && <div className="noted"><p className="notice" role="status">{notice}</p>
       {notice === notices.leftOut && <Button className="txt" onClick={onUndo}>{copy.putBack}</Button>}</div>}
-    {doc && <>
-      <h2 id="doc-title" tabIndex={-1}>{docNames[doc]}</h2>
-      <div className="docs" role="group" aria-label={copy.docsLabel}>{(["Brief", "Checklist"] as const).map((item) =>
-        <Button key={item} className="txt" aria-pressed={doc === item} onClick={() => open(item)}>{docNames[item]}</Button>)}</div>
-    </>}
+    <div className="docs" role="group" aria-label={copy.docsLabel}>{([null, "Brief", "Checklist"] as const).map((item) =>
+      <Button key={item ?? "Reply"} id={"doc-" + (item ?? "Reply")} className="txt" aria-pressed={doc === item} onClick={() => open(item)}>
+        {item ? docNames[item] : copy.replyTab}</Button>)}</div>
     <div className={doc ? "sheet" : "letter"}>
       {!doc && <span className="unsent">{copy.unsent}</span>}
       {textarea ? <textarea ref={field} aria-label={doc ? docNames[doc] : copy.editor} rows={12}
@@ -256,7 +254,7 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
         <p>{line.text}</p>
         <Button className="txt" id={"know-button-" + line.id} aria-label={copy.know + ": " + line.text} aria-expanded={know === line.id}
           onClick={() => { onSelect(line.id); setKnow(know === line.id ? "" : line.id); }}>{copy.know}</Button>
-        {know === line.id && <Know question={line.question!} dispatch={answer} onClose={() => close(line.id)} onUnsure={() => unsure(line.id)}>{itemsFor(line.question!)}</Know>}
+        {know === line.id && <Know question={line.question!} dispatch={answer} onClose={() => close(line.id)} onUnsure={() => unsure(line.id)}></Know>}
       </div>)}
     </div>}
     {!doc && sent && <form className="follow" onSubmit={follow}>

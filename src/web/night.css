@@ -18,24 +18,24 @@ main.result .result-top > div { justify-content: flex-end; }
 main.result .primary, main.result .primary:disabled { background: var(--w-cream); color: var(--w-night); }
 main.result .primary:hover:not(:disabled) { background: #fff; }
 main.result .txt { color: inherit; }
-main.result .see, main.result .unused summary { text-decoration-color: currentColor; }
+main.result .unused summary { text-decoration-color: currentColor; }
 main.result .error, main.result .warn p { color: var(--w-peach); }
 main.result .act { background: var(--w-night); border: 0; }
 main.result .rows > li, main.result .still-open > div { border: 0; }
 
 /* Cream surfaces keep the ink colours. */
-main.result .letter, main.result .sheet, main.result .know, main.result .brief[open], main.result textarea, main.result input, main.result .line, main.result .choice {
+main.result .letter, main.result .sheet, main.result .know, main.result .brief, main.result textarea, main.result input, main.result .line, main.result .choice {
   --ink: var(--w-ink); --soft: color-mix(in srgb, var(--w-ink) 72%, var(--w-cream)); --line: color-mix(in srgb, var(--w-ink) 16%, var(--w-cream));
   --wash: color-mix(in srgb, var(--w-ink) 5%, var(--w-cream)); color: var(--ink); background: var(--w-cream);
 }
 main.result .letter { padding-top: 40px; padding-bottom: 22px; border: 0; border-radius: 28px; }
 main.result .unsent { top: 14px; background: none; transform: none; }
-main.result .letter :focus-visible, main.result .know :focus-visible, main.result .brief[open] :focus-visible { outline-color: var(--w-ink); }
+main.result .letter :focus-visible, main.result .know :focus-visible, main.result .brief :focus-visible { outline-color: var(--w-ink); }
 main.result .letter .error, main.result .know .error { color: var(--warn); }
 main.result .q-text:hover, main.result .q.hot .q-text { background: color-mix(in srgb, var(--q) 6%, var(--w-cream)); }
 main.result .q.on .q-text { background: color-mix(in srgb, var(--q) 12%, var(--w-cream)); }
 main.result .tag b { background: var(--w-cream); }
-main.result .know, main.result .brief[open] { padding: 10px 16px 14px; border-radius: 18px; }
+main.result .know, main.result .brief { padding: 10px 16px 14px; border-radius: 18px; }
 main.result .choice[aria-pressed="true"] { background: var(--w-ink); color: var(--w-cream); }
 main.result .letter textarea { background: none; }
 main.result .leave:hover { background: var(--line); color: var(--ink); }

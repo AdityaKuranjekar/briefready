@@ -63,7 +63,6 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
 }) {
   const [picked, setPicked] = useState("");
   const [full, setFull] = useState(false);
-  const [shown, setShown] = useState(false);
   const [hot, setHot] = useState<number | null>(null);
   const [quoted, setQuoted] = useState("");
   const [doc, setDoc] = useState<Doc | null>(null);
@@ -77,9 +76,10 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
   const marks = marksFor(brief, composed.questions);
   const activeAt = composed.questions.findIndex(({ id }) => id === active?.id);
   const unmentioned = composed.questions.map((line) => line.question !== undefined && !phraseFor(brief, line));
-  const asked = new Set(composed.questions.flatMap(({ question }) => question?.itemIds ?? []));
   const clear = brief.items.filter((item) => item.place !== "waiting" || displayLabel(item) === "confirmed");
-  const open = brief.items.filter((item) => !clear.includes(item) && !asked.has(item.id));
+  const unclear = brief.items.filter((item) => !clear.includes(item) && displayLabel(item) !== "missing");
+  const missing = brief.items.filter((item) => !clear.includes(item) && !unclear.includes(item));
+  const open = [...unclear, ...missing];
   const pull = draft.reply === null && !added.has("both") ? contradictions(brief.source)[0] : undefined;
   const count = composed.questions.length;
   const heading = count ? copy.heading(count) : left.size && open.length ? copy.asksNothing(open.length) : copy.nothingLeft;
@@ -102,7 +102,6 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
     const item = mark.items[0];
     if (!item) return;
     setQuoted(item);
-    setShown(true);
     focus("item-" + item);
   }
   function change(action: Action) {
@@ -165,15 +164,12 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
             focus("question-both");
           }}>{copy.addQuestion}</Button>
         </div>}
-        <details className="brief" open={shown}>
-          <summary onClick={(event) => { event.preventDefault(); setShown(!shown); }}><span className="see">{copy.fullBrief}</span></summary>
+        <section className="brief" aria-labelledby="brief-title">
+          <h2 id="brief-title">{copy.fullBrief}</h2>
           {list(copy.clearCount(clear.length), copy.clearList, clear)}
-          {list(copy.openCount(open.length), copy.openList, open)}
-          <Button className="txt" id="docs" aria-pressed={doc !== null} onClick={() => {
-            setDoc("Brief");
-            focus("doc-title");
-          }}>{copy.docs}</Button>
-        </details>
+          {list(copy.unclearCount(unclear.length), copy.unclearList, unclear)}
+          {list(copy.missingCount(missing.length), copy.missingList, missing)}
+        </section>
         <div className="foot">
           {brief.rejected.length > 0 && <details className="unused">
             <summary>{copy.notUsed(brief.rejected.length)}</summary>
@@ -189,10 +185,8 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
     </div>
     <div className="answer">
       <Reply state={state} brief={brief} composed={composed} stale={replyNeedsReview(state)} active={active?.id ?? ""} onSelect={pick}
-        doc={doc} onDoc={(next) => { setDoc(next); if (!next) setShown(true); }} dispatch={change} hot={hot} onHot={setHot}
-        unmentioned={unmentioned} onUndo={onUndo} focus={focus} onFollowUp={onFollowUp} itemsFor={(question) =>
-          <ul className="rows" aria-label={copy.thisPoint}>{brief.items.filter((item) =>
-            question.itemIds.includes(item.id) && !clear.includes(item)).map(row)}</ul>} />
+        doc={doc} onDoc={setDoc} dispatch={change} hot={hot} onHot={setHot}
+        unmentioned={unmentioned} onUndo={onUndo} focus={focus} onFollowUp={onFollowUp} />
     </div>
   </main>;
 }

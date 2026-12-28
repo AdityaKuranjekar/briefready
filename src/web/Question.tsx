@@ -1,13 +1,13 @@
 import { useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent } from "react";
 import type { Question } from "../engine/types";
 import { Button } from "./Buttons";
 import type { Action } from "./state";
 import { know as copy } from "./copy";
 
 /** Opens under a question when the user already knows the answer, or has an idea to offer. */
-export function Know({ question, dispatch, onClose, onUnsure, children }: {
-  question: Question; dispatch: (action: Action) => void; onClose: () => void; onUnsure: () => void; children?: ReactNode;
+export function Know({ question, dispatch, onClose, onUnsure }: {
+  question: Question; dispatch: (action: Action) => void; onClose: () => void; onUnsure: () => void;
 }) {
   const [picked, setPicked] = useState("");
   const [typed, setTyped] = useState("");
@@ -41,6 +41,5 @@ export function Know({ question, dispatch, onClose, onUnsure, children }: {
       </div>
     </form>
     {empty && <p className="error" role="alert">{question.options.length ? copy.pickOrType : copy.typeFirst}</p>}
-    {children}
   </div>;
 }

@@ -17,12 +17,12 @@ const editor = by("textbox", "Your reply, editable");
 const copy = by("button", "Copy reply");
 const orderRow = by("button", /^\d\. How should your customers order/);
 const knowThis = by("button", "I know this", reply);
-const docs = by("button", "Project brief and checklist");
+const docs = by("button", "Project brief");
 const addPoint = by("button", "Add a point");
 const know = by("group", "How should customers order?");
 const ordering = by("listitem", "Online orders");
 const changeOrdering = by("button", "Change Online orders");
-const fullBrief = by("DisclosureTriangle", "See the full brief");
+const draftBrief = by("region", "Draft brief");
 const clearPoints = by("list", "Confirmed points");
 const handReply = "Thanks! I'll send a quote after we confirm the details.";
 const draftKey = "briefready.draft.v1";
@@ -104,7 +104,6 @@ async function typeAnswer(page, value) {
 
 async function orderingIsClear(page) {
   await until(async () => !await page.exists(orderRow), "the ordering question to leave the reply");
-  if (!await page.exists(clearPoints)) await page.click(fullBrief);
   await page.locate(by("listitem", "Online orders", clearPoints));
 }
 
@@ -113,13 +112,12 @@ async function orderingIsOpen(page) {
 }
 
 async function openDocs(page) {
-  if (!await page.exists(docs)) await page.click(fullBrief);
   await page.click(docs);
 }
 
 async function addNamedPoint(page, name) {
   await openDocs(page);
-  await until(() => page.evaluate(() => document.activeElement?.id === "doc-title"), "the brief to open");
+  await until(() => page.evaluate(() => document.activeElement?.id === "doc-Brief"), "the brief to open");
   await page.click(addPoint);
   await page.type(name);
   await page.click(by("button", "Add it"));
@@ -146,7 +144,12 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
   const reducedMotion = (page, value) => page.send("Emulation.setEmulatedMedia",
     { features: [{ name: "prefers-reduced-motion", value: value ? "reduce" : "no-preference" }] });
 
+  // E2E_PART=1/2 runs every second scenario, so parts can run side by side. Without it, all of them run.
+  const [part, parts] = (process.env.E2E_PART ?? "1/1").split("/").map(Number);
+  assert.ok(part >= 1 && part <= parts, "E2E_PART looks like 1/2");
+  let turn = 0;
   async function scenario(name, run, { motion = false } = {}) {
+    if (turn++ % parts !== part - 1) return;
     await suite.test(name, { timeout: 14_000 }, () => withPage(chrome, origin, async (page) => {
       await reducedMotion(page, !motion);
       await run(page);
@@ -375,7 +378,10 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     assert.deepEqual(page.apiRequests().map(({ result }) => result), [404]);
     await orderingIsOpen(page);
     await page.locate(by("heading", /^Ask (this one thing|these \w+ things) before you send a price\.$/));
-    await page.locate(fullBrief);
+    // The brief is on the page at once, with the three kinds of point kept apart.
+    await expectText(page, draftBrief, "confirmed");
+    await page.locate(clearPoints);
+    await page.locate(by("list", "Unclear points"));
   });
 
   await scenario("a tapped answer settles ordering, then Undo returns the question", async (page) => {
@@ -432,7 +438,6 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     const field = by("textbox", "Include it only if…");
     await page.fill(field, "a simple order form only");
     await page.click(by("button", "Save", ordering));
-    await page.click(fullBrief);
     await expectText(page, by("listitem", "Online orders", clearPoints), "Included only if a simple order form only");
     assert.match(await copied(page), /a simple order form only/);
     await page.click(changeOrdering);
@@ -803,7 +808,6 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
       await openPanel(page);
       await page.click(changeOrdering);
       await page.click(by("button", "Rename", ordering));
-      await page.click(fullBrief);
       await addNamedPoint(page, "Allergen labels");
       await copied(page);
       const answered = await audit();
