@@ -530,15 +530,15 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     await page.key("ArrowRight");
     await until(() => page.evaluate(() => document.activeElement?.id === "doc-tab-Checklist"), "the checklist tab");
     await page.locate(by("heading", "Your deliverables checklist."));
-    await page.click(by("checkbox", /^Photos/));
+    await page.click(by("checkbox", /^Home page/));
     await page.click(by("button", "Copy checklist"));
     await expectNotice(page, "Checklist copied.");
-    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /\[x\] Photos/);
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /\[x\] Home page/);
     await page.reload();
     await page.click(by("tab", "Checklist"));
-    assert.equal(await page.inspect(by("checkbox", /^Photos/), function () { return this.checked; }), true);
+    assert.equal(await page.inspect(by("checkbox", /^Home page/), function () { return this.checked; }), true);
     await page.click(by("button", "Edit"));
-    assert.match(await page.value(by("textbox", "Checklist")), /\[x\] Photos/);
+    assert.match(await page.value(by("textbox", "Checklist")), /\[x\] Home page/);
   });
 
   await scenario("a hand-edited reply with a price the client never wrote is flagged", async (page) => {
