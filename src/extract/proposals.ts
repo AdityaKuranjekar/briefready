@@ -1,5 +1,5 @@
 /** Everything a model says besides its points. AI proposes, this file decides what is kept. */
-import { questionTopics } from "../engine/topics";
+import { aboutAnother, questionTopics } from "../engine/topics";
 import { DECISIONS } from "../engine/decisions";
 import { isHinglish } from "../engine/language";
 import { locateAll, locateQuote } from "../engine/quote";
@@ -71,8 +71,8 @@ export function honestQuestion(question: string, message: string, decisionId?: s
     if (facts.test(lower)) return false;
     // A capital we cannot account for is treated as a name.
     return !/^\p{Lu}/u.test(word) || word === "I" || ours.has(lower) || channelsAndFiles.test(word) || index === 0 && openers.has(lower);
-  }) && (!decisionId || Boolean(questionTopics[decisionId]?.test(question)) &&
-    (decisionId === "budget.range" || !/\b(?:budget|price|cost|charge|paisa)\b/iu.test(question)) &&
+  }) && (!decisionId || Boolean(questionTopics[decisionId]?.test(question)) && !aboutAnother(decisionId, question) &&
+    (decisionId === "budget.range" || decisionId === "upkeep.who" || !/\b(?:budget|price|cost|charge|paisa)\b/iu.test(question)) &&
     (decisionId === "deadline.date" || !/\b(?:deadline|what date|kab tak)\b/iu.test(question)));
 }
 

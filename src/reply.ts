@@ -1,6 +1,7 @@
 import { isHinglish } from "./engine/language";
-import { readBack } from "./engine/readback";
+import { clientBrings, readBack } from "./engine/readback";
 import { sentences } from "./engine/support";
+import { outOfScope, pageNames } from "./engine/titles";
 import type { Brief, Item, Label } from "./engine/types";
 import { workMentions } from "./engine/work";
 
@@ -27,6 +28,7 @@ const inReply: Record<string, string> = {
   "Message on WhatsApp": "a message on WhatsApp", "Order form": "an order form", "Cart with online payment": "a cart with online payment",
   "I will send them": "you will send them", "Please make them": "I will make them",
   "Yes, I will send it": "you will send it", "No, please design one": "I will design it",
+  "I will update it": "you will update it", "You look after it for a monthly fee": "I will look after it for a monthly fee",
   "I confirm each one": "you confirm each one", "I do": "you decide", "I decide with others": "you decide with others",
 };
 
@@ -68,11 +70,12 @@ function wantedDate(brief: Brief): string | undefined {
   return date + reason.replace(/\b(?:our|my)\b/i, "your");
 }
 
+const hurryWord = /^(?:asap|quickly|soon|urgent(?:ly)?|jaldi)$/i;
 const oneWordStyle = /^(?:modern|simple|clean|professional|minimal|sleek|elegant|basic)$/i;
 
 /** "Modern" alone is not a readable heading. */
 export function rowTitle({ title, type }: Item): string {
-  if (type === "deadline") return title.replace(/^Finish\b/, "Wants it");
+  if (type === "deadline") return hurryWord.test(title) ? "Timing: “" + title.toLowerCase() + "”" : title.replace(/^Finish\b/, "Wants it");
   return type === "style" && oneWordStyle.test(title) ? title + " look" : title;
 }
 
@@ -113,6 +116,10 @@ function summaryStands(brief: Brief): boolean {
     workMentions(brief.summary!).every(({ type, subject }) => subject || types.has(type));
 }
 
+/** We never offer a date or an amount for them, not even as the freelancer's guess. */
+const neverGuessed = new Set(["deadline.date", "budget.range"]);
+const guessesTerms = /[₹$€£]|\b(?:rs|inr|rupees|today|tomorrow|week(?:end)?|month|jan|feb|mar(?:ch)?|apr(?:il)?|may \d|june?|july?|aug|sept?|oct|nov|dec)\b|\b\d+\s*(?:days?|k)\b/i;
+
 function renderReply(brief: Brief, format: Format): string {
   // Not a client request: there is nothing to reply to.
   if (brief.reading && brief.reading.kind !== "request") return "";
@@ -151,7 +158,8 @@ function renderReply(brief: Brief, format: Format): string {
   if (questions.length) {
     lines.push("", frame.ask);
     questions.forEach((question, index) => {
-      const mine = brief.suggestions?.[question.id];
+      const guess = brief.suggestions?.[question.id];
+      const mine = guess && !neverGuessed.has(question.id) && !guessesTerms.test(guess) ? guess : undefined;
       lines.push((index + 1) + ". " + text(question.ask) + (mine ? " " + frame.mine(text((inReply[mine] ?? mine).replace(/[.\s]+$/, ""))) : ""));
     });
   }
@@ -168,19 +176,87 @@ export function displayLabel(item: Item): Label {
   return item.label;
 }
 
+/** What is still to be agreed, short enough to sit beside a line of work. */
+const openPoint: Record<string, string> = {
+  "pages.list": "which pages", "ordering.how": "how customers order", "payments.how": "how people pay", "booking.how": "how bookings are confirmed",
+  "form.fields": "what the form asks", "social.count": "how many posts and where", "social.captions": "who writes captions",
+  "video.footage": "who supplies footage", "video.channel": "where it is shown", "video.length": "how many and how long",
+  "logo.exists": "whether a logo exists", "logo.use": "where it is used", "logo.deliverables": "which files", "logo.reference": "examples they like",
+  "hosting.who": "domain and hosting", "app.platform": "Android, iPhone or web", "app.features": "what people can do in it",
+  "writing.topics": "which topics", "writing.length": "how many and how long", "writing.reviewer": "who checks facts",
+  "photo.count": "how many subjects", "photo.location": "where to shoot", "photo.use": "how photos are used",
+  "document.count": "how many slides or pages", "document.content": "who supplies content", "document.use": "how it is used",
+  "translation.scope": "which pages or files", "translation.languages": "which languages", "translation.reviewer": "who checks it",
+  "other.done": "what finished looks like",
+};
+
+/** These shape the work or the deal. None of them is a thing to hand over. */
+const notWork = new Set(["style", "deadline", "approval", "budget"]);
+
+/** The client brings it, so it is not on the builder's list. */
+const fromClient = (item: Item) => item.type === "content" &&
+  (/ from the client$/i.test(item.title) || Boolean(item.answers?.some(({ text }) => text === "I will send them")));
+const theyUpdate = (item: Item) => item.type === "upkeep" &&
+  Boolean(item.answers?.some(({ text }) => /^(?:I|we)\b/i.test(text)) || item.evidence.some(({ quote }) => /\b(?:we|I)(?:['’]ll| will)\b/i.test(quote)));
+
+function deliverables(brief: Brief, text: Text) {
+  const work: string[] = [], theirs: string[] = [], pending: string[] = [], dates: string[] = [];
+  for (const item of brief.items) {
+    if (item.type === "budget") continue;
+    // A date the client wants is not work to tick off, and nobody has agreed to it yet.
+    if (item.type === "deadline" && item.label === "confirmed" && /^Finish\b/.test(item.title)) {
+      dates.push(text(item.title.replace(/^Finish\b/, "Client wants it")));
+      continue;
+    }
+    const done = included(item, text);
+    if (item.type === "deadline" && done !== undefined) dates.push(done);
+    else if (done === undefined) {
+      // Who writes the text, or looks after the site later, is a question before it is work.
+      if (notWork.has(item.type) || item.type === "content" || item.type === "upkeep") pending.push(text(rowTitle(item)));
+      else {
+        const points = item.openDecisions.map((id) => openPoint[id]).filter(Boolean);
+        work.push(text(rowTitle(item)) + " (to be confirmed: " + (points.join("; ") || "whether it is wanted") + ")");
+      }
+    } else if (item.place === "clear" && (fromClient(item) || theyUpdate(item))) {
+      theirs.push(fromClient(item) ? text(/ from the client$/i.test(item.title) ? item.title : item.title + " from the client")
+        : text(item.title + ", done by the client"));
+    } else if (!notWork.has(item.type) || item.origin === "user" || item.place === "clear-if") {
+      // Each page is a thing to deliver, so each gets its own line.
+      const pages = item.type === "pages" && item.place === "clear" && item.origin === "client" && !item.answers?.length && !("renamed" in item && item.renamed)
+        ? pageNames(brief.source, item.evidence) : [];
+      work.push(...(pages.length ? pages.map((name) => text(name) + " page") : [done]));
+    }
+  }
+  if (!brief.items.some(({ type }) => type === "logo") && clientBrings(brief.source).send.some((what) => /^logo$/i.test(what))) theirs.push("Logo");
+  return { work, theirs, pending, dates, refused: outOfScope(brief.source).map((quote) => "“" + text(quote) + "”") };
+}
+
 function renderBrief(brief: Brief, format: Format): string {
   const text = format === "markdown" ? markdown : plain;
-  const questions = new Map([...brief.questions, ...brief.laterQuestions].map((q) => [q.id, q.question]));
+  const open = [...brief.questions, ...brief.laterQuestions];
+  const questions = new Map(open.map((q) => [q.id, q.question]));
   const sections: string[] = [];
+  const add = (title: string, lines: string[]) => sections.push([section(title, format), ...lines].join("\n"));
+  // The copied brief goes to someone who has not seen the message, so it opens with their words.
+  const request = brief.source.trim();
+  if (request) {
+    add("Original request", [format === "markdown" ? request.split(/\r?\n/).map((line) => "> " + (line.trim() ? markdown(line) : "")).join("\n") : request]);
+  }
+  const { work, theirs, refused } = deliverables(brief, text);
+  if (work.length || theirs.length) add("Deliverables", [...work, ...theirs.map((entry) => "From the client: " + entry.replace(/ from the client$/i, ""))].map((entry) => "- " + entry));
+  if (refused.length) add("Out of scope", refused.map((entry) => "- " + entry));
   for (const label of ["confirmed", "unclear", "missing"] as const) {
-    const lines = [section(groupNames[label], format)];
+    const lines: string[] = [];
     const items = brief.items.filter((item) => displayLabel(item) === label);
-    if (!items.length) lines.push("None.");
+    if (!items.length) lines.push(label === "confirmed" ? "Nothing is confirmed yet." : "None.");
     for (const item of items) {
       const origin = item.origin === "user" ? " (Added by you)" : "";
       lines.push("- " + text(item.type === "deadline" ? item.title.replace(/^Finish\b/, "Client wants it") : item.title) + origin);
       if (!item.evidence.length) lines.push("  - No client quote.");
       for (const span of item.evidence) lines.push("  - “" + text(span.quote) + "”");
+      if (item.type === "deadline" && label === "confirmed") {
+        for (const word of item.vagueWords) lines.push("  - Vague word: “" + text(word.quote) + "”. The date is what counts.");
+      }
       for (const answer of item.answers ?? []) lines.push("  - Client's answer: " + text(answer.text));
       const condition = conditionFor(item);
       if (condition) lines.push("  - Your condition: " + text(condition));
@@ -190,37 +266,21 @@ function renderBrief(brief: Brief, format: Format): string {
         if (mine) lines.push("  - Your suggestion, not agreed yet: " + text(mine));
       }
     }
-    sections.push(lines.join("\n"));
+    add(groupNames[label], lines);
   }
+  // Who approves does not change the price, so the client is not asked before one.
+  const ask = open.filter(({ id }) => id !== "approval.who");
+  if (ask.length) add("Questions for the client", ask.map((question, at) => (at + 1) + ". " + text(question.ask)));
   return sections.join("\n\n");
 }
 
 function renderChecklist(brief: Brief, format: Format): string {
   const text = format === "markdown" ? markdown : plain;
-  const lines: string[] = [];
-  const pending: string[] = [];
-  const dates: string[] = [];
-  for (const item of brief.items) {
-    if (item.type === "budget") continue;
-    // A date the client wants is not work to tick off, and nobody has agreed to it yet.
-    if (item.type === "deadline" && item.label === "confirmed" && /^Finish\b/.test(item.title)) {
-      dates.push("- " + text(item.title.replace(/^Finish\b/, "Client wants it")));
-      continue;
-    }
-    const work = included(item, text);
-    if (item.type === "deadline" && work !== undefined) dates.push("- " + work);
-    else if (work === undefined) pending.push("- " + text(item.title));
-    else lines.push((format === "markdown" ? "- [ ] " : "[ ] ") + work);
-  }
-  if (pending.length) {
-    if (lines.length) lines.push("");
-    lines.push(section("Not started until answered", format), ...pending);
-  }
-  if (dates.length) {
-    if (lines.length) lines.push("");
-    lines.push(section("Date, to agree with the price", format), ...dates);
-  }
-  return lines.join("\n");
+  const { work, theirs, pending, dates, refused } = deliverables(brief, text);
+  const box = format === "markdown" ? "- [ ] " : "[ ] ";
+  const list = (title: string, entries: string[]) => entries.length ? [section(title, format), ...entries.map((entry) => "- " + entry)].join("\n") : "";
+  return [work.map((entry) => box + entry).join("\n"), list("From the client", theirs.map((entry) => entry.replace(/ from the client$/i, ""))), list("To be confirmed", pending), list("Date, to agree with the price", dates), list("Out of scope", refused)]
+    .filter(Boolean).join("\n\n");
 }
 
 export const replyText = (brief: Brief): string => renderReply(brief, "plain");

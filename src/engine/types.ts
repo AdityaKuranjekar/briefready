@@ -1,7 +1,7 @@
 /** Shared contract. An extractor (rules or a model) proposes points; only the engine sets labels. */
 export type Label = "confirmed" | "unclear" | "missing";
 export type Place = "clear" | "clear-if" | "waiting";
-export type ItemType = "pages" | "ordering" | "payments" | "booking" | "form" | "content" | "style" | "logo" | "deadline" | "budget" | "approval" | "hosting" | "app" | "video" | "social" | "writing" | "photo" | "document" | "translation" | "other";
+export type ItemType = "pages" | "ordering" | "payments" | "booking" | "form" | "content" | "style" | "logo" | "deadline" | "budget" | "approval" | "hosting" | "upkeep" | "app" | "video" | "social" | "writing" | "photo" | "document" | "translation" | "other";
 
 /** Offsets are UTF-16 indexes into the original request. `quote` equals source.slice(start, end). */
 export interface Span { start: number; end: number; quote: string }

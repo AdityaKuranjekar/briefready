@@ -2,6 +2,7 @@
 import { isHinglish } from "./language";
 import { checkSupport, clientDoesIt } from "./support";
 import type { Brief, Item, ItemType, Span } from "./types";
+import { timingClash } from "./titles";
 import { workMentions } from "./work";
 
 /** Words that ask for the thing but are not part of its name. */
@@ -10,7 +11,7 @@ const determiner = /^(?:a|an|the|your|some|any|more|\d+|one|two|three|four|five|
 const countable = /\b(?:web\s?site|site|page|one[- ]pager|pamphlet|business card|brochure|logo|video|reel|film|app|poster|flyer|brochure|banner|deck|presentation|report|document|manual|handbook|calculator|dashboard|chat ?bot|form)$/iu;
 const common = /^(?:a|an|the|some|home|about|menu|contact|services|products|gallery|website|site|page|pages|landing|logo|video|videos|reel|reels|post|posts|app|poster|flyer|brochure|banner|photo|photos|product|short|online|orders?|bookings?|appointment|payments?|need|same|as|last|time|one|two|three|four|five|six|around|about|company|pitch|deck|blog|annual|report|bold|modern|simple)$/iu;
 const features = new Set<ItemType>(["ordering", "payments", "booking", "form", "hosting"]);
-const notNamed = new Set<ItemType>(["budget", "approval", "deadline", "style"]);
+const notNamed = new Set<ItemType>(["budget", "approval", "deadline", "style", "upkeep"]);
 const pageName = /\b(?:home|about(?: us)?|menu|contact(?: us)?|services|products|portfolio|gallery|faq|pricing|testimonials|blog)\b/giu;
 const sameWork = /\b(?:same as (?:last time|before|earlier)|like the old one)\b/iu;
 
@@ -97,7 +98,7 @@ function mentionsIn(source: string, item: Item): Span[] {
 /** A title the user typed or changed wins over the message. */
 function fromMessage(source: string, title: string): boolean {
   const said = source.toLowerCase();
-  return (title.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).every((word) => said.includes(word) || /^(?:from|client|create|the)$/u.test(word));
+  return (title.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).every((word) => said.includes(word.replace(/(?:ings?|s)$/u, "")) || /^(?:from|client|create|the|and|pages)$/u.test(word));
 }
 
 function sitePhrase(source: string, item: Item): Phrase | undefined {
@@ -183,7 +184,7 @@ export function clientBrings(source: string): Brings {
   return last.brings;
 }
 
-const openWord = /\b(something\s+)?(modern|simple|clean|professional|minimal(?:ist)?|sleek|stylish|elegant|beautiful|premium|bold|catchy|colou?rful|playful|vibrant|nice|user-friendly|aesthetic|sundar|quickly|soon|asap|urgent(?:ly)?|jaldi|affordable)\b/giu;
+const openWord = /\b(something\s+)?(modern|simple|clean|professional|minimal(?:ist)?|sleek|stylish|elegant|beautiful|premium|classy|bold|catchy|colou?rful|playful|vibrant|nice|user-friendly|aesthetic|sundar|quickly|soon|asap|urgent(?:ly)?|jaldi|affordable)\b/giu;
 const speed = /^(?:quickly|soon|asap|urgent(?:ly)?|jaldi)$/iu;
 
 interface Words { main: string[]; extras: string[]; used: Phrase[] }
@@ -226,6 +227,7 @@ function openWords(source: string, main: string[], used: Phrase[], dated: Span[]
     if (used.some((phrase) => at >= phrase.start && at < phrase.end) || [...look, ...hurry, ...something].includes(word) ||
         checkSupport(source, { start: at, end: at + word.length, quote: m[2]! }) !== "ok") continue;
     // "The weeks went by quickly" is chatter. A hurry word counts when it was read as their timing.
+    if (speed.test(word) && timingClash(source)) continue;
     if (speed.test(word) && !dated.some((span) => at >= span.start && at < span.end)) continue;
     // "A logo for my gym, bold" reads best as "a bold logo".
     const beside = used.findIndex((phrase) => phrase.end > 0 && /^\s*,\s*$/u.test(source.slice(phrase.end, at)) &&
@@ -244,6 +246,10 @@ function openWords(source: string, main: string[], used: Phrase[], dated: Span[]
 
 const quoted = (words: string[], and = "and") => listOf(words.map((word) => "“" + word + "”"), and);
 
+/** Left-over verbs, fillers or a dangling "ka" mean the words were cut out of a sentence, not taken as a name. */
+const fragment = /\b(?:hum|denge|dunga|dungi|hai|hain|tha|budget|chah\w*|bhej\w*|nahi|bhai|yaar|arre|jo|wo|woh|kal|kar do)\b|\s(?:ka|ki|ke|se|pe|par|aur|ko|liye)$/iu;
+const sizeOnly = /^\d+\s+pages?(?:\s+(?:ka|ki|ke))?$/iu;
+
 /** The Hinglish version keeps the client's own noun phrase and only turns it around. */
 function hinglishPhrase(source: string, span: Span): string {
   const before = source.slice(0, span.start).match(/[^.!?;,\n]*$/u)![0];
@@ -255,6 +261,8 @@ function hinglishPhrase(source: string, span: Span): string {
   const purpose = /\b((?:apne|apni|apna|mere|meri|mera|hamare|hamari|hamara|humare|humari|humara)\s+(?:[\p{L}-]+\s+){0,2}?[\p{L}-]+|[\p{L}-]+)\s+ke\s+liye\b/iu.exec(text);
   if (purpose) text = (purpose[0] + " " + text.replace(purpose[0], "")).replace(/\s+/gu, " ").trim();
   // "Aapko apne salon ke liye", not "aapko aapke salon".
+  // "Bhai website" is "website", said to a friend.
+  text = text.replace(/\b(?:bhai|yaar|arre|sir)\b\s*/giu, "").trim();
   return text.replace(/\b(?:hamare|humare|mere)\b/giu, "apne").replace(/\b(?:hamari|humari|meri)\b/giu, "apni")
     .replace(/\b(?:hamara|humara|mera)\b/giu, "apna").replace(/\b(?:Logo|Website|Video|Poster|Banner|Online|App)\b/gu, (word) => word.toLowerCase());
 }
@@ -266,7 +274,9 @@ export function readBack(brief: Brief, superseded: ReadonlySet<string>, date: Da
   const source = brief.source;
   const brings = clientBrings(source);
   const words = named(brief, superseded);
-  const { main, extras, used } = words;
+  const { main, used } = words;
+  // "plus order" is half a thought.
+  const extras = words.extras.map((extra) => /^(?:an? )?orders?$/iu.test(extra) ? "online ordering" : extra);
   const open = openWords(source, main, used, brief.items.filter(({ type }) => type === "deadline").flatMap(({ evidence }) => evidence));
   const answered = (id: string, text: string) => brief.items.some((item) => item.answers?.some((a) => a.decisionId === id && a.text === text));
   const send = [...new Set(brings.send)];
@@ -274,7 +284,11 @@ export function readBack(brief: Brief, superseded: ReadonlySet<string>, date: Da
 
   if (isHinglish(source)) {
     const needs = brief.items.filter((item) => !notNamed.has(item.type) && item.type !== "content" && item.label !== "missing" && !superseded.has(item.id));
-    const things = [...new Set(needs.flatMap((item) => mentionsIn(source, item).map((span) => hinglishPhrase(source, span))).filter(Boolean))];
+    const named = [...new Set(needs.flatMap((item) => mentionsIn(source, item).map((span) => hinglishPhrase(source, span))).filter(Boolean))]
+      .filter((phrase) => !sizeOnly.test(phrase));
+    // A summary with a raw piece of their sentence in it is worse than none.
+    if (named.some((phrase) => fragment.test(phrase) || phrase.split(/\s+/u).length > 8)) return "";
+    const things = named;
     const day = date.wanted?.replace(/^(?:by|on)\s+/iu, "");
     const when = [day && (/^before\s/iu.test(day) ? day.replace(/^before\s+/iu, "") + " se pehle" : day + " tak"), open.hurry.length && quoted(open.hurry, "aur")];
     const parts = [things.length ? ["aapko", listOf(things, "aur"), ...when.filter(Boolean), "chahiye"].join(" ") : ""];

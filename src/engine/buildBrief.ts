@@ -6,6 +6,7 @@ import { hinglishParts, hinglishQuestions, isHinglish, soundsHinglish } from "./
 import { locateAll } from "./quote";
 import { clientBrings } from "./readback";
 import { unanswered } from "./slots";
+import { pageNames, readableTitle, statedPages, timingClash, withoutRepeats } from "./titles";
 import { questionTopics } from "./topics";
 import { checkSupport, clientDoesIt, overlaps, sentences } from "./support";
 import type { Brief, ExtractedPoint, Item, ItemType, Question, ReadingDetails, RejectedPoint, Span } from "./types";
@@ -14,9 +15,9 @@ import { deadlinePressure, isSubjectPoint, relativeDeadline, requestedWork, work
 const vague = ["modern", "simple", "clean", "asap", "quickly", "soon", "reasonable", "nice", "professional",
   "minimal", "minimalist", "sleek", "stylish", "elegant", "beautiful", "fast", "urgent", "affordable", "good",
   "basic", "user-friendly", "high quality", "as soon as possible", "within budget", "at the earliest",
-  "short", "long", "premium", "aesthetic", "jaldi", "sundar", "achha", "accha", "thoda", "kuch", "someone", "somewhere", "anywhere"];
+  "short", "long", "premium", "aesthetic", "classy", "jaldi", "sundar", "achha", "accha", "thoda", "kuch", "someone", "somewhere", "anywhere"];
 const filler = new Set("a an the and or it is be to of for in on with so as very really quite more just some something stuff things bit looking we i you they our my your want need needs should can could would please make build design do get done look looks keep prefer feel deliver finish style layout website web site page pages app project budget deadline price cost possible by time over relatively".split(" "));
-const missingTitles: Partial<Record<ItemType, string>> = { content: "Content", deadline: "Deadline", approval: "Approval" };
+const missingTitles: Partial<Record<ItemType, string>> = { content: "Content", deadline: "Deadline", approval: "Approval", upkeep: "Updates after launch" };
 const vagueDetail = /\b(?:short|long|nice|good|simple|premium|clean|modern|something|some|a few|somewhere|anywhere|wherever|someone|whatever|kuch|thoda|baad mein)\b/iu;
 
 function uniqueSpans(spans: Span[]): Span[] {
@@ -288,6 +289,33 @@ function decisionIds(type: ItemType): string[] {
   return decisionsFor(type).map(({ id }) => id);
 }
 
+/** A date settles when. A hurry word beside it stays in sight, but it is not a second deadline. */
+function settleTiming(source: string, items: Item[]): void {
+  const hurried = /^(?:asap|as soon as possible|urgent(?:ly)?|quickly|soon|jaldi|turant)\W*$/iu;
+  const dated = items.filter((item) => item.type === "deadline" && item.label === "confirmed" && !item.openDecisions.length);
+  if (dated.length === 1) {
+    const [date] = dated as [Item];
+    for (const item of [...items]) {
+      if (item.type !== "deadline" || item === date || item.reason !== "The client used only vague words to describe this request." ||
+          !item.evidence.every(({ quote }) => hurried.test(quote))) continue;
+      date.evidence = [...date.evidence, ...item.evidence];
+      date.vagueWords = [...date.vagueWords, ...item.vagueWords];
+      items.splice(items.indexOf(item), 1);
+    }
+    return;
+  }
+  const clash = dated.length ? undefined : timingClash(source);
+  if (!clash) return;
+  for (const item of [...items]) {
+    if (item.type === "deadline" && !item.evidence.some(({ quote }) => /\d/u.test(quote))) items.splice(items.indexOf(item), 1);
+  }
+  items.push({
+    id: "client-timing", type: "deadline", title: `“${clash.hurry.quote}” or “${clash.calm.quote}”`, label: "unclear", place: "waiting",
+    origin: "client", evidence: [clash.hurry, clash.calm].sort((a, b) => a.start - b.start), vagueWords: [clash.hurry],
+    openDecisions: decisionIds("deadline"), reason: `The client gave different answers: “${clash.hurry.quote}” and “${clash.calm.quote}”.`,
+  });
+}
+
 function finalize(brief: Brief, inputItems: Item[]): Brief {
   const items = inputItems.map((item): Item => {
     if (item.condition) return { ...item, place: "clear-if", reason: "This item depends on your condition." };
@@ -306,14 +334,17 @@ function finalize(brief: Brief, inputItems: Item[]): Brief {
   const urgent = hasAssetsQuestion && deadlinePressure.test(brief.source);
   const dates = [...new Set(items.filter(({ type, openDecisions }) => type === "deadline" && openDecisions.includes("deadline.date"))
     .flatMap(({ evidence }) => evidence.map(({ quote }) => relativeDeadline.exec(quote)?.[0])).filter(Boolean))];
-  const dateQuestion = dates.length === 1 ? "You said “" + dates[0] + "”. Which date is that?" : undefined;
+  const dateQuestion = dates.length !== 1 ? undefined : isHinglish(brief.source) ? "Aapne “" + dates[0] + "” likha hai. Exact date kya hai?"
+    : "You said “" + dates[0] + "”. Which date is that?";
   const priority = ({ id, rework }: { id: string; rework: number }) => {
-    if (id === "deadline.date" && dateQuestion) return 3;
+    if (id === "deadline.date" && (dateQuestion || mixedTiming)) return 3;
     if (id === "deadline.date" && urgent) return 2.5;
     // The look is settled after the date, which changes what the job costs.
     if (id === "style.reference") return website ? 1.5 : 1;
     // Who says yes does not change the price.
     if (id === "approval.who") return 0.5;
+    // Upkeep is priced apart, month by month, so it never takes the place of a question about the build.
+    if (id === "upkeep.who") return 0.25;
     return rework;
   };
   const hindi = isHinglish(brief.source);
@@ -334,6 +365,14 @@ function finalize(brief: Brief, inputItems: Item[]): Brief {
   const twoDates = clashing.length > 1
     ? hindi ? "Aapne " + clashing.join(" aur ") + " dono likha hai. Kaunsi date pakki hai?"
       : "You mentioned " + clashing.join(" and ") + ". Which date should I plan for?" : undefined;
+  const rush = items.some(({ id }) => id === "client-timing") ? timingClash(brief.source) : undefined;
+  const mixedTiming = !rush ? undefined
+    : hindi ? `Aapne “${rush.hurry.quote}” aur “${rush.calm.quote}” dono likha hai. Koi date hai kya?`
+      : `You said “${rush.hurry.quote}” and also “${rush.calm.quote}”. Is there a date you need it by?`;
+  // They said how many pages and not which ones, so only the names are asked.
+  const count = statedPages(brief.source);
+  const whichPages = count.length !== 1 || pageNames(brief.source, [{ start: 0, end: brief.source.length, quote: brief.source }]).length ? undefined
+    : hindi ? `Aapne ${count[0]} pages likha hai. Unmein kya kya chahiye?` : `You mentioned ${count[0]} pages. Which ones do you want?`;
   const twoBudgets = !clash("budget").length ? undefined
     : hindi ? "Budget ke do amount aaye hain. Kaunsa maan kar chaloon?" : "You mentioned two budgets. Which one should I plan for?";
   const repeatJob = items.some(({ type, title }) => type === "other" && /earlier work$/u.test(title));
@@ -350,8 +389,9 @@ function finalize(brief: Brief, inputItems: Item[]): Brief {
       item.questionParts?.[decision.id]?.includes(part) ?? part !== "run"));
     const narrower = needed && pending.some((item) => item.questionParts?.[decision.id])
       ? needed.map((part) => parts[part]).join(" ") : undefined;
-    const ask = decision.id === "deadline.date" ? dateQuestion ?? beforeEvent ?? twoDates
-      : decision.id === "budget.range" && twoBudgets ? twoBudgets : narrower;
+    const ask = decision.id === "deadline.date" ? mixedTiming ?? dateQuestion ?? beforeEvent ?? twoDates
+      : decision.id === "budget.range" && twoBudgets ? twoBudgets
+      : decision.id === "pages.list" && whichPages ? whichPages : narrower;
     // The model words only what the client reads. A date or an amount that clashes keeps our words.
     if (ask && ask !== narrower) fixed.add(decision.id);
     const proposed = fixed.has(decision.id) ? undefined : brief.questionWording?.find(({ decisionId }) => decisionId === decision.id)?.question;
@@ -371,7 +411,7 @@ function finalize(brief: Brief, inputItems: Item[]): Brief {
       ...(decision.id === "logo.reference" && !logo ? { question: "Which designs or brands do you like?", ask: "Are there any designs or brands you like? A name or a link is enough." } : {}),
       ...(ask ? { question: ask, ask } : {}),
       ...(fitted ? { ask: fitted } : {}),
-      ...(written && !fitted ? { ask: written } : {}),
+      ...(written && !fitted && !fixed.has(decision.id) ? { ask: written } : {}),
       ...(worded ? { ask: worded } : {}),
       options: [...decision.options],
       itemIds: pending.map(({ id }) => id),
@@ -563,7 +603,7 @@ function assemble(source: string, points: readonly ExtractedPoint[], details: Re
     return {
       id: `client-${index + 1}`, type, title: best.point.title,
       label: doubt ? "unclear" : "confirmed", place: "waiting", origin: "client",
-      evidence: uniqueSpans(group.flatMap(({ evidence }) => evidence)),
+      evidence: withoutRepeats(uniqueSpans(group.flatMap(({ evidence }) => evidence))),
       vagueWords: uniqueSpans(group.flatMap(({ vagueWords }) => vagueWords)),
       ...(Object.keys(questionParts).length ? { questionParts } : {}),
       openDecisions: decisionIds(type).filter((id) => {
@@ -585,6 +625,16 @@ function assemble(source: string, points: readonly ExtractedPoint[], details: Re
       item.openDecisions = decisionIds(type);
       item.reason = `The client gave different answers: ${stated.map(({ evidence }) => `“${evidence[0]!.quote}”`).join(" and ")}.`;
     }
+  }
+
+  settleTiming(source, items);
+  for (const item of items) {
+    // "5 pages" with four of them named: one page is still unknown, so the list is not settled.
+    const named = item.type === "pages" ? pageNames(source, item.evidence).length : 0;
+    if (named && statedPages(source).some((count) => count !== named) && !item.openDecisions.includes("pages.list")) {
+      item.openDecisions = decisionIds("pages");
+    }
+    item.title = readableTitle(item, source);
   }
 
   // A specified video or post count can be clear while its production details still need answers.
@@ -610,6 +660,13 @@ function assemble(source: string, points: readonly ExtractedPoint[], details: Re
       id: `missing-${type}`, type, title: missingTitles[type] ?? type,
       label: "missing", place: "waiting", origin: "client", evidence: [], vagueWords: [],
       openDecisions: decisionIds(type), reason: "The client request provides no evidence for this item.",
+    });
+  }
+  // Every website needs someone to keep it up to date, whether or not the client thought of it.
+  if (items.some(({ type }) => type === "pages") && !items.some(({ type }) => type === "upkeep")) {
+    items.push({
+      id: "missing-upkeep", type: "upkeep", title: missingTitles.upkeep!, label: "missing", place: "waiting", origin: "client",
+      evidence: [], vagueWords: [], openDecisions: decisionIds("upkeep"), reason: "The client request provides no evidence for this item.",
     });
   }
   return finalize({
@@ -672,6 +729,7 @@ const detailChoice: Record<string, RegExp> = {
   "photo.use": /\b(?:Instagram|Insta|website|app|online shop|product listings|catalogue|catalog|print|packaging|ads?)\b/iu,
   "document.count": /^[1-9]\d*$/u,
   "document.content": /^(?:me|us|you|hum|main|aap|the client)$/iu,
+  "upkeep.who": /^(?:(?:I|we) (?:will )?(?:update|maintain) it(?: ourselves| myself)?|you,? (?:for )?(?:₹|rs\.?|inr|\$)\s*\d[\d,]* (?:a|per) month)$/iu,
   "document.use": /^(?:live presentation|printing|email distribution|internal use|classroom|board meeting)$/iu,
   "translation.languages": languageAnswer,
   "translation.scope": /^(?:all (?:pages|files|slides)|(?:the )?(?:home ?page|contact page|about page)(?:\s*(?:,|and|&)\s*(?:the )?(?:home ?page|contact page|about page))*)$/iu,

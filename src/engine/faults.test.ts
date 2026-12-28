@@ -61,7 +61,7 @@ describe("never wrongly clear", () => {
 
   test("an answered date is never a box to tick", () => {
     const after = answerDecision(read("Need a website ASAP."), "deadline.date", "15 February");
-    expect(checklistText(after)).not.toContain("[ ]");
+    expect(checklistText(after)).not.toMatch(/\[ \].*(?:ASAP|February)/u);
     expect(checklistText(after)).toContain("Date, to agree with the price\n- ASAP: 15 February");
     expect(replyText(after)).toContain("by 15 February");
   });
