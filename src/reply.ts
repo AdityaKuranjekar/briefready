@@ -1,5 +1,8 @@
+import { isHinglish } from "./engine/language";
+import { readBack } from "./engine/readback";
 import { sentences } from "./engine/support";
 import type { Brief, Item, Label } from "./engine/types";
+import { workMentions } from "./engine/work";
 
 type Format = "plain" | "markdown";
 type Text = (value: string) => string;
@@ -7,9 +10,6 @@ type Text = (value: string) => string;
 function markdown(value: string): string {
   return value.replace(/\s*[\r\n]+\s*/g, " ").replace(/[\\\x60*_{}\[\]<>()#+.!|~>&-]/g, "\\$&");
 }
-
-/** Facts about the project, not work to promise: "I can include: Budget 5000" would read as agreeing to a price. */
-const notWork = new Set<Item["type"]>(["budget", "approval", "deadline"]);
 
 const plain: Text = (value) => value;
 const groupNames: Record<Label, string> = {
@@ -48,30 +48,9 @@ function section(title: string, format: Format): string {
   return format === "markdown" ? "## " + title : title;
 }
 
-function sentenceList(values: string[]): string {
-  if (values.length < 2) return values.join("");
-  return values.slice(0, -1).join(", ") + " and " + values[values.length - 1];
-}
-
-function clientFacingTitle(title: string): string {
-  return title.replace(/^(?:I|we)\b/i, "You").replace(/^(?:my|our)\b/i, "Your");
-}
-
-const titleKey = ({ title }: Item) => clientFacingTitle(title.trim()).toLowerCase();
-
 const lowerFirst = (title: string) => /^[A-Z][A-Z]/.test(title) ? title : title.charAt(0).toLowerCase() + title.slice(1);
 
-/** Photos and text the client sends are the client's job, not something the user includes. */
-/** "We'll send the photos", "Photos hum denge": the client's job, however the item was titled. */
-const clientSends = /\b(?:we|i)(?:['’]ll| will| can| shall)\s+(?:\w+\s+)?(?:send|provide|give|share|supply|write|email)\b|\bhum\s+(?:\w+\s+)?(?:denge|dedenge|bhejenge|bhej denge)\b/iu;
-const yourJob = /\b(?:your (?:job|side|work)|you(?:['’]ll| will| can| should| do| write| make| need)|aap)\b/iu;
 const statedDate = new RegExp(String.raw`\b(?:by|before|on|within|after)\s+(?:the\s+)?(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?|\d+\s+(?:days?|weeks?|months?))(?:,?\s+\d{4})?\b`, "iu");
-
-const thingsSent = (title: string) => lowerFirst(title.replace(/ from the client$/, "").replace(new RegExp("^" + clientSends.source.split("|\\bhum")[0] + "\\s+(?:you\\s+)?(?:(?:all|the)\\s+)*", "iu"), "").replace(/[.!\s]+$/, ""));
-
-function suppliedByClient(item: Item): boolean {
-  return item.type === "content" && (/ from the client$/.test(item.title) || clientSends.test(item.evidence[0]?.quote ?? "") && !yourJob.test(item.evidence[0]!.quote) || (item.answers ?? []).some(({ text }) => text === "I will send them"));
-}
 
 /** A date is the client's wish. The reply repeats it but never promises it. */
 function wantedDate(brief: Brief): string | undefined {
@@ -97,44 +76,48 @@ export function rowTitle({ title, type }: Item): string {
   return type === "style" && oneWordStyle.test(title) ? title + " look" : title;
 }
 
-function pendingTitle({ title, type }: Item): string {
-  if (type === "style" && oneWordStyle.test(title)) {
-    return "a " + title.toLowerCase() + " look";
+/** The date of their opening or event. It is repeated as that, never as the delivery date. */
+function eventDate(brief: Brief): string | undefined {
+  const theirs = /\b(shaadi|shadi|function|event)\s+(?:hai\s+)?(\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*)/iu.exec(brief.source);
+  if (theirs && isHinglish(brief.source) && !brief.items.some((item) => item.type === "deadline" && item.answers?.length)) {
+    return theirs[1]!.toLowerCase() + " " + theirs[2] + " ko hai";
   }
-  if (type === "deadline") {
-    if (/^(?:quickly|soon|asap|urgent(?:ly)?|jaldi)$/i.test(title)) return "a quick turnaround";
-    if (/^Finish\b/.test(title)) return title.replace(/^Finish\b/, "delivery");
-    return "the delivery date";
-  }
-  title = clientFacingTitle(title);
-  if (/^[A-Z][A-Z]|^(?:Android|iPhone|iOS|WhatsApp|Instagram|Facebook|LinkedIn|TikTok|PayPal|Razorpay|Stripe)\b/.test(title)) {
-    return title;
-  }
-  if (/^(?:hosting|domain|website|app|content|logo|(?:contact|order|booking|enquiry) form)$/i.test(title)) return "the " + title.toLowerCase();
-  return title.charAt(0).toLowerCase() + title.slice(1);
+  const found = /\b(?:(opening|launch|wedding|event|festival|exhibition|conference|function)(?:\s+day)?\s+(?:is\s+)?(?:on\s+)?|we\s+(open|launch)\s+(?:on\s+)?)(\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*)/iu.exec(brief.source);
+  if (!found || !brief.items.some((item) => item.type === "deadline" && item.label !== "missing" && !item.answers?.length)) return undefined;
+  const name = found[1]?.toLowerCase() ?? (found[2]!.toLowerCase() === "open" ? "opening" : "launch");
+  return "your " + name + " is on " + found[3];
+}
+
+/** Frame words for each language. Questions are already worded by the engine. */
+const frames = {
+  english: {
+    hello: "Thanks for your message!", nothing: "Could you tell me what you need made?",
+    ask: "Before I give you a price, could you tell me:", date: "I’ll confirm the date with the price.",
+    // It stands alone, so it still reads right if the user leaves every question out.
+    price: "I’ll send you the price next.",
+    mine: (mine: string) => "My suggestion: " + mine + ". Does that work for you?", noted: "I’ve also noted: ",
+  },
+  hinglish: {
+    hello: "Thanks for your message!", nothing: "Aapko kya banwana hai?",
+    ask: "Price batane se pehle, yeh bata dijiye:", date: "Date price ke saath confirm hogi.",
+    price: "Phir price batate hain.",
+    mine: (mine: string) => "Mera suggestion: " + mine + ". Chalega?", noted: "Yeh bhi note kiya: ",
+  },
+};
+
+/** A model's sentence is only used while the brief is still as the message left it. */
+function summaryStands(brief: Brief): boolean {
+  const types = new Set(brief.items.filter((item) => item.label !== "missing").map(({ type }) => type));
+  return Boolean(brief.summary) && brief.items.every((item) => item.origin === "client" && !item.answers?.length && !item.condition) &&
+    // "Clips for social media" names a place, not a second job.
+    workMentions(brief.summary!).every(({ type, subject }) => subject || types.has(type));
 }
 
 function renderReply(brief: Brief, format: Format): string {
   // Not a client request: there is nothing to reply to.
   if (brief.reading && brief.reading.kind !== "request") return "";
   const text = format === "markdown" ? markdown : plain;
-  const theirs = new Set<string>();
-  const promised = new Set<string>();
-  const promisedTitles = new Set<string>();
-  for (const item of brief.items) {
-    if (notWork.has(item.type)) continue;
-    const title = clientFacingTitle(item.title);
-    const asSite = item.type === "pages" && /\bwebsite\b/i.test(brief.source) && !/\b(?:web)?site\b/i.test(title);
-    const work = included(item, text, asSite ? "A website with " + lowerFirst(title) : title);
-    if (work === undefined) continue;
-    if (suppliedByClient(item)) {
-      theirs.add(text(item.origin === "client" && item.evidence.length ? thingsSent(item.title) : "the text and photos"));
-      promisedTitles.add(titleKey(item));
-      continue;
-    }
-    promised.add(work);
-    promisedTitles.add(titleKey(item));
-  }
+  const frame = frames[isHinglish(brief.source) ? "hinglish" : "english"];
 
   // The brief keeps corrected evidence. The reply only asks about decisions that still affect the work.
   const resolvedTypes = new Set(brief.items.filter((item) =>
@@ -143,36 +126,37 @@ function renderReply(brief: Brief, format: Format): string {
   const superseded = new Set(brief.items.filter((item) =>
     resolvedTypes.has(item.type) && item.reason === "The client later corrected this request.",
   ).map(({ id }) => id));
+
+  const open = [...brief.questions, ...brief.laterQuestions]
+    .filter((question) => question.itemIds.some((id) => !superseded.has(id)));
+  // Who approves does not change the price, so the client is not asked before one.
+  const questions = open.filter(({ id }) => id !== "approval.who").slice(0, Math.min(brief.questions.length, 3));
+
   const date = wantedDate(brief);
-  const open = brief.items.filter((item) =>
-    item.label !== "missing" && (!notWork.has(item.type) || (item.type === "deadline" && !date)) && !superseded.has(item.id) &&
-    !promisedTitles.has(titleKey(item)));
-
-  const lines = promised.size === 1 && !/[:.\n]/.test([...promised][0]!)
-    ? ["Thanks for your message! What you need, as I understand it: " + lowerFirst([...promised][0]!) + "."]
-    : promised.size
-    ? ["Thanks for your message! Here’s what I’ve understood so far:", ...[...promised.values()].map((item) => "- " + item)]
-    : ["Thanks for your message! I’d like to understand it properly before I give you a price."];
-  const sides: string[] = [];
-  if (theirs.size) sides.push("You’ll send " + sentenceList([...theirs].map((what) => /^(?:the|your)\b/.test(what) ? what : "the " + what)) + ".");
-  if (date) sides.push("You’d like it " + text(date) + ". I’ll confirm the date along with the price.");
-  if (sides.length) lines.push("", ...sides);
-
-  const questions = [...brief.questions, ...brief.laterQuestions]
-    .filter((question) => question.itemIds.some((id) => !superseded.has(id)))
-    .slice(0, Math.min(brief.questions.length, 3));
+  // A date the question below already quotes is not said twice.
+  const event = date ? undefined : eventDate(brief);
+  // A job we do not know is not read back: half a sentence would sound like a guess.
+  const unknown = open.some(({ id }) => id === "open-done");
+  // AI read this, but its sentence did not pass. Rules would name the wrong job, so the reply just says thanks.
+  const unnamed = brief.questionWording !== undefined && !brief.summary;
+  const said = summaryStands(brief) ? brief.summary! : unknown || unnamed ? "" : readBack(brief, superseded, { wanted: date, event });
+  const lines = [frame.hello + (said ? " " + text(said) : questions.length ? "" : " " + frame.nothing)];
+  for (const item of brief.items) {
+    const condition = conditionFor(item);
+    if (item.place === "clear-if" && condition) lines.push(included(item, text)!);
+  }
+  const noted = brief.items.filter(({ type }) => type !== "content" && type !== "deadline")
+    .flatMap((item) => (item.answers ?? []).map((answer) => inReply[answer.text] ?? answer.text));
+  if (noted.length) lines.push(frame.noted + text([...new Set(noted)].join("; ")) + ".");
   if (questions.length) {
-    lines.push("", "Before I price it, could you help me with " + ["", "one thing", "two things", "three things"][questions.length]! + "?");
+    lines.push("", frame.ask);
     questions.forEach((question, index) => {
       const mine = brief.suggestions?.[question.id];
-      lines.push((index + 1) + ". " + text(question.ask) + (mine ? " My suggestion: " + text((inReply[mine] ?? mine).replace(/[.\s]+$/, "")) + ". Does that work for you?" : ""));
+      lines.push((index + 1) + ". " + text(question.ask) + (mine ? " " + frame.mine(text((inReply[mine] ?? mine).replace(/[.\s]+$/, ""))) : ""));
     });
   }
-  // Anything open that no question above covers is still said out loud, so silence never reads as agreement.
-  const asked = new Set(questions.flatMap(({ itemIds }) => itemIds));
-  const unasked = [...new Set(open.filter(({ id }) => !asked.has(id)).map(pendingTitle))].map(text);
-  if (unasked.length) lines.push("", "We’ll also need to settle " + sentenceList(unasked) + ".");
-  if (questions.length) lines.push("", "Not sure about something? Just say so.");
+  if (date || event) lines.push("", frame.date);
+  else if (said || questions.length) lines.push("", frame.price);
   return lines.join("\n");
 }
 
@@ -201,7 +185,7 @@ function renderBrief(brief: Brief, format: Format): string {
       const condition = conditionFor(item);
       if (condition) lines.push("  - Your condition: " + text(condition));
       for (const id of item.openDecisions) {
-        lines.push("  - To be confirmed: " + text(questions.get(id) ?? id));
+        lines.push("  - To be confirmed: " + text(questions.get(id) ?? brief.notAsked?.[id] ?? id));
         const mine = brief.suggestions?.[id];
         if (mine) lines.push("  - Your suggestion, not agreed yet: " + text(mine));
       }

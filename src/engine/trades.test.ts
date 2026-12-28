@@ -129,7 +129,7 @@ describe("date and evidence", () => {
   it("keeps a delivery date the client actually gives", () => {
     const brief = read("Need a website for the opening, please deliver by 15 February.");
     expect(questionIds(brief)).not.toContain("deadline.date");
-    expect(replyText(brief)).toContain("You’d like it by 15 February.");
+    expect(replyText(brief)).toContain("ready by 15 February.");
   });
 
   it("does not settle the delivery date with the name of a festival", () => {
@@ -276,7 +276,7 @@ describe("Reported trade mistakes", () => {
   it("leaves hedged assets, counts and design preferences open", () => {
     const video = read("Need reels. Maybe three reels. Clips hum denge if possible.");
     expect(questionIds(video)).toContain("video.footage");
-    expect(video.questions.find(({ id }) => id === "video.length")?.ask).toContain("How many videos");
+    expect(video.questions.find(({ id }) => id === "video.length")?.ask).toContain("Kitne videos");
     for (const source of ["Need a premium logo.", "Need a few slides.", "Translate it into whichever language."]) {
       expect(read(source).items.some(({ place }) => place === "clear")).toBe(false);
     }

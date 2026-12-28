@@ -60,7 +60,8 @@ function unmaskDetails(details: ReadingDetails, entries: readonly MaskEntry[]): 
   return {
     ...(details.reading ? { reading: details.reading } : {}),
     ...(details.work ? { work: details.work.map(({ type, quote }) => ({ type, quote: back(quote) })) } : {}),
-    ...(details.questions ? { questions: details.questions.map(({ decisionId, question }) => ({ decisionId, question: back(question) })) } : {}),
+    ...(details.questions ? { questions: details.questions.map(({ decisionId, question, quote }) => ({ decisionId, question: back(question), ...(quote ? { quote: back(quote) } : {}) })) } : {}),
+    ...(details.summary ? { summary: back(details.summary) } : {}),
     ...(details.also ? { also: { question: back(details.also.question), quote: back(details.also.quote) } } : {}),
   };
 }

@@ -14,7 +14,7 @@ describe("answers", () => {
     const after = answerDecision(before, "ordering.how", "Message on WhatsApp");
     expect([place(after, "ordering"), place(after, "deadline"), place(after, "style")]).toEqual(["clear", "clear", "waiting"]);
     expect(after.questions.map(({ id }) => id)).not.toContain("ordering.how");
-    expect(replyText(after)).toContain("- Online orders: a message on WhatsApp");
+    expect(replyText(after)).toContain("I’ve also noted: a message on WhatsApp.");
     expect(place(before, "ordering")).toBe("waiting");
   });
 
@@ -23,7 +23,7 @@ describe("answers", () => {
     const after = answerDecision(buildBrief(source, extractWithRules(source)), "content.who", "I will send them");
     expect(after.items.find(({ type }) => type === "content")).toMatchObject({ label: "missing", place: "clear", evidence: [] });
     expect(briefText(after)).toContain("Client's answer: I will send them");
-    expect(replyText(after)).toContain("You’ll send the text and photos.");
+    expect(replyText(after)).toContain("you’ll send the text and photos.");
   });
 
   test("an app needs both of its answers", () => {

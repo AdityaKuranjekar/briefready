@@ -12,7 +12,7 @@ const page = String.raw`(?:home|about(?: us)?|menu|contact(?: us)?|services|prod
 const month = String.raw`(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)`;
 const day = String.raw`(?:3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?`;
 const date = String.raw`(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])|${day}[\s-]+${month}(?:[,\s]+\d{4})?|${month}\s+${day}(?:[,\s]+\d{4})?)`;
-const dateAnswer = new RegExp(String.raw`\b(?:by|before|on(?: or before)?|no later than|due(?: on)?|deadline(?: is|:)?|zaroorat hai)\s+(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,?\s+)?${date}\b|\b${date}\s+(?:tak|ke pehle)\b|\b(?:in|within)\s+\d+\s+(?:days?|weeks?|months?)\b`, "i");
+const dateAnswer = new RegExp(String.raw`(?<=\b(?:we\s+(?:open|launch)|(?:opening|launch|event|wedding)(?:\s+day)?\s+is)\s+)${date}\b|\b(?:by|before|on(?: or before)?|no later than|due(?: on)?|deadline(?: is|:)?|zaroorat hai)\s+(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,?\s+)?${date}\b|\b${date}\s+(?:tak|ke pehle)\b|\b(?:in|within)\s+\d+\s+(?:days?|weeks?|months?)\b`, "i");
 const amount = String.raw`(?:₹|\$|£|€|(?:rs\.?|inr|usd)\s*)\s*\d+(?:,\d+)*(?:\.\d+)?(?:\s*(?:k|lakh|lac|crore))?\b|\b\d+(?:,\d+)*(?:\.\d+)?\s*(?:rupees|dollars|(?:k\s*)?(?:inr|usd)|lakh|lac|crore)\b`;
 const money = String.raw`(?:${amount}|\d+(?:,\d+)*(?:\.\d+)?(?:\s*k\b)?)`;
 
@@ -22,7 +22,7 @@ const rules: Rule[] = [
     mention: workTerms.pages,
     answer: {
       id: "pages.list",
-      pattern: new RegExp(String.raw`\b(?:one|single|1|(?:bas|sirf)\s+ek)[- ]page\b(?!\s+(?:each|per)\b)(?:\s+(?:web\s?site|site)\b)?|\b(?:one[- ]pager|landing page only)\b|\b${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+|\s*,\s*)${page}\s+pages?\b|\b(?:pages?\s*:\s*|pages?\s+(?:are|chahiye)\s+)${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+${page})?\b`, "i"),
+      pattern: new RegExp(String.raw`\b(?:one|single|1|(?:bas|sirf)\s+ek)[- ]page\b(?!\s+(?:each|per)\b)(?:\s+(?:web\s?site|site)\b)?|\b(?:one[- ]pager|landing page only)\b|\b${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+|\s*,\s*)${page}\s+pages?\b|\b(?:pages?\s*:\s*|pages?\s+(?:are|chahiye)\s+)${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+${page})?\b|(?<=\b(?:web\s?site|site)\s*(?::|-|with)\s*)${page}(?:\s*,\s*${page})*(?:\s*,?\s+(?:and|aur|&)\s+|\s*,\s*)${page}\b(?!\s+form)`, "i"),
     },
   },
   {
@@ -163,7 +163,7 @@ function capitalize(phrase: string): string {
 
 function answerTitle(type: ItemType, quote: string): string {
   if (type === "deadline") {
-    const date = quote.replace(/^(?:due(?: on)?|deadline(?: is|:)?|zaroorat hai)\s+/i, "")
+    const date = quote.replace(/^(?:on(?! or)|due(?: on)?|deadline(?: is|:)?|zaroorat hai)\s+/i, "")
       .replace(/\s+(?:tak|ke pehle)$/i, "");
     return (/^(?:by|before|on or before|no later than|in|within)\b/i.test(date) ? "Finish " : "Finish by ") + date;
   }

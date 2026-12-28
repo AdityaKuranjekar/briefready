@@ -2,9 +2,13 @@ import { classifyReading, messageView } from "../extract/guard";
 import { checkDetails } from "../extract/proposals";
 import { readableSource } from "../privacy/readable";
 import { ALWAYS_NEEDED, ANSWERS, DECISIONS, DECISION_PARTS, ONE_ITEM, PER_ITEM, SCOPE_ANSWERS, SINGLE_VALUE, decisionsFor, designFile, languageAnswer, platformAnswer, recurrence } from "./decisions";
+import { hinglishParts, hinglishQuestions, isHinglish, soundsHinglish } from "./language";
 import { locateAll } from "./quote";
+import { clientBrings } from "./readback";
+import { unanswered } from "./slots";
+import { questionTopics } from "./topics";
 import { checkSupport, clientDoesIt, overlaps, sentences } from "./support";
-import type { Brief, ExtractedPoint, Item, ItemType, ReadingDetails, RejectedPoint, Span } from "./types";
+import type { Brief, ExtractedPoint, Item, ItemType, Question, ReadingDetails, RejectedPoint, Span } from "./types";
 import { deadlinePressure, isSubjectPoint, relativeDeadline, requestedWork, workMentions } from "./work";
 
 const vague = ["modern", "simple", "clean", "asap", "quickly", "soon", "reasonable", "nice", "professional",
@@ -57,7 +61,7 @@ function answersTheWork(source: string, decisionId: string, evidence: Span): boo
   if (decisionId === "photo.count") {
     const sentence = sentences(source).find((part) => overlaps(part, evidence))!.quote;
     return /\b(?:photo\w*|tasveer\w*|shoot\w*|capture|click|kheench\w*|khich\w*)\b/iu.test(sentence) ||
-      /^[\s:;,.-]*(?:products?\s*:\s*)?(?:\d+|\w+)\s+(?:different\s+)?(?:products?|items?|SKUs?|people|models?|subjects?|log|cheezein)(?:\s+(?:in total|total))?[\s.,!]*$/iu.test(sentence);
+      /^[\s:;,.-]*(?:products?\s*:\s*)?(?:(?:about|around|roughly)\s+)?(?:\d+|\w+)\s+(?:different\s+)?(?:products?|items?|dishes|rooms?|SKUs?|people|models?|subjects?|log|cheezein)(?:\s+(?:in total|total))?[\s.,!]*$/iu.test(sentence.split(",")[0]!);
   }
   if (Object.hasOwn(belongs, decisionId) &&
       !belongs[decisionId]!(evidence.quote, sentences(source).find((part) => overlaps(part, evidence))!.quote)) return false;
@@ -96,7 +100,8 @@ const belongs: Record<string, (evidence: string, sentence: string) => boolean> =
   "approval.who": (_, sentence) => /\b(?:approv\w*|sign[- ]?off|final\w*|manzoori)\b/iu.test(sentence) ||
     /\b(?:decid\w*|confirm\w*)\b/iu.test(sentence) && !/\b(?:book\w*|appointments?|orders?|reservations?)\b/iu.test(sentence),
   // "A schedule page" or "a menu card" does not say which pages there are: a count, or at least two names, does.
-  "pages.list": (evidence) => /\b(?:one|single|1|(?:bas|sirf)\s+ek)[- ]page\b|\bone[- ]pager\b|\blanding page\b/iu.test(evidence) ||
+  // A bare "landing page" still leaves open what it should get visitors to do.
+  "pages.list": (evidence) => /\b(?:one|single|1|(?:bas|sirf)\s+ek)[- ]page\b|\bone[- ]pager\b|\blanding page only\b/iu.test(evidence) ||
     (evidence.match(/\b(?:home|about|contact|menu|gallery|services|products|portfolio|faq|pricing|testimonials|blog)\b/giu)?.length ?? 0) > 1,
   "ordering.how": (_, sentence) => /\b(?:order\w*|buy\w*|purchas\w*|shop\w*|mangwa\w*|cart|checkout)\b/iu.test(sentence),
   "app.platform": (evidence, sentence) => /\b(?:android|ios|iphone|ipad|play\s?store|app\s?store|browser)\b/iu.test(evidence) || /\bapps?\b/iu.test(sentence),
@@ -105,7 +110,7 @@ const belongs: Record<string, (evidence: string, sentence: string) => boolean> =
 /** A date that needs a question first: one not on the calendar, or the date of their event rather than of our work. */
 function dateDoubt(source: string, span: Span): string | undefined {
   const sentence = sentences(source).find((part) => overlaps(part, span))!.quote;
-  if (/\b(?:event|wedding|function|festival|exhibition|conference|launch|opening)\s+(?:is|will be|takes place)\s+(?:on|by)\b/iu.test(sentence)) {
+  if (/\b(?:event|wedding|function|festival|exhibition|conference|launch|opening)\s+(?:(?:is|will be|takes place)\s+(?:(?:on|by)\b|(?=\d))|on\s+\d)|\bwe\s+(?:open|launch)\s+(?:on\s+)?\d/iu.test(sentence)) {
     return "This is the date of their event. They may need the work earlier.";
   }
   const month = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
@@ -305,38 +310,182 @@ function finalize(brief: Brief, inputItems: Item[]): Brief {
   const priority = ({ id, rework }: { id: string; rework: number }) => {
     if (id === "deadline.date" && dateQuestion) return 3;
     if (id === "deadline.date" && urgent) return 2.5;
-    if (id === "style.reference" && !website) return 1;
+    // The look is settled after the date, which changes what the job costs.
+    if (id === "style.reference") return website ? 1.5 : 1;
+    // Who says yes does not change the price.
+    if (id === "approval.who") return 0.5;
     return rework;
   };
+  const hindi = isHinglish(brief.source);
+  const goalPage = items.some(({ type, evidence }) => type === "pages" && evidence.some(({ quote }) => /\blanding page\b/iu.test(quote))) &&
+    !/\b(?:home|about|contact|menu|gallery|services)\b/iu.test(brief.source);
+  const sending = clientBrings(brief.source).send.join(" ");
+  const photos = /photo|picture|image/iu.test(sending), words = /\btext\b|copy/iu.test(sending);
+  // They have already said who sends one of the two, so only the other is asked.
+  const rest = hindi || photos === words ? undefined
+    : photos ? "Will you send the text too, or should I write it?" : "Will you send the photos too, or should I arrange them?";
+  const eventDay = items.some(({ type, reason }) => type === "deadline" && reason.startsWith("This is the date of their event"))
+    ? /\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/iu.exec(brief.source)?.[0] : undefined;
+  const beforeEvent = eventDay && !hindi ? "What date do you need it by, ahead of " + eventDay + "?" : undefined;
+  // Two different answers in one message: say so, rather than ask as if they had not answered.
+  const clash = (type: ItemType) => items.filter((item) => item.type === type && item.reason.startsWith("The client gave different answers"));
+  const clashing = [...new Set(clash("deadline").map(({ evidence }) =>
+    /\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/iu.exec(evidence[0]!.quote)?.[0]).filter(Boolean))];
+  const twoDates = clashing.length > 1
+    ? hindi ? "Aapne " + clashing.join(" aur ") + " dono likha hai. Kaunsi date pakki hai?"
+      : "You mentioned " + clashing.join(" and ") + ". Which date should I plan for?" : undefined;
+  const twoBudgets = !clash("budget").length ? undefined
+    : hindi ? "Budget ke do amount aaye hain. Kaunsa maan kar chaloon?" : "You mentioned two budgets. Which one should I plan for?";
+  const repeatJob = items.some(({ type, title }) => type === "other" && /earlier work$/u.test(title));
+  // One printed piece is asked about by name: "the flyer", not "the design".
+  const pieces = new Set(brief.source.toLowerCase().match(/\b(?:poster|flyer|brochure|banner|pamphlet)(?=s?\b)/gu) ?? []);
+  const piece = pieces.size === 1 ? [...pieces][0] : undefined;
   // Stable sorting preserves table order when priority and item count tie.
-  const questions = DECISIONS.map((decision) => {
+  const fixed = new Set<string>();
+  const notAsked: Record<string, string> = {};
+  const candidates = DECISIONS.flatMap((decision): Question[] => {
     const pending = items.filter((item) => item.openDecisions.includes(decision.id));
     const parts = partQuestions[decision.id];
     const needed = parts && Object.keys(parts).filter((part) => pending.some((item) =>
       item.questionParts?.[decision.id]?.includes(part) ?? part !== "run"));
     const narrower = needed && pending.some((item) => item.questionParts?.[decision.id])
       ? needed.map((part) => parts[part]).join(" ") : undefined;
-    const ask = decision.id === "deadline.date" ? dateQuestion : narrower;
-    // The model words only what the client reads, and only while the standard question is still the whole one.
-    const worded = ask ? undefined : brief.questionWording?.find(({ decisionId }) => decisionId === decision.id)?.question;
-    return {
+    const ask = decision.id === "deadline.date" ? dateQuestion ?? beforeEvent ?? twoDates
+      : decision.id === "budget.range" && twoBudgets ? twoBudgets : narrower;
+    // The model words only what the client reads. A date or an amount that clashes keeps our words.
+    if (ask && ask !== narrower) fixed.add(decision.id);
+    const proposed = fixed.has(decision.id) ? undefined : brief.questionWording?.find(({ decisionId }) => decisionId === decision.id)?.question;
+    const worded = proposed && (!hindi || soundsHinglish(proposed)) ? proposed : undefined;
+    const fitted = decision.id === "pages.list" && goalPage ? (hindi
+        ? "Page par visitor kya kare: aapko message, booking, ya khareedari?"
+        : "What should visitors do on the page: message you, book, or buy?")
+      : decision.id === "content.who" ? rest
+      : decision.id === "other.done" && repeatJob ? (hindi ? "Pichli baar se kuch badalna hai?" : "Has anything changed since last time?")
+      : piece && !hindi && !logo ? pieceQuestions[decision.id]?.(piece) : undefined;
+    const written = !hindi ? undefined : needed && narrower
+      ? needed.map((part) => hinglishParts[decision.id]![part]).join(" ") : hinglishQuestions[decision.id];
+    const question = {
       ...decision,
       ...(decision.id === "style.reference" && !website ? { question: "What look do you like?", ask: "Is there a design whose look you like? A name or a link is enough." } : {}),
       ...(decision.id === "logo.use" && !logo ? { question: "Where will the design be used?", ask: "Where will you use the design: online, in print, or somewhere else?" } : {}),
       ...(decision.id === "logo.reference" && !logo ? { question: "Which designs or brands do you like?", ask: "Are there any designs or brands you like? A name or a link is enough." } : {}),
       ...(ask ? { question: ask, ask } : {}),
+      ...(fitted ? { ask: fitted } : {}),
+      ...(written && !fitted ? { ask: written } : {}),
       ...(worded ? { ask: worded } : {}),
       options: [...decision.options],
       itemIds: pending.map(({ id }) => id),
     };
-  }).filter(({ itemIds }) => itemIds.length > 0)
-    .sort((a, b) => priority(b) - priority(a) || b.itemIds.length - a.itemIds.length);
+    if (!pending.length) return [];
+    // What the message already states is not asked. An item the user added is theirs to ask about.
+    if (fixed.has(decision.id) || pending.every(({ origin }) => origin === "user")) return [question];
+    const still = unanswered(question.ask, brief.source);
+    if (still) return [{ ...question, ask: still }];
+    notAsked[decision.id] = question.question;
+    return [];
+  }).sort((a, b) => priority(b) - priority(a) || b.itemIds.length - a.itemIds.length);
+  const { questions, laterQuestions, also } = choose(brief, items, candidates, fixed);
   const unused = sentences(brief.source).filter((part) =>
     !items.some(({ evidence }) => evidence.some((span) => overlaps(span, part))));
-  return { ...brief, items, questions: questions.slice(0, 3), laterQuestions: questions.slice(3), unused };
+  return { ...brief, items, questions, laterQuestions, ...(brief.also ? { also } : {}), ...(Object.keys(notAsked).length ? { notAsked } : {}), unused };
+}
+
+/** Nothing but the things every job has: we do not know what they want made. */
+const unknownJob = (items: Item[]) => items.every((item) => item.origin === "client" && ["content", "deadline", "approval", "budget", "style"].includes(item.type));
+/** Questions that fit any job, asked when we cannot write better ones. */
+const anyJob = {
+  english: { done: "What would you like to have at the end?", like: "Is there an example you like? A link or a photo is enough." },
+  hinglish: { done: "Aakhir mein aapko kya chahiye?", like: "Koi example hai jo aapko pasand ho? Link ya photo kaafi hai." },
+};
+/** Who checks or approves does not change the price, so we never add these ourselves. */
+const neverAsked = new Set(["approval.who", "writing.reviewer", "translation.reviewer"]);
+const isOwn = (id: string) => /^(?:extra|open)-/u.test(id);
+
+function ownQuestion(items: Item[], source: string, id: string, ask: string, quote?: string): Question {
+  const span = quote ? locateAll(source, quote)[0] : undefined;
+  const item = items.find(({ evidence }) => span && evidence.some((part) => overlaps(part, span))) ??
+    items.find(({ evidence }) => evidence.length) ?? items[0];
+  return { id, type: item?.type ?? "other", question: ask, ask, why: quote ? `This one is about “${quote}”, which they mentioned.` : "It helps you price the job.",
+    options: [], rework: 2, itemIds: item ? [item.id] : [] };
+}
+
+/** At most three. The model's come first, in its order; ours are added for a rush, a date or an amount that needs one, or to reach two. */
+function choose(brief: Brief, items: Item[], candidates: Question[], fixed: ReadonlySet<string>) {
+  const hindi = isHinglish(brief.source);
+  const fromModel = brief.questionWording !== undefined;
+  const answered = new Set(items.flatMap(({ answers }) => (answers ?? []).map(({ decisionId }) => decisionId)));
+  const settled = (pattern: RegExp, type: ItemType, id: string, ask: string) =>
+    pattern.test(ask) && items.some((item) => item.type === type && !item.openDecisions.includes(id));
+  const own = (brief.questionWording ?? []).flatMap(({ decisionId, question, quote }, index): Question[] => {
+    if (hindi && !soundsHinglish(question)) return [];
+    const listed = candidates.find(({ id }) => id === decisionId);
+    if (neverAsked.has(decisionId)) return [];
+    if (listed) return [listed];
+    const decision = DECISIONS.find(({ id }) => id === decisionId);
+    // A decision the brief has already settled is not asked again in other words.
+    if (!quote || decision && items.some(({ type }) => type === decision.type) ||
+        settled(/\b(?:what date|which date|by when|deadline|kab tak)\b/iu, "deadline", "deadline.date", question) ||
+        settled(/\bbudget\b/iu, "budget", "budget.range", question)) return [];
+    const still = unanswered(question, brief.source);
+    return still && !answered.has("extra-" + index) && items.length ? [ownQuestion(items, brief.source, "extra-" + index, still, quote)] : [];
+  });
+  const ahead = own.slice(0, 3);
+  // "ASAP" is not a date, and a rush changes the price, so it is always asked about.
+  const rush = fromModel && /\b(?:asap|urgent(?:ly)?|quickly|soon|jaldi|turant)\b/iu.test(brief.source) &&
+    !ahead.some(({ ask }) => /\b(?:when|by what|what date|which date|kab)\b/iu.test(ask.replace(/\bwhen you say\b/iu, "")));
+  const must = candidates.filter(({ id }) => fixed.has(id) || rush && id === "deadline.date");
+  // Three things change a price more than anything else and are easy to miss. If they named one and the model did
+  // not ask about it, we do. If it did, its question goes first, so adding a date never pushes it out. In every other trade the model's own questions fit better than ours.
+  const newLogo = !/\b(?:animat\w*|have (?:the|a|our|my) logo|logo files?|existing logo)\b/iu.test(brief.source);
+  const costly = !fromModel ? undefined : ["payments.how", "booking.how", ...(newLogo ? ["logo.use"] : [])]
+    .map((wanted) => candidates.find(({ id }) => id === wanted))
+    .find((question) => question && items.some(({ id, evidence }) => question.itemIds.includes(id) && evidence.length > 0));
+  const asked = costly && ahead.findIndex((question) => question === costly || questionTopics[costly.id]?.test(question.ask));
+  const first = costly && (asked! >= 0 ? ahead.splice(asked!, 1)[0]! : costly);
+  const added = must.filter((question) => !ahead.includes(question) && question !== first).slice(0, first ? 2 : 3);
+  const picked = [...(first ? [first] : []), ...ahead.slice(0, 3 - added.length - (first ? 1 : 0)), ...added];
+
+  const unknown = unknownJob(items) && brief.source.trim().length > 0;
+  let filler: Question[];
+  if (unknown) {
+    const words = anyJob[hindi ? "hinglish" : "english"];
+    const done = ownQuestion(items, brief.source, "open-done", words.done);
+    const like = ownQuestion(items, brief.source, "open-like", words.like);
+    const date = candidates.find(({ id }) => id === "deadline.date");
+    filler = [done, ...(date ? [date] : []), like].filter(({ id }) => !answered.has(id));
+  } else if (fromModel) {
+    // The date suits any job. After it, only what belongs to work they asked for and changes the price.
+    const site = /\b(?:web\s?sites?|sites?|landing|app)\b/iu.test(brief.source);
+    const fits = ({ id, itemIds }: Question) => !neverAsked.has(id) && !/^(?:budget\.range|hosting\.who)$/u.test(id) &&
+      (!/^logo\.(?:exists|reference)$/u.test(id) || /\b(?:logos?|brand\w*)\b/iu.test(brief.source)) &&
+      (id === "content.who" ? site : items.some((item) => itemIds.includes(item.id) && (item.evidence.length > 0 || item.origin === "user")));
+    filler = [...candidates.filter(({ id }) => id === "deadline.date"), ...candidates.filter((question) => question.id !== "deadline.date" && fits(question))];
+  } else {
+    // Who says yes is asked only when there is nothing else to ask.
+    filler = candidates.some(({ id }) => id !== "approval.who") ? candidates.filter(({ id }) => id !== "approval.who") : candidates;
+  }
+  const enough = fromModel ? 2 : 3;
+  for (const question of filler) {
+    if (picked.length >= enough) break;
+    if (!picked.some(({ id }) => id === question.id)) picked.push(question);
+  }
+  // The model's fourth is offered to the user, never put in the reply by us.
+  const extra = brief.also && unanswered(brief.also.question, brief.source);
+  return {
+    questions: picked,
+    laterQuestions: candidates.filter((question) => !picked.includes(question)),
+    // Not the same question in other words.
+    also: extra && !picked.some(({ id, ask }) => ask === extra || questionTopics[id]?.test(extra)) ? { question: extra, quote: brief.also!.quote } : null,
+  };
 }
 
 const nothing = (source: string): Brief => ({ source, items: [], questions: [], laterQuestions: [], unused: [], rejected: [] });
+
+const pieceQuestions: Record<string, (piece: string) => string> = {
+  "logo.use": (piece) => `Will the ${piece} be printed, shared online, or both?`,
+  "logo.deliverables": (piece) => `What size should the ${piece} be, and do you need a print-ready file?`,
+  "logo.reference": (piece) => `Is there a ${piece} whose style you like? A photo or link is enough.`,
+};
 
 /** `details` is what a model proposed besides its points; every part is checked again here. */
 export function buildBrief(source: string, points: readonly ExtractedPoint[], details?: ReadingDetails): Brief {
@@ -365,7 +514,11 @@ function assemble(source: string, points: readonly ExtractedPoint[], details: Re
   const candidates: Candidate[] = [];
   const mentions = workMentions(source);
   const work = requestedWork(source, mentions);
+  // A logo they already have is not logo work, so nothing is asked about designing or using it.
+  const brings = clientBrings(source);
+  const theirLogo = (brings.hasLogo || brings.send.some((what) => /\blogo\b/iu.test(what))) && !work.has("logo");
   for (const point of points) {
+    if (theirLogo && point.type === "logo") continue;
     const result = assess(source, point, mentions);
     if ("reason" in result) rejected.push(result);
     else if (point.type !== "content" || work.has("app") || work.has("pages") ||
@@ -383,7 +536,7 @@ function assemble(source: string, points: readonly ExtractedPoint[], details: Re
 
   // A job the word list does not know, accepted only with the client's own words.
   for (const { type, quote } of details.work ?? []) {
-    if (candidates.some(({ point }) => point.type === type)) continue;
+    if (theirLogo && type === "logo" || candidates.some(({ point }) => point.type === type)) continue;
     const result = assess(source, { type, title: quote.charAt(0).toUpperCase() + quote.slice(1), quote, settles: [] }, mentions);
     if ("reason" in result) continue;
     candidates.push(result);
@@ -455,8 +608,10 @@ function assemble(source: string, points: readonly ExtractedPoint[], details: Re
   return finalize({
     ...nothing(source), rejected,
     ...(details.work ? { work: details.work } : {}),
-    ...(details.questions ? { questionWording: details.questions } : {}),
+    // A model that read the message has had its say, even if it asked nothing.
+    ...(details.questions || details.reading || details.summary ? { questionWording: details.questions ?? [] } : {}),
     ...(details.also ? { also: details.also } : {}),
+    ...(details.summary ? { summary: details.summary } : {}),
   }, items);
 }
 
@@ -520,8 +675,8 @@ const detailChoice: Record<string, RegExp> = {
 export function settlesDecision(decisionId: string, text: string): boolean {
   const decision = DECISIONS.find(({ id }) => id === decisionId);
   const answer = text.trim();
-  if (!decision || !/[\p{L}\p{N}]/u.test(answer)) return false;
-  if (decision.options.includes(answer)) return true;
+  if (!decision && !isOwn(decisionId) || !/[\p{L}\p{N}]/u.test(answer)) return false;
+  if (decision?.options.includes(answer)) return true;
   const span = { start: 0, end: answer.length, quote: answer };
   if (notAnAnswer.test(answer) || onlyVague(span, vagueSpans(span)) || /\?\s*$/u.test(answer)) return false;
   if (Object.hasOwn(partQuestions, decisionId)) return !onlyAWish.test(answer) &&
@@ -563,6 +718,13 @@ export function suggestDecision(brief: Brief, decisionId: string, text: string |
 
 export function answerDecision(brief: Brief, decisionId: string, text: string): Brief {
   if (!settlesDecision(decisionId, text)) return brief;
+  if (isOwn(decisionId)) {
+    const asked = [...brief.questions, ...brief.laterQuestions].find(({ id }) => id === decisionId);
+    if (!asked) return brief;
+    const noted = brief.items.map((item) => item.id !== asked.itemIds[0] ? item
+      : { ...item, answers: [...(item.answers ?? []), { decisionId, text: text.trim() }] });
+    return finalize(withoutSuggestion(brief, decisionId), noted);
+  }
   const open = brief.items.filter((item) => item.openDecisions.includes(decisionId));
   // The question sits under the first of these items on screen, so that is the one being answered.
   const answered = new Set(open.filter((item) => !PER_ITEM.includes(item.type) || item === open[0]).map(({ id }) => id));

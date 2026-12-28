@@ -49,7 +49,7 @@ const omission = /\b(?:skip|omit|exclude|drop|leave out|remove|forget)\s+(?:(?:a
 /** A dislike or a past event is not a request: "payments would be a headache", "our last developer promised 1 March". */
 const notARequest = /\b(?:headache|nightmare|hated?|useless|tried|avoid|worried|scared|too\s+(?:much|complicated|expensive)|not\s+a\s+fan|(?:our|my|the)\s+(?:last|previous|old|ex)\W+(?:\w+\s+)?(?:developer|designer|agency|freelancer|vendor|guy|site|website|person|team)|promised|vanished|disappeared|ran\s+away|bhaag\s+gaya)\b/iu;
 const wants = /\b(?:want|need|please|add|include|chahiye|looking\s+for|but|just|only)\b/iu;
-const notTheirs = /\b(?:my\s+(?:cousin|brother|sister|uncle|aunt|neighbou?r|colleague)['’]?s?\s+(?:\w+\s+)?(?:has|have|had|uses?)|my\s+friend|friend['’]?s|competitors?|other\s+(?:shops?|sites?|people|companies)|someone|he\s+has|she\s+has|they\s+have|earlier|previously|used\s+to|we\s+had|i\s+had|pehle)\b/iu;
+const notTheirs = /\b(?:my\s+(?:cousin|brother|sister|uncle|aunt|neighbou?r|colleague)['’]?s?\s+(?:\w+\s+)?(?:has|have|had|uses?)|my\s+friend|friend['’]?s|competitors?|other\s+(?:shops?|sites?|people|companies)|someone(?!\s+(?:to|who)\b)|he\s+has|she\s+has|they\s+have|earlier|previously|used\s+to|we\s+had|i\s+had|pehle)\b/iu;
 /** "Actually 8000 max" corrects the number just before it without naming it again. */
 const newNumber = /^[^\p{L}\p{N}]*(?:actually|sorry|correction|no|wait|make\s+(?:it|that))\b.*\d/iu;
 const politeRequest = /\b(?:(?:can|could|would|will)\s+(?:you|u)|please|how\s+much|price|cost|quote|charge|kitna|kitne|sakte|sakoge)\b/iu;
@@ -61,13 +61,15 @@ export const aboutSomeoneElse = (sentence: string): boolean => notTheirs.test(se
 const themselves = /\b(?:myself|ourselves|on\s+(?:my|our)\s+own|khud)\b/iu;
 const payingUs = /\b(?:advance|(?:send|make|do|transfer)\s+(?:you\s+)?(?:the\s+|a\s+)?(?:payment|money|amount)|pay\s+(?:you|u)|payment\s+to\s+(?:you|u))\b/iu;
 const clientProduces = /\b(?:I|we)(?:['’]ll| will| can)\s+(?:write|film|shoot|edit|take|click|design|create|make)\b|\b(?:hum|main)\s+(?:hi\s+)?(?:likh\w*|bana\w*|(?:shoot|edit|click)\s+kar\w*)\b/iu;
+/** "Send a quote by tomorrow" dates the price, not the work. */
+const quoteDate = /\b(?:quote|quotation|estimate)\b/iu;
 /** "I will do the order form myself" and "I will send the advance by UPI" are the client's side, not work to build. */
 export function clientDoesIt(source: string, span: Span, type: string): boolean {
   if (type === "content") return false;
   const sentence = sentences(source).find((part) => overlaps(part, span));
   if (!sentence) return false;
   const own = clauses(sentence).filter((clause) => overlaps(clause, span)).map(({ quote }) => quote).join(" ");
-  return themselves.test(own) || ((type === "payments" || type === "deadline") && payingUs.test(own)) ||
+  return themselves.test(own) || ((type === "payments" || type === "deadline") && payingUs.test(own)) || (type === "deadline" && quoteDate.test(own)) ||
     (["writing", "photo", "video", "social", "logo"].includes(type) && clientProduces.test(own));
 }
 

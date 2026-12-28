@@ -5,10 +5,10 @@ import type { ItemType, Span } from "./types";
 export const workTerms = {
   pages: /\b(?:web\s?sites?|websiets?|microsites?|webpages?|landing pages?|one[- ]pagers?|pages?|sites?)\b/iu,
   app: /\b(?:(?:Android|iOS|iPhone|mobile|web)[- ]+)?apps?\b|\bap(?=\s+chah(?:i)?ye\b)/iu,
-  logo: /\b(?:logos?|lgo|branding|brand identity|posters?|flyers?|brochures?|packaging designs?|graphic designs?|UI designs?|design work|labels?|banners?)\b/iu,
+  logo: /\b(?:logos?|lgo|branding|brand identity|posters?|flyers?|brochures?|packaging designs?|graphic designs?|UI designs?|design work|labels?|banners?|pamphlets?|business cards?|visiting cards?)\b/iu,
   video: /\b(?:videos?|reels?|films?)\b/iu,
   social: /\b(?:social(?: media)?(?: posts?| management)?|(?:Instagram|Insta|Facebook|LinkedIn|TikTok) posts?|posts?)\b/iu,
-  writing: /\b(?:articles?|articals?|blog posts?|blog writing|copywriting|(?:website|web|marketing|product) copy|write (?:the |some )?copy|(?:video )?scripts?|press releases?)\b/iu,
+  writing: /\b(?:articles?|articals?|blog posts?|blog writing|copywriting|(?:website|web|marketing|product) copy|write (?:the |some )?copy|(?:video )?scripts?|press releases?|product descriptions?)\b/iu,
   photo: /\b(?:product (?:photos?|pictures?|pics?)|photo[- ]?shoots?|photograph(?:s|y|ing|ed)?|photos?|pictures?|pics?|images?|tasveer(?:e?in)?)\b/iu,
   document: /\b(?:(?:(?:pitch|slide|sales) )?decks?|pr(?:e)?sentations?|slides?|powerpoints?|reports?|handbooks?|manuals?|documents?|(?:word|pdf) files?)\b/iu,
   translation: /\b(?:translat(?:e[ds]?|ing|ions?|ons?))\b/iu,
@@ -73,7 +73,10 @@ export function workMentions(source: string): WorkMention[] {
       const reverseObject = service(later) && !conjunction.test(untilLater) &&
         /^\s*(?:(?:ka|ki|ke|ko|needs?|to be|should be|must be|is to be|please|can you|could you|into|to|mein|in|[\p{L}]+)(?:\s+|$))*$/iu.test(untilLater) &&
         !/\b(?:for|about|with|from|of)\b/iu.test(untilLater);
-      const followsWork = Boolean(earlier && !conjunction.test(sinceEarlier) && !explicitRequest.test(sinceEarlier) &&
+      // "A website for our clinic with appointment booking" asks for the booking too.
+      const askedFeature = Object.hasOwn(webFeatures, match.type) && (earlier?.type === "pages" || earlier?.type === "app") &&
+        /\bwith\s+(?:(?:an?|the|online|appointment|table|UPI)\s+){0,3}$/iu.test(sinceEarlier);
+      const followsWork = Boolean(!askedFeature && earlier && !conjunction.test(sinceEarlier) && !explicitRequest.test(sinceEarlier) &&
         (forwardObject || subjectLink.test(sinceEarlier)));
       const qualifiesWork = Boolean(later && !conjunction.test(untilLater) && (
         /\b(?:ke\s+(?:liye|baare\s+me(?:in)?)|ka|ki|ke|pe|par)\b/iu.test(untilLater) ||
@@ -90,18 +93,29 @@ export function workMentions(source: string): WorkMention[] {
       const documentDetail = /^(?:slides?|pages?)$/iu.test(match.quote) && earlier?.type === "document" &&
         !/\b(?:and|aur|plus|also|another|separate)\b/iu.test(sinceEarlier) &&
         /\b(?:\d+|one|two|three|four|five|six|ek|do|teen)[- ]*$/iu.test(sinceEarlier);
+      // In "a 16 page brochure" the pages are a size, not a website.
+      const pageSize = /^page$/iu.test(match.quote) && /\d[\s-]*$/u.test(before) &&
+        /^\s+(?:[\p{L}-]+\s+){0,2}(?:brochure|booklet|catalogue|catalog|report|magazine)\b/iu.test(line.slice(match.end));
       const previous = mentions.at(-1);
       const sameTrade = previousJob?.type === match.type && ["video", "social", "writing", "document"].includes(match.type);
-      const documentPages = previousJob?.type === "document" && match.type === "pages" && /^pages?$/iu.test(match.quote);
+      const documentPages = (previousJob?.type === "document" || previousJob?.type === "translation") && match.type === "pages" && /^pages?$/iu.test(match.quote);
       const countedDetail = previousJob && previousJob.end < start && (sameTrade || documentPages) &&
         /^\s*(?:(?:about|around|roughly|approx(?:imately)?|kareeb|lagbhag)\s+)?(?:\d+|one|two|three|four|five|six|ek|do|teen)\s+$/iu.test(before) &&
         !explicitRequest.test(after);
       const joinsSubject = Boolean(previous?.inSubjectList && previous.start >= start &&
         (coordinated.test(source.slice(previous.end, start + match.start)) ||
           /^\s+$/u.test(source.slice(previous.end, start + match.start))) && !explicitRequest.test(after));
+      // "24 pages" with no site or page name anywhere is the size of something else.
+      const bareSize = /^pages?$/iu.test(match.quote) && /\d[\s-]*$/u.test(before) &&
+        !/\b(?:web\s?sites?|web\s?pages?|sites?|landing|home|about|contact|menu|gallery)\b/iu.test(source);
+      // "Translate our website, about 20 pages" sizes the translation; it does not ask for pages to be built.
+      const translated = /^pages$/iu.test(match.quote) && /\d[\s-]*$/u.test(before) && matches.some((other) => other.type === "translation");
+      // "Short clips for social media" names where they go, not a second job.
+      const destination = match.type === "social" && /^social media$/iu.test(match.quote) &&
+        /\b(?:clips?|cuts|snippets|teasers|graphics)\s+(?:for|on)\s+(?:(?:our|my)\s+)?$/iu.test(before);
       const postingVerb = match.type === "social" && /^post$/iu.test(match.quote) &&
         /^\s+(?:it|them|kar\w*)\b/iu.test(after);
-      const subject = covered || followsWork || reverseObject || qualifiesWork || incidental || inSuppliedList || joinsSubject || documentDetail || countedDetail ||
+      const subject = covered || pageSize || bareSize || translated || destination || followsWork || reverseObject || qualifiesWork || incidental || inSuppliedList || joinsSubject || documentDetail || countedDetail ||
         match.type === "translation" && translationReview.test(lead) ||
         postingVerb || suppliedPhoto || eventQualifier.test(after) || existingWork.test(after) || aboutSomeoneElse(line);
       const mention = { ...match, start: start + match.start, end: start + match.end, subject, inSubjectList: followsWork || joinsSubject };

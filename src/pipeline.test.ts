@@ -6,14 +6,12 @@ import { replyText } from "./reply";
 
 type ExpectedItem = [type: ItemType, title: string, place: Place, quotes: string[]];
 
-const include = "Thanks for your message! Here’s what I’ve understood so far:";
-const understood = (work: string) => `Thanks for your message! What you need, as I understand it: ${work}.`;
-const clarify = "Thanks for your message! I’d like to understand it properly before I give you a price.";
-const twoThings = "Before I price it, could you help me with two things?";
-const notSure = "Not sure about something? Just say so.";
-const threeQuestions = "Before I price it, could you help me with three things?";
+const thanks = "Thanks for your message!";
+const soYouNeed = (work: string) => `${thanks} So you need ${work}.`;
+const ask = "Before I give you a price, could you tell me:";
+const confirmDate = "I’ll confirm the date with the price.";
+const priceNext = "I’ll send you the price next.";
 const contentQuestion = "Will you send the text and photos, or should I make them?";
-const approvalQuestion = "Will anyone else need to okay the final work, or just you?";
 const deadlineQuestion = "What date do you need it by?";
 const pagesQuestion = "Which pages do you need? For example home, about and contact.";
 const orderingQuestion = "How should your customers order: a message on WhatsApp, an order form, or a cart with online payment?";
@@ -36,14 +34,10 @@ const scenarios: Scenario[] = [
       ["deadline", "Finish before 15 February", "clear", ["before 15 February"]],
     ],
     reply: [
-      understood("home, menu and contact page"),
-      "",
-      "You’ll send the photos and menu text.",
-      "You’d like it before 15 February. I’ll confirm the date along with the price.", "",
-      twoThings,
+      soYouNeed("home, menu and contact pages, plus online orders, ready before 15 February, and you’ll send the photos and the menu text"),
+      "", ask,
       "1. " + orderingQuestion,
-      "2. " + approvalQuestion,
-      "", notSure,
+      "", confirmDate,
     ],
   },
   {
@@ -55,11 +49,12 @@ const scenarios: Scenario[] = [
       ["deadline", "Quickly", "waiting", ["quickly"]],
     ],
     reply: [
-      clarify, "", threeQuestions,
+      soYouNeed("a modern website, and you need it “quickly”"),
+      "", ask,
       "1. " + pagesQuestion,
       "2. " + contentQuestion,
-      "3. Is there a website whose look you like? A link is enough.", "", "We’ll also need to settle a quick turnaround.",
-      "", notSure,
+      "3. " + deadlineQuestion,
+      "", priceNext,
     ],
   },
   {
@@ -71,9 +66,10 @@ const scenarios: Scenario[] = [
       ["ordering", "WhatsApp pe order", "clear", ["WhatsApp pe order"]],
     ],
     reply: [
-      include, "- One-page website", "- WhatsApp pe order", "", "You’ll send the photos.", "",
-      twoThings, "1. " + deadlineQuestion, "2. " + approvalQuestion,
-      "", notSure,
+      thanks + " Toh aapko one-page website aur WhatsApp pe order chahiye, aur photos aap bhejenge.",
+      "", "Price batane se pehle, yeh bata dijiye:",
+      "1. Kis date tak chahiye?",
+      "", "Phir price batate hain.",
     ],
   },
   {
@@ -85,11 +81,12 @@ const scenarios: Scenario[] = [
       ["budget", "Budget is 8000 max", "clear", ["budget is 8000 max"]],
     ],
     reply: [
-      clarify, "", threeQuestions,
-      "1. Where will you use the logo: only on screens, or in print and on a signboard too?",
-      "2. Which files or items do you need, such as PNGs, a vector file, or print-ready artwork?",
-      "3. Are there any logos or brands you like? A name or a link is enough.",
-      "", notSure,
+      thanks + " Toh aapko logo chahiye.",
+      "", "Price batane se pehle, yeh bata dijiye:",
+      "1. Yeh kahan use hoga: sirf online, ya print aur board par bhi?",
+      "2. Kaun si files chahiye: PNG, vector, ya print wali?",
+      "3. Koi logo ya brand jo aapko pasand ho? Naam ya link kaafi hai.",
+      "", "Phir price batate hain.",
     ],
   },
   {
@@ -100,10 +97,12 @@ const scenarios: Scenario[] = [
       ["payments", "UPI", "clear", ["UPI"]],
     ],
     reply: [
-      understood("UPI"), "", threeQuestions,
+      soYouNeed("an Android app with UPI"),
+      "", ask,
       "1. What should people be able to do in the app?",
-      "2. " + contentQuestion, "3. " + deadlineQuestion,
-      "", notSure,
+      "2. " + contentQuestion,
+      "3. " + deadlineQuestion,
+      "", priceNext,
     ],
   },
   {
@@ -150,9 +149,8 @@ const scenarios: Scenario[] = [
       ["approval", "My manager will give final approval", "clear", ["My manager will give final approval"]],
     ],
     reply: [
-      include, "- A website with home, about and contact pages", "- Orders on WhatsApp",
-      "", "You’ll send the photos and menu text.",
-      "You’d like it before 15 February. I’ll confirm the date along with the price.",
+      soYouNeed("a website with home, about and contact pages, plus orders on WhatsApp, ready before 15 February, and you’ll send the photos and the menu text"),
+      "", confirmDate,
     ],
   },
   {
@@ -178,7 +176,6 @@ const scenarios: Scenario[] = [
     message: "Hi Morgan! Please write the text. We already have a logo.",
     items: [
       ["content", "Text to create", "clear", ["Please write the text"]],
-      ["logo", "We already have a logo", "waiting", ["We already have a logo"]],
     ],
   },
   {
@@ -224,7 +221,7 @@ describe("whole client messages", () => {
       }
     }
     if (reply) expect(text).toBe(reply.join("\n"));
-    else expect([include, understood("").slice(0, -1), clarify].some((opening) => text.startsWith(opening))).toBe(true);
+    else expect(text.startsWith(thanks)).toBe(true);
   });
 
   it("lets only the later budget settle the decision after an explicit correction", () => {

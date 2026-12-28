@@ -13,8 +13,9 @@ export function checkTradeCase([message, types, required, forbidden, relativeDat
   const actualTypes = [...new Set(brief.items.filter((item) => item.evidence.length &&
     trade.test(item.type)).map(({ type }) => type))].sort().join(" ");
   const expectedTypes = types.split(" ").sort().join(" ");
+  // A Hinglish ask keeps the English wording of a narrowed question in `question`.
   const matches = (rule: string) => rule.startsWith("/")
-    ? questions.some(({ ask }) => new RegExp(rule.slice(1, -1), "iu").test(ask))
+    ? questions.some(({ ask, question }) => new RegExp(rule.slice(1, -1), "iu").test(ask + " " + question))
     : questions.some(({ id }) => id === rule);
 
   const errors = [];

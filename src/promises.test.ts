@@ -5,7 +5,9 @@ import { replyText } from "./reply";
 
 /** Each message comes from a review that tried to make the reply promise something it should not. */
 const reply = (message: string) => replyText(buildBrief(message, extractWithRules(message)));
-const promised = (message: string) => reply(message).split("\n").filter((line) => line.startsWith("- ") || line.includes("as I understand it")).join("\n");
+/** What the reply takes on: everything it states. The numbered questions only ask. */
+const promised = (message: string) => reply(message).split("\n").filter((line) => !/^\d+\. /u.test(line)).join("\n");
+const deliveryDate = /\bready (?:by|before|within|on|in|after)\b|\bneed it ready\b|confirm the date/iu;
 
 describe("the reply never takes on work the client keeps, refuses or postpones", () => {
   it.each([
@@ -25,11 +27,12 @@ describe("the reply never takes on work the client keeps, refuses or postpones",
   it.each([
     "Website by 10 January, or else by 15 January.",
     "We need to make a payment to you by 10 January.",
-  ])("does not turn this into a delivery date: %s", (message) => expect(reply(message)).not.toMatch(/You’d like it/));
+  ])("does not turn this into a delivery date: %s", (message) => expect(reply(message)).not.toMatch(deliveryDate));
 
   it("does not ask for a date it has just repeated", () => {
     const text = reply("Need the website within 2 days.");
-    expect(text).toContain("You’d like it within 2 days.");
+    expect(text).toMatch(deliveryDate);
+    expect(text).toContain("ready within 2 days.");
     expect(text).not.toContain("What date do you need it by?");
   });
 

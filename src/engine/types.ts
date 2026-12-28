@@ -26,13 +26,16 @@ export const READING_REASONS = {
 } as const;
 export type Reading = { [K in keyof typeof READING_REASONS]: { kind: K; reason: typeof READING_REASONS[K][number] } }[keyof typeof READING_REASONS];
 export type WorkProposal = { type: ItemType; quote: string };
-export type QuestionProposal = { decisionId: string; question: string };
+/** `decisionId` is "new" for a question our list does not have; `quote` is then the words it is about. */
+export type QuestionProposal = { decisionId: string; question: string; quote?: string };
 export type ExtraQuestion = { question: string; quote: string };
 export interface ReadingDetails {
   work?: WorkProposal[];
   reading?: Reading;
   questions?: QuestionProposal[];
   also?: ExtraQuestion | null;
+  /** One sentence saying the request back, checked against the message before use. */
+  summary?: string;
 }
 export interface ExtractionProposal extends ReadingDetails { points: ExtractedPoint[] }
 
@@ -89,4 +92,7 @@ export interface Brief {
   work?: WorkProposal[];
   questionWording?: QuestionProposal[];
   also?: ExtraQuestion | null;
+  summary?: string;
+  /** Decisions still open that the message half answers, so they are listed but never asked. */
+  notAsked?: Record<string, string>;
 }
