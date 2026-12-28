@@ -10,7 +10,7 @@ import { pageNames, readableTitle, statedPages, timingClash, withoutRepeats } fr
 import { questionTopics } from "./topics";
 import { checkSupport, clientDoesIt, overlaps, sentences } from "./support";
 import type { Brief, ExtractedPoint, Item, ItemType, Question, ReadingDetails, RejectedPoint, Span } from "./types";
-import { deadlinePressure, isSubjectPoint, relativeDeadline, requestedWork, workMentions } from "./work";
+import { deadlinePressure, isSubjectPoint, isTradeCare, relativeDeadline, requestedWork, workMentions } from "./work";
 
 const vague = ["modern", "simple", "clean", "asap", "quickly", "soon", "reasonable", "nice", "professional",
   "minimal", "minimalist", "sleek", "stylish", "elegant", "beautiful", "fast", "urgent", "affordable", "good",
@@ -142,7 +142,7 @@ function assess(source: string, point: ExtractedPoint, mentions: ReturnType<type
   const support = checkSupport(source, span);
   if (support === "negated") return { point, reason: "negated" };
   if (clientDoesIt(source, span, point.type)) return { point, reason: "client-does-it" };
-  if (isSubject(span)) return { point, reason: "subject" };
+  if (isSubject(span) || (point.type === "upkeep" && isTradeCare(source, span))) return { point, reason: "subject" };
 
   const vagueWords = vagueSpans(span);
   const candidate: Candidate = { point, span, evidence: [span], vagueWords, settled: [] };
@@ -306,8 +306,11 @@ function settleTiming(source: string, items: Item[]): void {
   }
   const clash = dated.length ? undefined : timingClash(source);
   if (!clash) return;
+  // "By Friday" is a real day. Rush words that disagree never remove it.
+  const names = (item: Item) => item.evidence.some(({ quote }) => /\d/u.test(quote) || relativeDeadline.test(quote));
+  if (items.some((item) => item.type === "deadline" && names(item))) return;
   for (const item of [...items]) {
-    if (item.type === "deadline" && !item.evidence.some(({ quote }) => /\d/u.test(quote))) items.splice(items.indexOf(item), 1);
+    if (item.type === "deadline") items.splice(items.indexOf(item), 1);
   }
   items.push({
     id: "client-timing", type: "deadline", title: `“${clash.hurry.quote}” or “${clash.calm.quote}”`, label: "unclear", place: "waiting",

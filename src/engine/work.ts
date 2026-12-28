@@ -159,4 +159,9 @@ const weekday = String.raw`(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|somvaar
 const festival = String.raw`(?:diwali|deepavali|holi|eid|christmas|navratri|dussehra|onam|puja|shaadi|shadi)`;
 export const relativeDeadline = new RegExp(String.raw`\b${festival}\s+se\s+p[ea]hle\b|\b(?:(?:by|before|on|due|deadline(?: is|:)?|by the end of)\s+(?:(?:this|next|coming)\s+)?${weekday}|(?:(?:by|before|on|due)\s+)?(?:this|next|coming)\s+(?:${weekday}|week(?:end)?|month)|(?:by |before )?end of (?:the |this )?(?:week|month)|${weekday}\s+(?:tak|ke pehle)|(?:by |before )?(?:tomorrow|today|tonight)|(?:kal|agle hafte)\s+tak)\b|(?<!\S)^${weekday}(?=\s*[.!?]?$)`, "iu");
 
+/** "AC maintenance business" is what the client does, not care for this site. */
+const tradeCare = /\b(?:AC|air[- ]?con(?:ditioning|ditioner)?|property|building|lift|elevator|car|bike|vehicle|pool|garden|home|house|facility|plumbing|electrical|machine|equipment|generator|solar)\s+maintenance\b|\bmaintenance\s+(?:business|company|firm|agency|contractors?|shop)\b/giu;
+export const isTradeCare = (source: string, span: { start: number; end: number }): boolean =>
+  [...source.matchAll(tradeCare)].some((match) => match.index < span.end && span.start < match.index + match[0].length);
+
 export const deadlinePressure = /\b(?:ASAP|as soon as possible|urgent(?:ly)?|jaldi|festivals?|wedding(?: season)?|shaadi|shadi|launch(?:es|ing)?|relaunch|opening|diwali|deepavali|holi|eid|christmas|navratri|dussehra|onam|puja)\b/iu;

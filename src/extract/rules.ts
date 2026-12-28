@@ -114,7 +114,8 @@ const rules: Rule[] = [
   },
   {
     type: "upkeep",
-    mention: /\b(?:maintenance|maintain(?:ing|ed|s)?|upkeep|keep(?:ing)? (?:it|(?:the|our) (?:web\s?)?site) (?:updated|up[- ]to[- ]date)|(?:updates?|support|changes) after (?:the )?launch|updat(?:e|ing) (?:it|(?:the|our) (?:web\s?)?site))\b/i,
+    // "AC maintenance business" is their trade, not work on this site.
+    mention: /\b(?:(?<!\b(?:AC|air[- ]?con(?:ditioning|ditioner)?|property|building|lift|elevator|car|bike|vehicle|pool|garden|home|house|facility|plumbing|electrical|machine|equipment|generator|solar)\s)maintenance(?!\s+(?:business|company|firm|agency|contractors?|shop|services?\s+(?:business|company|firm)))|maintain(?:ing|ed|s)?|upkeep|keep(?:ing)? (?:it|(?:the|our) (?:web\s?)?site) (?:updated|up[- ]to[- ]date)|(?:updates?|support|changes) after (?:the )?launch|updat(?:e|ing) (?:it|(?:the|our) (?:web\s?)?site))\b/i,
     answer: { id: "upkeep.who", pattern: SCOPE_ANSWERS["upkeep.who"]! },
   },
   {

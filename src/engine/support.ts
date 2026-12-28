@@ -1,7 +1,7 @@
 import type { Span } from "./types";
 
 const negation = /\b(?:no|not|never|without|don['’]?t|doesn['’]?t|didn['’]?t|won['’]?t|can['’]?t|cannot|isn['’]?t|aren['’]?t|nah[iy]+n?|nai|nhi|mat|(?:hata|nikal)\s*(?:do|dijiye|dein)|hatao|(?:abhi|filhal)\s+rehne\s+(?:do|dijiye|dein))\b|नहीं|मत/iu;
-const hedge = /\b(?:maybe|unless|if\s+possible|might|not\s+sure|perhaps|possibly|shayad|shaayad|agar\s+(?:possible|ho\s+sake|budget)|only\s+if|if\s+(?:the\s+|my\s+|our\s+)?(?:budget|price|cost)|if\s+it(?:['’]?s|\s+is)|later(?!\s+than)|(?:next|second)\s+(?:phase|version)|phase\s+(?:2|two)|baad\s+me(?:i)?n?)\b|शायद/iu;
+const hedge = /\b(?:maybe|(?:i|we)\s+doubt|doubtful|unless|if\s+possible|might|not\s+sure|perhaps|possibly|shayad|shaayad|agar\s+(?:possible|ho\s+sake|budget)|only\s+if|if\s+(?:the\s+|my\s+|our\s+)?(?:budget|price|cost)|if\s+it(?:['’]?s|\s+is)|later(?!\s+than)|(?:next|second)\s+(?:phase|version)|phase\s+(?:2|two)|baad\s+me(?:i)?n?)\b|शायद/iu;
 const correction = /\b(?:actually|instead|scrap\s+that|scratch\s+that|forget\s+that|correction|uski\s+jagah|iske\s+bajay)\b|उसकी जगह|इसके बजाय/iu;
 const refersBack = /\b(?:scrap\s+that|scratch\s+that|forget\s+that|actually\s*[,–—-]?\s*(?:no|nahi)|(?:remove|drop|skip|cancel|delete)\s+(?:it|that)|(?:do|use|make|go\s+with)\s+(?:\w+\s+instead|an?\s+\w+\s+one|(?:it|that)\b[^.!?]*\binstead)|(?:actually|correction)\s*[,–—-]?\s*(?:use|make)\s+(?:it|that))\b/iu;
 const common = new Set("the and for with from this that these those please need needs want wants make have will should would could about actually instead scrap scratch forget correction project website site work build add use put give send some must our your but also then just change switch replace keep only date due deliver finish don doesn didn won isn aren any all yes thanks thank thing okay chahiye nahi hai".split(" "));
@@ -53,7 +53,7 @@ const notTheirs = /\b(?:my\s+(?:cousin|brother|sister|uncle|aunt|neighbou?r|coll
 /** "Actually 8000 max" corrects the number just before it without naming it again. */
 const newNumber = /^[^\p{L}\p{N}]*(?:actually|sorry|correction|no|wait|make\s+(?:it|that))\b.*\d/iu;
 const politeRequest = /\b(?:(?:can|could|would|will)\s+(?:you|u)|please|how\s+much|price|cost|quote|charge|kitna|kitne|sakte|sakoge)\b/iu;
-const leftOpen = /\b(?:you\s+decide|up\s+to\s+you|whichever|either|your\s+call|not\s+(?:yet\s+)?decided|jo\s+aap|(?:we'?re|we\s+are|i'?m|i\s+am|was|were)\s+(?:thinking|hoping|considering|wondering|leaning)|thinking\s+(?:of|about)|(?:i|we)(?:'?ll|\s+will)\s+(?:confirm(?!\s+(?:each|every|all)\b)|let\s+you\s+know|get\s+back|check(?!\s+(?:the\s+)?(?:facts|translation))|see|tell\s+you|decide)|soch\s+rahe?|bata(?:unga|ungi|enge|denge)|dekhte\s+hain)\b/iu;
+const leftOpen = /\b(?:you\s+decide|up\s+to\s+you|whichever|either|your\s+call|not\s+(?:yet\s+)?decided|jo\s+aap|(?:we'?re|we\s+are|i'?m|i\s+am|was|were)\s+(?:thinking|hoping|considering|wondering|leaning)|thinking\s+(?:of|about)|(?:i|we)(?:'?ll|\s+will)\s+(?:confirm(?!\s+(?:each|every|all)\s+(?:(?:the|our)\s+)?(?:bookings?|appointments?|orders?|slots?|one)\b)|let\s+you\s+know|get\s+back|check(?!\s+(?:the\s+)?(?:facts|translation))|see|tell\s+you|decide)|soch\s+rahe?|bata(?:unga|ungi|enge|denge)|dekhte\s+hain)\b/iu;
 
 /** "My friend has online booking" describes someone else's work, not this project. */
 export const aboutSomeoneElse = (sentence: string): boolean => notTheirs.test(sentence) && !wants.test(sentence);
@@ -70,7 +70,7 @@ export function clientDoesIt(source: string, span: Span, type: string): boolean 
   if (!sentence) return false;
   const own = clauses(sentence).filter((clause) => overlaps(clause, span)).map(({ quote }) => quote).join(" ");
   // "We'll confirm each booking ourselves" says how booking works. It does not take the work away.
-  return themselves.test(own) && !(type === "booking" && /\b(?:confirm|approve)/iu.test(own)) || ((type === "payments" || type === "deadline") && payingUs.test(own)) || (type === "deadline" && quoteDate.test(own)) ||
+  return themselves.test(own) && !(type === "booking" && /\b(?:confirm|approve)/iu.test(own) && !/\b(?:take|handle|manage)\b(?:\s+(?:and|&|or)\s+(?:confirm|approve)|[^,;]{0,40}\b(?:ourselves|myself)\b)/iu.test(sentence.quote)) || ((type === "payments" || type === "deadline") && payingUs.test(own)) || (type === "deadline" && quoteDate.test(own)) ||
     (["writing", "photo", "video", "social", "logo"].includes(type) && clientProduces.test(own));
 }
 
