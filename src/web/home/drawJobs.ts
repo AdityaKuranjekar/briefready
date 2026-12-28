@@ -1,4 +1,5 @@
 import { branchFits, type Picks } from "./graph";
+import { pen } from "./pen";
 import { clamp, mix, smooth } from "./timeline";
 import { boxY, curve, endY, jobAt, unsureY, type Layout, type Point } from "./tree";
 
@@ -19,23 +20,7 @@ export function drawJobs(cx: CanvasRenderingContext2D, frame: JobsFrame) {
   const { layout, picks, hover, phrase } = frame;
   const colour = COLOURS[phrase]!;
   const { root, boxX, boxW, midX, endX } = layout;
-  const line = (points: Point[], alpha: number, grown: number, tint = colour) => {
-    if (grown <= 0) return;
-    cx.globalAlpha = alpha * frame.alpha;
-    cx.strokeStyle = tint;
-    cx.lineWidth = 1.6;
-    cx.beginPath();
-    const last = Math.ceil((points.length - 1) * grown);
-    for (let i = 0; i <= last; i++) i ? cx.lineTo(points[i]![0], points[i]![1]) : cx.moveTo(points[i]![0], points[i]![1]);
-    cx.stroke();
-  };
-  const dot = ([x, y]: Point, radius: number, alpha: number, tint = colour) => {
-    cx.globalAlpha = alpha * frame.alpha;
-    cx.fillStyle = tint;
-    cx.beginPath();
-    cx.arc(x, y, radius, 0, 7);
-    cx.fill();
-  };
+  const { line, dot } = pen(cx, colour, frame.alpha);
 
   cx.lineCap = cx.lineJoin = "round";
   const lit = (ends: number[]) => {

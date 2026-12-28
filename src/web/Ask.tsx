@@ -1,0 +1,252 @@
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
+import { choicesFor, titleFor } from "../assist/choices";
+import type { Brief, Question } from "../engine/types";
+import { displayLabel } from "../reply";
+import { Button } from "./Buttons";
+import { ask as copy, hero, know, result } from "./copy";
+import { ease } from "./home/autopilot";
+import { COLOURS } from "./home/drawJobs";
+import { still } from "./home/motion";
+import { pen } from "./home/pen";
+import { curve, type Point } from "./home/tree";
+import { marksFor, phraseFor } from "./marks";
+import { asksFor, choiceFor, tasteFor, type Action, type State } from "./state";
+import "./home/world.css";
+import "./home/home.css";
+import "./home/scenes.css";
+import "./ask.css";
+
+const choicesOf = (brief: Brief, question: Question) => choicesFor(question.id, tasteFor(brief, question)?.options);
+const lineOf = (question: Question) => ({ id: question.id, text: question.ask, question });
+/** Their words without the last full stop, cut at a word when they run long. */
+const short = (words: string) => {
+  const clean = words.trim().replace(/[.,;:]+$/u, "");
+  return clean.length <= 60 ? clean : clean.slice(0, 60).replace(/\s+\S*$/u, "") + "…";
+};
+
+/** Their message, with the words behind each question underlined in its colour. */
+function Said({ brief, asks, at }: { brief: Brief; asks: Question[]; at: number }) {
+  let done = 0;
+  const parts = marksFor(brief, asks.map(lineOf)).filter(({ kind }) => kind === "asked").map((mark) => {
+    const lead = brief.source.slice(done, mark.start);
+    done = mark.end;
+    const on = mark.questions.includes(at);
+    return <span key={mark.start}>{lead}<b className={"h-phrase c" + (on ? at : mark.questions[0]!) % 3 + (on ? " on" : "")}>
+      {brief.source.slice(mark.start, mark.end)}</b></span>;
+  });
+  return <div className="ask-said" role="region" aria-label={result.message} tabIndex={brief.source.length > 160 ? 0 : undefined}>
+    <p>{parts}{brief.source.slice(done)}</p>
+  </div>;
+}
+
+interface Branch { x: number; y: number; right: number; lit: number; chosen: boolean; dashed: boolean }
+interface Picture { root: Point; branches: Branch[]; colour: string; cream: string; fan: number }
+
+function paint(cx: CanvasRenderingContext2D, { root, branches, colour, cream, fan }: Picture, strength: number, grow: number) {
+  const { line, dot } = pen(cx, colour, strength);
+  for (const { x, y, right, lit, dashed } of branches) {
+    cx.setLineDash(dashed ? [3, 7] : []);
+    line(curve(root, [x, y], 24), lit, Math.min(1, grow / .7), dashed ? cream : colour);
+    cx.setLineDash([]);
+    if (dashed) continue;
+    // Behind each choice, one end for every way the questions after it could go.
+    for (let end = 0; end < fan; end++) {
+      const tip: Point = [right + 64, y + (end - (fan - 1) / 2) * Math.min(9, 44 / fan)];
+      line(curve([right, y], tip, 10), lit * .7, (grow - .5) * 2);
+      if (grow >= 1) dot(tip, 2.4, lit);
+    }
+  }
+  cx.globalAlpha = 1;
+}
+
+/** The branches behind the pills. One loop, which runs while something grows and then sleeps. */
+function useGraph(key: string, colour: string, fan: number) {
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const hover = useRef(-1);
+  const last = useRef<Picture | null>(null);
+  const change = useRef<{ key: string; start: number; from: Point | null; old: Picture | null }>({ key: "", start: 0, from: null, old: null });
+  const frame = useRef(0);
+  const redraw = useRef(() => {});
+
+  redraw.current = () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame((now) => {
+      const host = box.current, surface = canvas.current;
+      // A phone shows a plain line beside the pills instead, so there is nothing to draw.
+      if (!host || !surface || !surface.offsetParent) return;
+      const area = surface.getBoundingClientRect();
+      const scale = Math.min(devicePixelRatio || 1, 2);
+      if (surface.width !== Math.round(area.width * scale) || surface.height !== Math.round(area.height * scale)) {
+        surface.width = Math.round(area.width * scale);
+        surface.height = Math.round(area.height * scale);
+      }
+      const any = host.querySelector("[data-chosen]");
+      const branches = [...host.querySelectorAll<HTMLElement>("[data-branch]")].map((node, index): Branch => {
+        const at = node.getBoundingClientRect();
+        const chosen = node.hasAttribute("data-chosen");
+        return { x: at.left - area.left, y: at.top + at.height / 2 - area.top, right: at.right - area.left,
+          lit: chosen ? 1 : hover.current === index ? .9 : any ? .15 : .55, chosen, dashed: node.matches(".un") };
+      });
+      const start = host.querySelector("[data-root]")!.getBoundingClientRect();
+      const root: Point = [start.left + start.width / 2 - area.left, start.top + start.height / 2 - area.top];
+      const picture: Picture = { root, branches, colour, fan,
+        cream: getComputedStyle(host).getPropertyValue("--w-cream").trim() };
+      const since = still() ? 1 : Math.min(1, (now - change.current.start) / 450);
+      const grown = ease(since);
+      const cx = surface.getContext("2d")!;
+      cx.setTransform(scale, 0, 0, scale, 0, 0);
+      cx.clearRect(0, 0, area.width, area.height);
+      cx.lineCap = cx.lineJoin = "round";
+      const { from, old } = change.current;
+      if (old && since < 1) paint(cx, old, 1 - grown, 1);
+      cx.save();
+      // The next question grows out of the end of the choice just made.
+      if (from && since < 1) {
+        const size = .25 + .75 * grown;
+        cx.translate(from[0] + (picture.root[0] - from[0]) * grown, from[1] + (picture.root[1] - from[1]) * grown);
+        cx.scale(size, size);
+        cx.translate(-picture.root[0], -picture.root[1]);
+      }
+      paint(cx, picture, 1, grown);
+      cx.restore();
+      last.current = picture;
+      if (since < 1) redraw.current();
+    });
+  };
+
+  useEffect(() => {
+    if (change.current.key !== key) {
+      const old = last.current;
+      const chosen = old?.branches.find((branch) => branch.chosen);
+      change.current = { key, start: performance.now(), from: chosen ? [chosen.right, chosen.y] : null, old };
+      hover.current = -1;
+    }
+    redraw.current();
+  });
+  useEffect(() => {
+    const watch = new ResizeObserver(() => redraw.current());
+    watch.observe(box.current!);
+    void document.fonts.ready.then(() => redraw.current());
+    return () => { watch.disconnect(); cancelAnimationFrame(frame.current); };
+  }, []);
+
+  return { box, canvas, light: (index: number) => { hover.current = index; redraw.current(); } };
+}
+
+export function Ask({ state, brief, asks, at, dispatch, onStep, onNew }: {
+  state: State; brief: Brief; asks: Question[]; at: number; dispatch: (action: Action) => void;
+  onStep: (step: number | undefined) => void; onNew: () => void;
+}) {
+  const question = asks[at]!;
+  const { edits } = state.draft;
+  const picked = choiceFor(edits, question.id);
+  const { options, date } = choicesOf(brief, question);
+  const title = titleFor(question.id, question.question, tasteFor(brief, question)?.options);
+  const phrase = phraseFor(brief, lineOf(question))?.quote;
+  const next = at + 1 < asks.length ? at + 1 : undefined;
+  const after = asks.slice(at + 1).reduce((total, each) => total * Math.max(1, choicesOf(brief, each).options.length), 1);
+  const graph = useGraph(question.id, COLOURS[at % 3]!, after > 1 ? Math.min(9, after) : 0);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [day, setDay] = useState("");
+  useEffect(() => {
+    setDay("");
+    return () => clearTimeout(timer.current);
+  }, [question.id]);
+
+  const understood = [...new Set(brief.items
+    .filter((item) => item.origin === "client" && (item.place !== "waiting" || displayLabel(item) === "confirmed"))
+    .flatMap((item) => item.evidence.slice(0, 1).map(({ quote }) => short(quote))))];
+  const meanings = asksFor(brief, edits).filter(({ id }) => !choiceFor(edits, id))
+    .reduce((total, each) => total * Math.max(1, choicesOf(brief, each).options.length), 1);
+  const typed = typeof picked === "string" && !options.some(({ value }) => value === picked) ? picked : "";
+
+  /** A pick goes in as the freelancer's own suggestion. "Not sure" leaves the question for the client. */
+  function choose(value: string | null) {
+    clearTimeout(timer.current);
+    if (value !== picked) dispatch({ type: "answer", id: question.id, value, ...(value !== null && { mine: true }) });
+    // A short pause shows the branch that was chosen.
+    timer.current = setTimeout(() => onStep(next), still() ? 0 : 420);
+  }
+  function write(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const words = String(new FormData(event.currentTarget).get("words") ?? "").trim();
+    if (words) choose(words);
+  }
+  function pickDate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (day) choose(copy.by(new Date(day + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long" })));
+  }
+  function arrows(event: KeyboardEvent<HTMLElement>) {
+    const move = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
+    const target = event.target as HTMLElement;
+    if (!move || !target.matches(".h-pick, #work-title")) return;
+    const pills = [...event.currentTarget.querySelectorAll<HTMLElement>(".h-pick")];
+    const from = pills.indexOf(target);
+    event.preventDefault();
+    pills[from < 0 ? 0 : (from + move + pills.length) % pills.length]?.focus();
+  }
+  const lights = (index: number) => ({ onPointerEnter: () => graph.light(index), onPointerLeave: () => graph.light(-1),
+    onFocus: () => graph.light(index), onBlur: () => graph.light(-1) });
+  const fields = (date ? 1 : 0) + (options.length ? 0 : 1);
+
+  return <main className="ask night" onKeyDown={arrows}>
+    <header className="ask-bar">
+      <span className="wordmark">{hero.brand}</span>
+      <Button className="txt" onClick={onNew}>{result.newMessage}</Button>
+    </header>
+    <div className="ask-words">
+      <Said brief={brief} asks={asks} at={at} />
+      <div key={question.id} className="ask-title">
+        <p>{copy.step(at + 1, asks.length)}</p>
+        {!phrase && <p>{copy.silent}</p>}
+        <h1 id="work-title" tabIndex={-1}>
+          {phrase && <span>{copy.wrote} <q className={"c" + at % 3}>{short(phrase)}</q>.</span>} <span>{title}</span>
+        </h1>
+        <p>{options.length ? copy.choose : copy.write}</p>
+      </div>
+    </div>
+    <div ref={graph.box} className={"ask-graph c" + at % 3}>
+      <canvas ref={graph.canvas} aria-hidden="true" />
+      <i className="ask-root" data-root aria-hidden="true" />
+      <ul key={question.id} role="group" aria-label={title}>
+        {options.map(({ label, value }, index) => <li key={value}>
+          <button type="button" className="h-pick" data-branch data-chosen={picked === value || undefined} aria-pressed={picked === value}
+            onClick={() => choose(value)} {...lights(index)}>{label}</button>
+        </li>)}
+        {!options.length && <li>
+          <form className="ask-field" data-branch data-chosen={typed ? true : undefined} onSubmit={write}>
+            <label>{copy.know}<input name="words" defaultValue={typed} maxLength={200} autoComplete="off" /></label>
+            <Button type="submit" className="ask-use">{copy.use}</Button>
+          </form>
+        </li>}
+        {date && <li>
+          <form className="ask-field" data-branch data-chosen={typed ? true : undefined} onSubmit={pickDate}>
+            <label>{copy.date}<input type="date" value={day} onChange={(event) => setDay(event.target.value)} /></label>
+            <Button type="submit" className="ask-use">{copy.useDate}</Button>
+            {typed && <p>{typed}</p>}
+          </form>
+        </li>}
+        <li>
+          <button type="button" className="h-pick un" data-branch data-chosen={picked === null || undefined} aria-pressed={picked === null}
+            onClick={() => choose(null)} {...lights(options.length + fields)}>{know.unsure}</button>
+        </li>
+      </ul>
+    </div>
+    <div className="ask-foot">
+      {understood.length > 0 && <div className="ask-known">
+        <p>{copy.understood}</p>
+        <ul aria-label={copy.understood}>
+          {understood.slice(0, 4).map((words) => <li key={words}>✓ {words}</li>)}
+          {understood.length > 4 && <li>{copy.more(understood.length - 4)}</li>}
+        </ul>
+      </div>}
+      {meanings > 1 && <p className="h-count" role="status"><b>{meanings}</b> {copy.could}</p>}
+      <div className="ask-moves">
+        {at > 0 && <Button className="txt" onClick={() => onStep(at - 1)}>{copy.back}</Button>}
+        <Button className="txt" onClick={() => onStep(undefined)}>{copy.skip}</Button>
+      </div>
+    </div>
+  </main>;
+}

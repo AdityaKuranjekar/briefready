@@ -37,6 +37,8 @@ interface Draft {
   before?: Draft;
   /** How many edits came with the follow-up. Undo steps back past these to `before`. */
   base?: number;
+  /** The question on screen before the reply. Not set once the reply is showing. */
+  step?: number;
 }
 
 export interface State {
@@ -54,6 +56,7 @@ export type Action = Edit
   | ({ type: "read" } & Read)
   | ({ type: "followup"; answers?: { id: string; value: string }[] } & Read)
   | { type: "back" }
+  | { type: "step"; step: number | undefined }
   | { type: "reply"; value: string | null }
   | { type: "document"; name: "Brief" | "Checklist"; value: string | null }
   | { type: "undo" }
@@ -143,6 +146,22 @@ function withChoices(brief: Brief, question: Question, text: string): string {
   return text.replace(question.ask, () => taste.options.length ? replyCopy.taste(taste.word, taste.options) : replyCopy.tasteExample(taste.word));
 }
 
+/** The questions worth putting to the freelancer: the brief's own, less any they left out of the reply. */
+export function asksFor(brief: Brief, edits: Edit[]): Question[] {
+  if (brief.reading && brief.reading.kind !== "request") return [];
+  const { left } = replyChoices(edits);
+  return brief.questions.filter(({ id }) => !left.has(id));
+}
+
+/** What the freelancer last said about a question: words, null for "not sure", undefined for nothing yet. */
+export function choiceFor(edits: Edit[], id: string): string | null | undefined {
+  for (let at = edits.length - 1; at >= 0; at--) {
+    const edit = edits[at]!;
+    if (edit.type === "answer" && edit.id === id) return edit.value;
+  }
+  return undefined;
+}
+
 /** The suggested reply with the user's choices in it, and which of its lines are questions. */
 export function composedReply(brief: Brief, edits: Edit[]): { text: string; questions: ReplyLine[] } {
   const engine = replyText(brief);
@@ -187,7 +206,14 @@ export function reducer(state: State, action: Action): State {
       return { ...state, draft: { ...draft, message: action.value } };
     case "read":
       if (brief || action.source !== draft.message || !action.source.trim() || action.source.length > MESSAGE_LIMIT) return state;
-      return openDraft({ ...draft, points: action.points, details: action.details, mode: action.mode, reason: action.reason });
+      {
+        const read = openDraft({ ...draft, points: action.points, details: action.details, mode: action.mode, reason: action.reason, step: undefined });
+        return asksFor(read.brief!, []).length ? { ...read, draft: { ...read.draft, step: 0 } } : read;
+      }
+    case "step":
+      if (!brief) return state;
+      return { ...state, notice: "", draft: { ...draft,
+        step: action.step !== undefined && action.step >= 0 && action.step < asksFor(brief, draft.edits).length ? action.step : undefined } };
     case "followup": {
       if (!brief || !action.source.startsWith(draft.message) || action.source.length > MESSAGE_LIMIT) return state;
       const { source, points, details, mode, reason } = action;
@@ -316,6 +342,7 @@ function parseDraft(value: unknown): Draft | null {
     mode: value.mode === "ai" || value.mode === "rules" ? value.mode : undefined,
     reason: typeof value.reason === "string" ? value.reason : undefined,
     replyBasis: typeof value.replyBasis === "string" ? value.replyBasis : undefined,
+    ...(typeof value.step === "number" && Number.isInteger(value.step) && value.step >= 0 && { step: value.step }),
     ...(before && { before, base: typeof value.base === "number" ? value.base : 0 }) };
 }
 

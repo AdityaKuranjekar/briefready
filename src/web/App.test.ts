@@ -37,14 +37,15 @@ describe("reading and reply notices", () => {
     });
     const edited = reducer(opened, { type: "reply", value: "I can do it for 15,000." });
     const changed = reducer(edited, { type: "add", itemType: "other", title: "Contact form" });
-    const html = renderDraft(changed.draft);
+    // The reply page, past the questions.
+    const html = renderDraft({ ...changed.draft, step: undefined });
     expect(html).not.toContain('class="unused"');
     expect(html).toContain("AI is busy. We used our own rules.");
     expect(html).toContain("Your brief changed after you edited this reply.");
     expect(html).toContain("Check before you send: 15,000 is not in their message or answers.");
     expect(html).toContain("Use the suggested reply");
     expect(html).toMatch(/<button(?![^>]*disabled)[^>]*class="button primary copy"[^>]*>.*?<span>Copy reply<\/span>/);
-    expect(renderDraft(reducer(changed, { type: "reply", value: null }).draft)).not.toContain("Check before you send");
+    expect(renderDraft({ ...reducer(changed, { type: "reply", value: null }).draft, step: undefined })).not.toContain("Check before you send");
   });
 });
 

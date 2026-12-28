@@ -1,0 +1,61 @@
+/* The questions for the freelancer, on the home page's night. Pills, underlines and the count share its rules. */
+.ask { --soft: color-mix(in srgb, #fff 72%, var(--w-night)); position: relative; min-height: 100svh; display: grid; grid-template-columns: 31vw minmax(0, 1fr); grid-template-rows: auto 1fr auto; column-gap: 2vw; padding: 0 4vw 20px; background: var(--w-night); color: #fff; font-size: 19px; }
+.ask :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.ask .button { white-space: nowrap; }
+/* Focus moves to the title for screen readers. A title is not a control, so it draws no ring. */
+.ask h1[tabindex="-1"]:focus-visible { outline: none; }
+.ask-bar { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; min-height: 72px; }
+.ask-words { grid-area: 2 / 1; min-width: 0; }
+.ask-said { max-height: 22svh; overflow-y: auto; white-space: pre-wrap; line-height: 1.6; padding: 0 4px 4px; margin: 0 -4px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, #fff 24%, var(--w-night)) var(--w-night); }
+.ask .h-phrase { margin: 0 -.12em; padding: 0 .12em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.ask-title { margin-top: 3svh; animation: ask-in .3s var(--w-ease) both; }
+.ask-title > p { color: var(--soft); }
+.ask h1 { margin: 6px 0 10px; font-size: clamp(28px, min(2.8vw, 5.4svh), 46px); font-weight: 600; letter-spacing: -.03em; line-height: 1.1; font-stretch: 90%; text-wrap: balance; }
+.ask h1 span { display: block; }
+.ask h1 q { color: var(--c); }
+/* The graph starts 37% across and 45% down, as on the home page: the column begins there, under the 72px header. */
+.ask-graph { grid-area: 2 / 2 / 4 / 3; position: relative; min-width: 0; min-height: calc(90svh - 144px); align-self: start; display: flex; align-items: center; }
+.ask-graph canvas { position: absolute; top: 0; left: -16px; width: calc(100% + 16px); height: 100%; pointer-events: none; }
+.ask-root { position: absolute; left: -6px; top: calc(45svh - 78px); width: 12px; height: 12px; border-radius: 50%; background: var(--w-cream); }
+.ask-graph ul { position: relative; display: flex; flex-direction: column; gap: clamp(22px, 6svh, 62px); width: min(360px, 68%); margin-left: 34%; }
+.ask-graph li { animation: ask-in .3s var(--w-ease) both; }
+.ask-graph li:nth-child(2) { animation-delay: 50ms; }
+.ask-graph li:nth-child(3) { animation-delay: 100ms; }
+.ask-graph li:nth-child(4) { animation-delay: 150ms; }
+.ask .h-pick { position: static; width: 100%; min-height: 52px; cursor: pointer; white-space: nowrap; }
+.ask-field { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 12px 16px; border-radius: 25px; background: color-mix(in srgb, #fff 6%, var(--w-night)); box-shadow: inset 0 0 0 1.5px var(--c); }
+.ask-field label { flex: 1 1 180px; min-width: 0; font-weight: 550; line-height: 1.3; }
+.ask-field input { display: block; width: 100%; margin-top: 6px; color: var(--w-ink); background: var(--w-cream); border: 0; color-scheme: light; }
+.ask .ask-use { min-height: 48px; padding: 0 18px; border-radius: 24px; background: var(--w-cream); color: var(--w-night); font-weight: 600; }
+.ask-field > p { width: 100%; color: var(--c); }
+.ask-foot { grid-area: 3 / 1; display: flex; flex-direction: column; gap: 14px; align-self: end; margin-top: 20px; }
+.ask-known > p { color: var(--soft); }
+.ask-known ul { display: flex; flex-wrap: wrap; gap: 2px 18px; line-height: 1.4; }
+.ask .h-count { display: flex; align-items: center; gap: 14px; }
+.ask .h-count b { font-size: clamp(56px, 11svh, 108px); }
+.ask-moves { display: flex; gap: 28px; }
+@keyframes ask-in { from { opacity: 0; transform: translateX(-14px); } }
+
+@media (max-width: 899px) {
+  .ask { display: flex; flex-direction: column; padding: 0 20px 20px; font-size: 17px; }
+  .ask-bar { min-height: 56px; }
+  .ask-said { max-height: 6.4em; }
+  .ask-title { margin-top: 16px; }
+  .ask h1 { font-size: 27px; }
+  .ask-graph { display: block; min-height: 0; margin-top: 22px; }
+  .ask-root { left: -1px; top: -10px; }
+  .ask-graph canvas { display: none; }
+  /* One line down the side, with a short stub to each pill. */
+  .ask-graph ul { width: auto; margin: 0; gap: 12px; }
+  .ask-graph li { position: relative; padding-left: 26px; }
+  .ask-graph li::before { content: ""; position: absolute; left: 4px; top: 0; bottom: -12px; border-left: 1.5px solid var(--c); }
+  .ask-graph li:last-child::before { bottom: 50%; }
+  .ask-graph li::after { content: ""; position: absolute; left: 4px; top: 50%; width: 22px; border-top: 1.5px solid var(--c); }
+  .ask .h-pick { font-size: 17px; padding-inline: 16px; }
+  .ask-foot { align-self: stretch; margin-top: 24px; }
+  .ask .h-count b { font-size: 56px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask *, .ask *::before { animation: none !important; transition: none !important; }
+}

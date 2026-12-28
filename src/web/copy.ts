@@ -111,8 +111,11 @@ export const errors = {
 export const reading = {
   label: "Reading their message",
   waiting: "Reading their words",
-  slow: "Still reading. Skip uses the quick check.",
+  slow: "This is taking longer than usual. Skip uses the quick check.",
   steps: ["Personal details covered", "Reading the message", "Checking every quote"],
+  noDetails: "No personal details found",
+  stepDone: ", done",
+  stepNow: ", happening now",
   skip: "Skip",
   busy: "AI is busy. We used our own rules.",
   rules: "Read by our own rules.",
@@ -126,6 +129,7 @@ export const result = {
   asksNothing: (count: number) => "Your reply has no questions now, but " + points(count) + " still open.",
   nothingClear: "Nothing in their message was clear enough. Read it once more, or add a point yourself.",
   undo: "Undo",
+  changeAnswers: "Change my answers",
   newMessage: "New message",
   wrote: "They wrote",
   message: "Client message",
@@ -278,4 +282,23 @@ export const notices = {
   noCondition: "Condition removed.",
   isClear: " It’s clear now.",
   isOpen: " It’s open again.",
+};
+
+/** The questions for the freelancer, between reading and the reply. */
+export const ask = {
+  step: (at: number, of: number) => "Question " + at + " of " + of,
+  wrote: "They wrote",
+  silent: "They didn’t say.",
+  choose: "Choose what you think they mean.",
+  write: "Write what you know, or ask them.",
+  understood: "Already understood",
+  more: (count: number) => "and " + count + " more",
+  could: "jobs it could still mean",
+  back: "Back",
+  skip: "Skip to the reply",
+  know: "I know this",
+  use: "Use this",
+  date: "Or pick the date",
+  useDate: "Use this date",
+  by: (day: string) => "ready by " + day,
 };

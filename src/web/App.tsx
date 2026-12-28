@@ -4,11 +4,12 @@ import type { FormEvent } from "react";
 import { buildBrief } from "../engine/buildBrief";
 import { answersFound } from "../assist/index";
 import { startReading } from "./extract";
+import { Ask } from "./Ask";
 import { Home } from "./Home";
 import { readMessageFile } from "./readFile";
 import { Reading } from "./Reading";
 import { Result } from "./Result";
-import { DRAFT_KEY, MESSAGE_LIMIT, composedReply, initialState, reducer, restoreDraft } from "./state";
+import { DRAFT_KEY, MESSAGE_LIMIT, asksFor, composedReply, initialState, reducer, restoreDraft } from "./state";
 import "./styles.css";
 import { errors, notices, reading as readingCopy } from "./copy";
 import type { Brief } from "../engine/types";
@@ -169,6 +170,27 @@ export function App() {
     focus(target);
   }
 
+  /** Moves between the questions and the reply. */
+  function step(next: number | undefined) {
+    dispatch({ type: "step", step: next });
+    window.scrollTo(0, 0);
+    focus("work-title");
+  }
+
+  function fresh() {
+    moving(() => {
+      setFile(null);
+      setError(null);
+      setFileError("");
+      dispatch({ type: "new" });
+      window.scrollTo(0, 0);
+      focus("message");
+    });
+  }
+
+  const asks = brief ? asksFor(brief, draft.edits) : [];
+  const asking = draft.step !== undefined && draft.step < asks.length;
+
   const screen = !brief ? <Home message={draft.message} error={error} file={file?.name ?? ""}
     fileBusy={fileBusy} fileError={fileError} notice={state.notice}
     undo={state.previousDraft ? undo : undefined} onRead={read} onChange={changeMessage}
@@ -178,20 +200,14 @@ export function App() {
       setFile(null);
       focus("message");
     }} />
-    : <Result key={draft.message} arriving={pending !== null} problem={error?.text} state={state} brief={brief} dispatch={dispatch} onUndo={undo} focus={focus}
+    : asking ? <Ask key={draft.message} state={state} brief={brief} asks={asks} at={draft.step!} dispatch={dispatch} onStep={step} onNew={fresh} />
+    : <Result onAnswers={asks.length ? () => step(0) : undefined} key={draft.message} arriving={pending !== null} problem={error?.text} state={state} brief={brief} dispatch={dispatch} onUndo={undo} focus={focus}
     onFollowUp={followUp} onBack={() => moving(() => {
       setError(null);
       dispatch({ type: "back" });
       window.scrollTo(0, 0);
       focus("message");
-    })} onNew={() => moving(() => {
-      setFile(null);
-      setError(null);
-      setFileError("");
-      dispatch({ type: "new" });
-      window.scrollTo(0, 0);
-      focus("message");
-    })} />;
+    })} onNew={fresh} />;
 
   return <>
     {(!pending || pending.landing) && screen}

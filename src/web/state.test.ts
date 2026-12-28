@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { briefText, checklistText, replyText } from "../reply";
 import { extractMessage } from "./extract";
-import { MESSAGE_LIMIT, composedReply, initialState, reducer, replyNeedsReview, restoreDraft } from "./state";
+import { MESSAGE_LIMIT, asksFor, choiceFor, composedReply, initialState, reducer, replyNeedsReview, restoreDraft } from "./state";
 
 async function draftWithItems() {
   const source = "We need a home, menu and contact page, plus online orders.";
@@ -181,5 +181,38 @@ describe("the reply the user shapes", () => {
     expect(next.brief!.questions.length).toBeGreaterThan(0);
     expect(next.notice).toContain("Message on WhatsApp");
     expect(reducer(next, { type: "undo" }).draft).toEqual(state.draft);
+  });
+});
+
+describe("the questions between reading and the reply", () => {
+  it("starts at the first question, keeps its place over a reload and ends at the reply", async () => {
+    const state = await draftWithItems();
+    const count = asksFor(state.brief!, []).length;
+    expect(count).toBeGreaterThan(0);
+    expect(state.draft.step).toBe(0);
+    const second = reducer(state, { type: "step", step: 1 });
+    expect(restoreDraft(JSON.stringify(second.draft)).draft.step).toBe(count > 1 ? 1 : undefined);
+    expect(reducer(second, { type: "step", step: count }).draft.step).toBeUndefined();
+    expect(reducer(second, { type: "step", step: undefined }).draft.step).toBeUndefined();
+  });
+
+  it("remembers a pick as the freelancer's own, and not sure as neither", async () => {
+    const state = await draftWithItems();
+    const id = asksFor(state.brief!, [])[0]!.id;
+    expect(choiceFor(state.draft.edits, id)).toBeUndefined();
+    const picked = reducer(state, { type: "answer", id, value: "an order form", mine: true });
+    expect(choiceFor(picked.draft.edits, id)).toBe("an order form");
+    expect(picked.answers).toEqual({});
+    expect(picked.brief!.items).toEqual(state.brief!.items);
+    const unsure = reducer(picked, { type: "answer", id, value: null });
+    expect(choiceFor(unsure.draft.edits, id)).toBeNull();
+    expect(composedReply(unsure.brief!, unsure.draft.edits).text).not.toContain("My suggestion");
+  });
+
+  it("does not ask about a question that was left out of the reply", async () => {
+    const state = await draftWithItems();
+    const id = asksFor(state.brief!, [])[0]!.id;
+    const left = reducer(state, { type: "leave", id });
+    expect(asksFor(left.brief!, left.draft.edits).map((question) => question.id)).not.toContain(id);
   });
 });
