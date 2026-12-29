@@ -34,30 +34,7 @@ We chose that trade on purpose. An extra question costs a minute.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A([Client message<br/>or PDF]) --> B[Hide phones,<br/>emails, IDs]
-    subgraph Browser
-      B
-      E{Is the quote<br/>in the message?}
-      F{Did the client<br/>settle it?}
-      G([Brief, reply,<br/>checklist])
-    end
-    B -->|covered text only| C[Limits and<br/>$3 a day budget]
-    subgraph Cloudflare Worker
-      C
-    end
-    C --> D[Gemini<br/>suggests points]
-    D --> E
-    C -. AI down, slow<br/>or over a limit .-> R[Our own rules]
-    B -. offline .-> R
-    R --> E
-    E -->|no| X[Dropped]
-    E -->|yes| F
-    F -->|yes| G1[Confirmed] --> G
-    F -->|not quite| G2[Unclear] --> G
-    F -->|never said| G3[Missing] --> G
-```
+![The message is covered in the browser, passes limits on our server, Gemini suggests points, then our code finds each quote and decides: Confirmed, Unclear or Missing. If AI is down, our own rules read it](docs/images/flow.svg)
 
 The words around each quote matter as much as the quote:
 
