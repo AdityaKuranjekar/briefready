@@ -123,3 +123,7 @@ AI agents helped research the problem, plan the project, write and review code, 
 - [How we test the reading, with results](docs/EVAL.md)
 - [Quality targets and measurements](docs/QUALITY.md)
 - [Problem statement](docs/PROBLEM.md)
+
+## Licence
+
+[MIT](LICENSE). Packages and fonts keep their own licences: see the [disclosures](docs/DISCLOSURES.md).
