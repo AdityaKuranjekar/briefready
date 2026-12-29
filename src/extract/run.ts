@@ -49,10 +49,33 @@ export function keepVagueWords(points: ExtractedPoint[], rulePoints: readonly Ex
 }
 
 /** A model sometimes leaves out "by 20 January". What the rules can settle from exact words is kept. */
+const small = /\b(?:hi|hello|hey|please|pls|can|could|you|we|i|us|me|my|our|need|want|would|like|to|have|get|build|make|create|design|develop|do|a|an|the|for|and|it|is|chahiye|banao|banana|hai)\b|[^\p{L}\p{N}]+/giu;
+
+/** A model sometimes files "Build a modern website quickly" as one unknown job. When our rules read every word of
+ *  it, their separate points replace it. Any word they did not read keeps the model's point. */
+function splitWhole(points: ExtractedPoint[], rulePoints: readonly ExtractedPoint[]): ExtractedPoint[] {
+  return points.flatMap((point) => {
+    if (point.type !== "other") return [point];
+    const inside = rulePoints.filter(({ type, quote }) => type !== "other" && point.quote.includes(quote));
+    if (!inside.some(({ type }) => type !== "style" && type !== "deadline")) return [point];
+    const left = inside.reduce((text, { quote }) => text.replace(quote, " "), point.quote).replace(small, "");
+    if (left) return [point];
+    return inside.filter(({ type, quote }) => !points.some((other) => other !== point && other.type === type && other.quote.includes(quote)));
+  });
+}
+
+/** "4 page ka" alone loses what the pages are for. */
+function nameWebsite(points: ExtractedPoint[], rulePoints: readonly ExtractedPoint[]): ExtractedPoint[] {
+  const site = /\bweb\s?site\b/iu;
+  const pages = points.filter(({ type }) => type === "pages");
+  const named = rulePoints.find(({ type, quote }) => type === "pages" && site.test(quote));
+  return pages.length && named && !pages.some(({ quote }) => site.test(quote)) ? [named, ...points] : points;
+}
+
 export function keepClearPoints(points: ExtractedPoint[], rulePoints: readonly ExtractedPoint[], source: string): ExtractedPoint[] {
   const missed = rulePoints.filter(({ type, settles }) => settles.length && settles.every(({ decisionId }) =>
     !points.some((point) => point.type === type && point.settles.some((entry) => entry.decisionId === decisionId && locateQuote(source, entry.quote)))));
-  return [...points, ...missed];
+  return nameWebsite(splitWhole([...points, ...missed], rulePoints), rulePoints);
 }
 
 function unmaskDetails(details: ReadingDetails, entries: readonly MaskEntry[]): ReadingDetails {

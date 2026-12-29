@@ -37,11 +37,11 @@ describe("what is marked in their message", () => {
       { type: "ordering", title: "Online orders", quote: "Customers should be able to order online.", settles: [] },
     ], checkDetails(text, { questions: [
       { decisionId: "ordering.how", question: "How should customers pay when they order online?", quote: "order online" },
-      { decisionId: "hosting.who", question: "Do you already have a domain and hosting?", quote: "website" },
+      { decisionId: "new", question: "Is there an old site this one replaces?", quote: "website" },
     ], summary: "So you need a modern website for your bakery." }));
     const lines = composedReply(brief, []).questions;
-    const hosting = lines.find(({ text }) => text.includes("hosting"));
-    expect(hosting && phraseFor(brief, hosting)?.quote).toBe("website");
+    const old = lines.find(({ text }) => text.includes("old site"));
+    expect(old && phraseFor(brief, old)?.quote).toBe("website");
     // Asked how they order, the reply must not ask how they pay.
     expect(lines.find(({ id }) => id === "ordering.how")?.text).toContain("How should your customers order");
   });
