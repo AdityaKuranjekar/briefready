@@ -1,65 +1,138 @@
+<div align="center">
+
 # BriefReady
 
-A client writes: "a modern website, plus online orders". Is that a WhatsApp button, an order form or a cart with payment? A freelancer who guesses pays for the guess.
+**Turn a vague client message into a brief you can price.**
 
-**Open it: https://briefready.briefready.workers.dev** (no sign-in)
+[**Try it live**](https://briefready.briefready.workers.dev) (no sign-in) · [How it works](#how-it-works) · [Benchmarks](#benchmarks) · [Run it](#run-it-yourself) · [Docs](#docs)
 
-Paste the message. BriefReady drafts a brief that keeps three things apart: what the client confirmed, in their own words, what is unclear, and what is missing. It adds a deliverables checklist and a reply with at most three questions. You can edit and copy all of it. It never guesses, and it never promises a price or a date for you.
+![A client message is pasted, read, turned into one question, then a draft brief, a reply and a checklist](docs/images/demo.gif)
 
-![The result page: the client's message on the left with the draft brief in three groups, and the reply with questions on the right](docs/images/result.jpg)
+</div>
 
-![The question screen: the client wrote "order online", and the graph branches into three choices and "I'm not sure"](docs/images/ask.jpg)
+> "Build a modern website quickly."
 
-## Why not just ask an AI?
+What is "modern"? Which pages? By when? A freelancer who guesses pays for the guess.
 
-AI suggests points here, but plain code decides. Every quote must exist in the message, and the words around it are checked: a "no", a "maybe", a later correction, someone else's shop. On our 40 test messages, Gemini 3.5 Flash-Lite with a plain prompt called 102 of 276 unsettled points clear. BriefReady, with the same model, made that mistake 8 times, and held back 20 of 31 settled points in return (3 for the model alone). The answer key was made by AI, and we tuned on these messages: read [how we test](docs/EVAL.md) before quoting this.
+BriefReady reads the message and keeps three things apart:
 
-## Run locally
+| | What it means | From the message above |
+|---|---|---|
+| 🟢 **Confirmed** | The client clearly said it. Their exact words are shown. | Nothing yet |
+| 🟠 **Unclear** | They said something, but it could mean many things. | "modern", "website", "quickly" |
+| 🔴 **Missing** | They never mentioned it, and it changes the job. | Who sends the text and photos, who approves, who updates the site later |
 
-With Node.js 22, run these from the project folder and open the URL Vite prints.
+Then it writes a **reply with at most three questions**, a **project brief** and a **deliverables checklist**. You can edit and copy all of it. It never offers a price or a date for you.
 
-```sh
-npm ci
-npm run typecheck
-npm run dev
-```
+## Why not just ask a chatbot?
+
+Because a chatbot fills the gaps for you, and a wrong "yes, that's settled" costs you the job. Here, **AI only suggests. Plain code decides.**
+
+![Of 276 open points, Gemini alone wrongly called 102 settled and BriefReady 8. Of 31 settled points, Gemini alone held back 3 and BriefReady 20](docs/images/accuracy.svg)
+
+We chose that trade on purpose. An extra question costs a minute.
 
 ## How it works
 
-The site is live at https://briefready.briefready.workers.dev, with no sign-in. Paste a message and press **Check this message**. Answer up to three questions, or press **Skip to the reply**. The result page has:
+```mermaid
+flowchart LR
+    A([Client message<br/>or PDF]) --> B[Hide phones,<br/>emails, IDs]
+    subgraph Browser
+      B
+      E{Is the quote<br/>in the message?}
+      F{Did the client<br/>settle it?}
+      G([Brief, reply,<br/>checklist])
+    end
+    B -->|covered text only| C[Limits and<br/>$3 a day budget]
+    subgraph Cloudflare Worker
+      C
+    end
+    C --> D[Gemini<br/>suggests points]
+    D --> E
+    C -. AI down, slow<br/>or over a limit .-> R[Our own rules]
+    B -. offline .-> R
+    R --> E
+    E -->|no| X[Dropped]
+    E -->|yes| F
+    F -->|yes| G1[Confirmed] --> G
+    F -->|not quite| G2[Unclear] --> G
+    F -->|never said| G3[Missing] --> G
+```
 
-- **They wrote**: the client's message, with the quoted words underlined.
-- **Draft brief**: every point, kept apart as confirmed, unclear or missing, with the client's words under it. **Change** renames a point, adds an **Include only if** condition or removes it.
-- **Questions to send**: the reply with its questions, ready to edit and copy.
-- **Project brief** and **Checklist**: both can be edited and copied. What is not settled stays "To be confirmed".
-- **Not used**: points set aside because the words are not in the message, the client said no, or they will do it themselves.
+The words around each quote matter as much as the quote:
 
-An edited reply is kept. You are warned if the brief changed since, or if the reply holds a price, date or number that is not in the message or answers.
+| The client writes | A quick reader hears | BriefReady |
+|---|---|---|
+| "Budget 5000. Actually 8000 max." | 5000 | Holds it: corrected later |
+| "My cousin's shop has online booking." | Add booking | Leaves it out: someone else's shop |
+| "2-3 options dikhana" | A fixed count | Does not fix a number: it is a range |
+| "I will do the order form myself" | Build a form | Sets it aside: the client does it |
+| "Take it over from 1 March" | Due 1 March | Does not call it a due date: work starts then |
 
-Your draft and edited reply are saved in this browser.
+It reads English and Hinglish. More of these are in [how we test](docs/EVAL.md#what-each-fix-came-from).
 
-The browser masks recognised sensitive text before sending an extraction request. The deployed Worker calls Google Gemini. The browser checks the returned quotes against your message and uses its own local rules if the API is unavailable, including in local Vite. If reading takes more than six seconds, you can choose the quick local reading.
+## Benchmarks
 
-## Tests
+**Reading accuracy.** 40 messages, 307 points, one run each.
 
-- `npm run typecheck` checks TypeScript.
-- `npm test` runs the unit tests.
-- `npm run build` builds the production frontend into `dist/`.
-- `npm run e2e` builds and checks it in headless Chrome through DevTools using Node 22. It uses the standard Windows Chrome path or `CHROME_PATH` and starts and stops its own Vite preview.
+| Reading | Wrongly called settled, of 276 | Settled but held back, of 31 | Quotes not in the message |
+|---|---:|---:|---:|
+| Gemini 3.5 Flash-Lite, plain prompt | 102 | 3 | 1 of 181 |
+| **BriefReady, same model** | **8** | 20 | **0** |
 
-If an isolated test environment prevents Chrome's own sandbox from starting, set `E2E_CHROME_NO_SANDBOX=1` for the e2e command in that environment only.
+Read this with care. AI wrote the messages and the answer key, and we fixed bugs using them. The two rows differ in instructions as well as checks. An earlier build of ours scored 6 and 18, so a few points can be chance. [Full method, and a newer set](docs/EVAL.md).
 
-## Limits
+**A flood of requests.**
 
-The editor accepts up to 6,000 JavaScript string units per message. The API allows each visitor 10 reads a minute, 50 an hour and 100 a day, and everyone together 100 an hour and 500 a day in total. Days and minutes are counted in UTC. Masking and extraction use heuristics. Review the result before sending it. Price, effort, and delivery commitments are yours to decide.
+![Of 20,000 simulated requests, 106 reached the AI](docs/images/flood.svg)
+
+**Everything else we check.**
+
+| Check | Result on 29 December 2026 | Run it |
+|---|---|---|
+| Unit tests | 1,587 pass | `npm test` |
+| Real Chrome: mouse, keyboard, phone width, offline | 63 pass | `npm run e2e` |
+| Failure drills: AI down, slow, over budget, bad requests | 24 of 24 | `npm run drills` |
+| Counting under load, fake AI and storage | 0 wrong counts | `npm run load` |
+| Secrets in files and history | none found | `npm run scan` |
+
+## Run it yourself
+
+You need Node.js 22. No key is needed: without one, our own rules read the message.
+
+```sh
+npm ci
+npm run dev
+```
+
+To use AI or put it on your own Cloudflare account, follow the [runbook](docs/RUNBOOK.md).
+
+## Privacy and limits
+
+- Your browser hides the phone numbers, emails and ID numbers it finds before AI reads the message. It can miss some.
+- Our server stores no messages. Your draft stays in your browser.
+- Each network gets 10 readings a minute, 50 an hour and 100 a day. Everyone together gets 100 an hour and 500 a day. After that, our own rules read the message.
+- Messages can be up to 6,000 characters. Check the brief before you send it. Price, effort and dates are yours to decide.
+- Known gaps, such as a very large attack from many networks, are listed in the [threat model](docs/THREATS.md).
 
 ## What comes next
 
-Three additions are planned for Round 3. None of them is built yet.
+Three additions are planned. None of them is built yet.
 
 1. **The client answers through a private link.** Today you paste their answer back by hand.
-2. **Compare two versions of a brief.** See each point as added, changed or dropped when a client changes their mind.
+2. **Compare two versions of a brief.** See what was added, changed or dropped when a client changes their mind.
 3. **It learns your trade.** Your usual questions come first, kept only in your browser.
+
+## Find your way around
+
+```text
+src/engine    decides Confirmed, Unclear or Missing
+src/extract   reads the message, with AI or with rules
+src/privacy   hides personal details
+src/server    limits, budget and the call to Gemini
+src/web       the screens
+bench, e2e, ops   accuracy, browser tests, drills and load
+```
 
 ## AI assistance
 

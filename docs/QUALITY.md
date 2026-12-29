@@ -19,9 +19,9 @@ Targets are not results. Nothing has been measured in production.
 | Check | Result |
 |---|---|
 | `tsc --noEmit` | Passed |
-| `vitest run` | 1,531 passed, 1 skipped |
+| `vitest run` | 1,587 passed, 1 skipped |
 | `STRESS=1 vitest run bench/invariants.test.ts` | Passed |
-| `vite build`, then both browser test parts | Passed, 30 of 30 and 30 of 30 |
+| `vite build`, then both browser test parts | Passed, 63 scenarios |
 
 ## Last local run, 28 Dec 2026
 
