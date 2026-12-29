@@ -27,7 +27,9 @@ function focus(id: string) {
   requestAnimationFrame(() => {
     const selected = id === "selected-quote" && document.querySelector<HTMLElement>('.source .quote[aria-pressed="true"]');
     const target = selected || document.getElementById(id);
-    (target ?? document.getElementById("work-title"))?.focus();
+    (target ?? document.getElementById("work-title"))?.focus({ preventScroll: id === "brief-title" });
+    // The brief they asked for starts at the top of the phone screen, not halfway down.
+    if (id === "brief-title") target?.closest("section")?.scrollIntoView({ block: "start" });
   });
 }
 
