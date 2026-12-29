@@ -13,16 +13,19 @@ Messages and expected labels were written by AI (Claude) and saved before the ru
 
 The first row is the fairer one, and the second is a tuning result. The two wrong Clears left are a video with its count and length, and posts with their count, platform and captions writer. The rules mark that core point Confirmed and list the other details apart; our labels had called the whole point open. We kept the labels. The two points still held back are cash on delivery said straight after a refusal, and a date changed with "make that".
 
-## Result on the model we ship, 28 December 2026
+## Result on the model we ship, 29 December 2026
 
 Gemini 3.5 Flash-Lite over its API, one run each, the same 40 messages and answer key as below.
 
 | Reading | Wrong Clears, of 276 | Still held back although settled, of 31 | Quotes not in the message |
 |---|---|---|---|
-| Gemini 3.5 Flash-Lite alone, plain prompt | 102 | 3 | 1 of 181 |
-| BriefReady: our prompt and our checks | 6 | 18 | 0 |
+| Gemini 3.5 Flash-Lite alone, plain prompt, 28 December | 102 | 3 | 1 of 181 |
+| BriefReady on 28 December | 6 | 18 | 0 |
+| BriefReady on 29 December, the Round 2 build | 8 | 20 | 0 |
 
-The two rows differ in the prompt as well as the checks, so this measures the whole reading step, not the checks alone. Holding back 18 of 31 settled points is the price, and it is the next thing to improve. These messages were used to fix bugs, so expect a new set to be harder.
+The Round 2 build is not better on this set. With one run each, a change of two points can be chance. One of the eight was a real mistake: "take it over from 1 March" read as a finish date. We fixed it after this run and did not run the set again.
+
+The two rows differ in the prompt as well as the checks, so this measures the whole reading step, not the checks alone. Holding back 20 of 31 settled points is the price, and it is the next thing to improve. These messages were used to fix bugs, so expect a new set to be harder.
 
 ## Earlier result with two other models, 27 December 2026
 
@@ -64,7 +67,7 @@ Each row is a permanent test in `src/engine/falseClear.test.ts`, `src/engine/set
 
 ## Other checks
 
-- The two results below were run before the 29 December changes to the rules and the prompt (an updates-after-launch decision), and have not been repeated.
+- The 27 and 28 December results were run before the 29 December changes to the rules and the prompt (an updates-after-launch decision). The 29 December row includes them.
 - `npm test`: unit and pipeline tests.
 - `STRESS=1 npx vitest run bench/invariants.test.ts`: 20,000 generated messages; every quote must exist in its message, and nothing refused may be promised.
 - `npm run e2e`: the built site in real Chrome, by mouse, by keyboard, at phone width, offline and with broken drafts.

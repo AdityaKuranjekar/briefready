@@ -24,6 +24,14 @@ describe("bugs found in review", () => {
   it.each(["I doubt we'll maintain the website ourselves.", "I doubt we will update the site ourselves."])("does not settle upkeep from a doubt: %s", (words) => {
     expect(confirmed("Need a website. " + words)).not.toContain("upkeep");
   });
+  it.each(["Need someone for our Instagram. We'd like someone to take it over from 1 March.", "Need 2 posts a week for LinkedIn, starting 1 February."])("does not call a start date a finish date: %s", (message) => {
+    const day = /1 (?:March|February)/u.exec(message)![0];
+    for (const points of [extractWithRules(message), [{ type: "deadline" as const, title: "Finish by " + day, quote: message.split(". ").at(-1)!, settles: [{ decisionId: "deadline.date", quote: day }] }]]) {
+      const brief = buildBrief(message, points);
+      expect(brief.items.filter(({ type, label }) => type === "deadline" && label === "confirmed")).toEqual([]);
+      expect(briefText(brief)).not.toMatch(/finish/iu);
+    }
+  });
   it("keeps a real day when rush words disagree", () => {
     const brief = read("Need a website. No rush on the blog. We need it by Friday, the home page ASAP.");
     expect(briefText(brief)).toMatch(/by Friday”/u);

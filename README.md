@@ -12,7 +12,7 @@ Paste the message. BriefReady drafts a brief that keeps three things apart: what
 
 ## Why not just ask an AI?
 
-AI suggests points here, but plain code decides. Every quote must exist in the message, and the words around it are checked: a "no", a "maybe", a later correction, someone else's shop. On our 40 test messages, Gemini 3.5 Flash-Lite with a plain prompt called 102 of 276 unsettled points clear. BriefReady, with the same model, made that mistake 6 times, and held back 18 of 31 settled points in return (3 for the model alone). The answer key was made by AI, and we tuned on these messages: read [how we test](docs/EVAL.md) before quoting this.
+AI suggests points here, but plain code decides. Every quote must exist in the message, and the words around it are checked: a "no", a "maybe", a later correction, someone else's shop. On our 40 test messages, Gemini 3.5 Flash-Lite with a plain prompt called 102 of 276 unsettled points clear. BriefReady, with the same model, made that mistake 8 times, and held back 20 of 31 settled points in return (3 for the model alone). The answer key was made by AI, and we tuned on these messages: read [how we test](docs/EVAL.md) before quoting this.
 
 ## Run locally
 

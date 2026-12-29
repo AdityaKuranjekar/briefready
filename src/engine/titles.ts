@@ -35,6 +35,11 @@ const listed = (names: string[]) => names.slice(0, -1).join(", ") + " and " + na
 const sentenceLike = /^(?:it|we|i|they|customers?|people|users?|visitors?|need\w*|want\w*|please|can|could|should|would|there|also|build|make|create)\b|^(?:order|book|pay)\s+(?:online|from|a)\b/iu;
 const asking = /^(?:(?:hi|hello|hey)\b[,!]?\s*)?(?:(?:it|we|i)\s+)?(?:(?:also\s+)?(?:need|needs|want|wants|would like)(?:\s+to\s+have)?|(?:please|can you|could you)(?:\s+(?:make|build|create|design|do))?|(?:build|make|create))\s+(?:(?:us|me)\s+)?(?:(?:a|an|the|some)\s+)?/iu;
 const date = /\b(?:(by|before|on|within)\s+)?(\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:\s+\d{4})?)/iu;
+/** "Take it over from 1 March" says when work starts, not when it is due. "From 1 to 5 March" is a range, not a start. */
+export const starts = (source: string, day: string): boolean => {
+  const at = source.toLowerCase().indexOf(day.toLowerCase());
+  return at > 0 && /\b(?:from|start(?:s|ing)?(?:\s+(?:on|from|by))?|begin(?:s|ning)?(?:\s+(?:on|from))?)\s+(?:the\s+)?$/iu.test(source.slice(0, at));
+};
 /** What they say they will send, up to where the sentence turns to something else. */
 const theySend = /\b(?:we|i)(?:['’]ll| will| can| shall)\s+(?:also\s+)?(?:send|share|provide|supply|give)\s+(?:(?!\b(?:but|you)\b)[^.;!?\n])*/iu;
 const assets = /\b(?:(?:menu|website)\s+)?(?:text|photos?|copy|content|images?|pictures?)\b/giu;
@@ -69,6 +74,7 @@ export function readableTitle(item: Pick<Item, "type" | "title" | "label" | "ope
   }
   if (type === "deadline") {
     const found = item.label === "confirmed" && (sentenceLike.test(title) || /^\d/u.test(title)) ? date.exec(said) : null;
+    if (found && !found[1] && starts(source, found[2]!)) return "Start " + found[2];
     return found ? "Finish " + (found[1]?.toLowerCase() ?? "by") + " " + found[2] : title;
   }
   if (type === "approval" || type === "budget" || type === "hosting" || !sentenceLike.test(title)) return title;

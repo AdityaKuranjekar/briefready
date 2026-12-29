@@ -6,7 +6,7 @@ import { hinglishParts, hinglishQuestions, isHinglish, soundsHinglish } from "./
 import { locateAll } from "./quote";
 import { clientBrings } from "./readback";
 import { unanswered } from "./slots";
-import { pageNames, readableTitle, statedPages, timingClash, withoutRepeats } from "./titles";
+import { pageNames, readableTitle, starts, statedPages, timingClash, withoutRepeats } from "./titles";
 import { questionTopics } from "./topics";
 import { checkSupport, clientDoesIt, overlaps, sentences } from "./support";
 import type { Brief, ExtractedPoint, Item, ItemType, Question, ReadingDetails, RejectedPoint, Span } from "./types";
@@ -117,6 +117,7 @@ function dateDoubt(source: string, span: Span): string | undefined {
   const month = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
   const found = new RegExp(`\\b(?:(\\d{1,2})(?:st|nd|rd|th)?[\\s-]+${month}|${month}\\s+(\\d{1,2}))\\b`, "iu").exec(span.quote);
   if (!found) return relativeDeadline.test(span.quote) ? "The client gave a relative deadline. It needs a calendar date." : undefined;
+  if (starts(source, found[0])) return "This is when they want it to start. They did not say when it is due.";
   const day = Number(found[1] ?? found[4]);
   const index = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ").indexOf((found[2] ?? found[3])!.toLowerCase());
   return day > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][index]! ? "That date is not on the calendar." : undefined;
