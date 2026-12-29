@@ -467,7 +467,9 @@ function choose(brief: Brief, items: Item[], candidates: Question[], fixed: Read
     site && /\b(?:domain|hosting)\b/iu.test(ask) && !/\b(?:domain|hosting)\b/iu.test(brief.source);
   const own = (brief.questionWording ?? []).flatMap(({ decisionId, question, quote }, index): Question[] => {
     if (hindi && !soundsHinglish(question)) return [];
-    const listed = candidates.find(({ id }) => id === decisionId);
+    // "Which sections or features?" is our pages question in other words. It is asked once.
+    const samePages = site && decisionId === "new" && /\b(?:pages?|sections?)\b/iu.test(question);
+    const listed = candidates.find(({ id }) => id === (samePages ? "pages.list" : decisionId));
     if (neverAsked.has(decisionId) || early(decisionId, question)) return [];
     if (listed) return [listed];
     const decision = DECISIONS.find(({ id }) => id === decisionId);
@@ -478,7 +480,7 @@ function choose(brief: Brief, items: Item[], candidates: Question[], fixed: Read
     const still = unanswered(question, brief.source);
     return still && !answered.has("extra-" + index) && items.length ? [ownQuestion(items, brief.source, "extra-" + index, still, quote)] : [];
   });
-  const ahead = own.slice(0, 3);
+  const ahead = own.filter((question, index) => own.findIndex(({ id }) => id === question.id) === index).slice(0, 3);
   // "ASAP" is not a date, and a rush changes the price, so it is always asked about.
   const rush = fromModel && /\b(?:asap|urgent(?:ly)?|quickly|soon|jaldi|turant)\b/iu.test(brief.source) &&
     !ahead.some(({ ask }) => /\b(?:when|by what|what date|which date|kab)\b/iu.test(ask.replace(/\bwhen you say\b/iu, "")));

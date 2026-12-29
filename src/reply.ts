@@ -145,7 +145,7 @@ function renderReply(brief: Brief, format: Format): string {
   // A job we do not know is not read back: half a sentence would sound like a guess.
   const unknown = open.some(({ id }) => id === "open-done");
   // AI read this, but its sentence did not pass. Rules would name the wrong job, so the reply just says thanks.
-  const unnamed = brief.questionWording !== undefined && !brief.summary;
+  const unnamed = brief.questionWording !== undefined && !brief.summary && (!brief.items.some(({ type }) => type === "pages") || brief.items.some(({ type }) => type === "other"));
   const said = summaryStands(brief) ? brief.summary! : unknown || unnamed ? "" : readBack(brief, superseded, { wanted: date, event });
   const lines = [frame.hello + (said ? " " + text(said) : questions.length ? "" : " " + frame.nothing)];
   for (const item of brief.items) {

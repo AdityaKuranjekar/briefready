@@ -13,7 +13,9 @@ const [statement, bakery, hinglish] = (saved as unknown as { message: string; po
 describe("real answers from the model", () => {
   it("reads the statement's own example as one website, with modern and quickly unclear", () => {
     expect(checklistText(statement!)).toMatch(/^\[ \] Website \(to be confirmed: which pages\)\n\nTo be confirmed\n- Modern look\n/u);
-    expect(statement!.questions.map(({ id }) => id)).toEqual(expect.arrayContaining(["pages.list", "content.who", "deadline.date"]));
+    expect(statement!.questions.map(({ ask }) => ask)).toEqual([expect.stringMatching(/pages/iu), expect.stringMatching(/text/iu), expect.stringMatching(/date/iu)]);
+    expect(replyText(statement!)).toMatch(/So you need a modern website/u);
+    expect(replyText(statement!)).not.toMatch(/domain|hosting/iu);
   });
   it("asks how customers order before payment, hosting or systems", () => {
     expect(bakery!.questions[0]!.id).toBe("ordering.how");
@@ -22,6 +24,7 @@ describe("real answers from the model", () => {
   it("names the website in Hinglish", () => {
     expect(checklistText(hinglish!)).toMatch(/^\[ \] Website, 4 pages/u);
     expect(replyText(hinglish!)).toMatch(/website/iu);
+    expect(hinglish!.questions.map(({ id }) => id)).toEqual(["pages.list", "deadline.date"]);
     expect(replyText(hinglish!)).not.toMatch(/domain/iu);
   });
   it("keeps an unknown job whole when a word in it was not read", () => {
