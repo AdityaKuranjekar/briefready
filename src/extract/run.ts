@@ -35,7 +35,9 @@ const words = (text: string) => text.normalize("NFC").toLowerCase().match(/[\p{L
 export function honestTitle(title: string, quote: string): string {
   const quoted = new Set(words(quote));
   const own = words(title);
-  if (own.some((word) => !LINKING.has(word)) && own.every((word) => quoted.has(word) || LINKING.has(word))) return title.trim();
+  if (own.some((word) => !LINKING.has(word)) && own.every((word) => quoted.has(word) || LINKING.has(word)) &&
+      // "Budget" beside "budget 8 hazaar" hides the one thing that matters.
+      (/\d/u.test(title) || !/\d/u.test(quote) || quote.length > 40)) return title.trim().charAt(0).toUpperCase() + title.trim().slice(1);
   const plain = quote.trim().replace(/[.,;:!?]+$/u, "");
   return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
