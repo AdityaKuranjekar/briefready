@@ -35,7 +35,7 @@ BriefReady helps freelancers and small teams turn one client message into a scop
 | App limit or upstream rate limit | Extraction returns 429 with `Retry-After`. The browser uses local rules and does not retry. |
 | Off switch or daily budget used | The API returns 200 with rules points and says why. |
 | Upstream or response failure | The Worker maps errors to safe JSON responses. The browser uses local rules on request or response failure. It also uses rules when Gemini yields no points and the rules find some. |
-| Slow upstream | The Worker allows 18 seconds in total, retry included, then answers with rules. The person can skip to a local reading; after 4 seconds the browser switches to it by itself. |
+| Slow upstream | The Worker allows 18 seconds in total, retry included, then answers with rules. The person can skip to a local reading; after 12 seconds the browser switches to it by itself. |
 | Storage unreadable or draft invalid | The browser starts a blank draft. When storage writes fail, the current draft remains usable during the visit. |
 | Browser already loaded and network drops | The next Read uses local rules. An uncached result illustration can fail to load, and a fresh visit still needs the site assets. |
 

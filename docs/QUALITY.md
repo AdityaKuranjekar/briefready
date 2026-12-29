@@ -5,7 +5,7 @@ Targets are not results. Nothing has been measured in production.
 | Area | Target | How to measure |
 |---|---|---|
 | Read availability | At least 99.9% of test reads each month show an editable brief. AI and rules both count. | Planned: a browser read against the deployed site every five minutes, counting failed page loads too. |
-| Read speed | p95 at most 5 s to a visible brief. | Planned on a fixed device and connection. The page switches to rules after 4 s. |
+| Read speed | p95 at most 5 s to a visible brief. | Planned on a fixed device and connection. The page switches to rules after 12 s. |
 | Scope accuracy | At most 5% of items the system clears lack support in the message. | Planned: two people label each cleared item and settle differences. AI and rules measured separately. See [EVAL.md](EVAL.md). |
 | Draft recovery | All reload and damaged-draft cases pass. | `npm run e2e` |
 | Accessibility | Main flow works by keyboard with visible focus; 44 × 44 px targets; 4.5:1 text contrast; no sideways scroll at 360, 768 or 1440 px; reduced motion respected. | `npm run e2e`. Screen readers and other browsers: planned. |

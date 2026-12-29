@@ -51,7 +51,7 @@ Logs: Cloudflare dashboard, the Worker's Logs tab. Each line has an `outcome`. I
 | `rate-limited` | Google said 429 | Check quota in AI Studio |
 | `unavailable` | Google down or refusing the key, or counter down | Check Google and Cloudflare status, then the key |
 | `bad-response` | Unreadable answer or wrong model name | Check `GEMINI_MODEL`; roll back if it follows a deploy |
-| `timeout` | No answer in 18 s (the page moves to rules at 4 s) | Check Google status |
+| `timeout` | No answer in 18 s (the page moves to rules at 12 s) | Check Google status |
 | `client-disconnected` | The person left, or the page moved to rules | Look only if it rises sharply |
 | `not-set-up` | No key | Add the key |
 | `spend-ceiling` | Today's budget is held or used | Check spend; raise the budget only on purpose |
