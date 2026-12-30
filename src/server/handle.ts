@@ -1,18 +1,23 @@
+import { createAdaptionExtractor, DEFAULT_ADAPTION_MODEL } from "../extract/adaption";
 import {
   checkBudget, createGeminiExtractor, DEFAULT_GEMINI_MODEL, DEFAULT_TIMEOUT_MS,
-  ExtractionDeadlineError, ExtractionError, type FetchLike, withinExtractionBudget,
+  ExtractionDeadlineError, ExtractionError, type ExtractionBudget, type FetchLike, withinExtractionBudget,
 } from "../extract/model";
 import { PROMPT_VERSION } from "../extract/prompt";
 import { messageView } from "../extract/guard";
 import { extractWithRules } from "../extract/rules";
 import { mask } from "../privacy/mask";
 import { visibleText } from "../privacy/readable";
+import { askReaders, readerPhrases } from "../readers/readers";
 import { hashVisitor, type Counter } from "./counter";
-import { budgetMicroUsd, meteredFetch, smallestReservation, SPEND_KEY, SpendError, type Usage } from "./spend";
+import { ADAPTION_PRICE, budgetMicroUsd, meteredFetch, smallestReservation, SPEND_KEY, SpendError, type Usage } from "./spend";
 
 export interface Env {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  /** The second provider. */
+  ADAPTION_API_KEY?: string;
+  ADAPTION_MODEL?: string;
   /** "1", "true", "on" or "yes" sends everyone to the rules path. */
   AI_OFF?: string;
   /** Daily ceiling for model calls in USD. Default 3. Anything that is not a positive number allows none. */
@@ -56,6 +61,8 @@ const DAY = 86_400_000;
 const HEALTH_CACHE_MS = 10_000;
 // Short, because a slot given back can free a share again.
 const FULL_MEMO_MS = 10_000;
+// Of the shared 18 seconds, what the first provider must leave for the second.
+const SECOND_TRY_MS = 8_000;
 const PLACEHOLDER = /\[(?:EMAIL|PHONE|UPI|URL|PAN|AADHAAR|BANK|ADDRESS|NAME)_\d+\]/g;
 
 const errorStatuses = {
@@ -82,7 +89,7 @@ const errorStatuses = {
 
 type ErrorCode = keyof typeof errorStatuses;
 
-type RulesProblem = "privacy-blocked" | "timeout" | "blocked" | "ai-off" | "spend-ceiling" | "spend-unknown";
+type RulesProblem = "privacy-blocked" | "timeout" | "blocked" | "ai-off" | "spend-ceiling" | "spend-unknown" | "ai-failed";
 
 interface RequestLog {
   requestId: string;
@@ -96,7 +103,26 @@ interface RequestLog {
   pointsKept: number;
   pointsDropped: Record<string, number>;
   model: string;
+  /** Who answered. */
+  provider?: Provider["name"];
   promptVersion: string;
+}
+
+interface Provider {
+  name: "gemini" | "adaption";
+  apiKey: string;
+  model: string;
+  price?: typeof ADAPTION_PRICE;
+}
+
+/** The providers that have a key, Gemini first. */
+function providersOf(env: Env): Provider[] {
+  const gemini = env.GEMINI_API_KEY?.trim();
+  const adaption = env.ADAPTION_API_KEY?.trim();
+  return [
+    ...(gemini ? [{ name: "gemini" as const, apiKey: gemini, model: env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL }] : []),
+    ...(adaption ? [{ name: "adaption" as const, apiKey: adaption, model: env.ADAPTION_MODEL?.trim() || DEFAULT_ADAPTION_MODEL, price: ADAPTION_PRICE }] : []),
+  ];
 }
 
 // Files served without the Worker get the same list from public/_headers; a test keeps the two equal.
@@ -133,10 +159,12 @@ function retryAfter(now: number, window: number): HeadersInit {
   return { "Retry-After": String(Math.ceil((window - now % window) / 1000)) };
 }
 
-async function health(env: Env, deps: Dependencies, now: number, model: string): Promise<object> {
+async function health(env: Env, deps: Dependencies, now: number): Promise<object> {
   const day = Math.floor(now / DAY) * DAY;
   const ceiling = budgetMicroUsd(env.AI_DAILY_BUDGET_USD);
   const count = async (key: string, start: number) => await deps.counter.read?.(key, start) ?? 0;
+  const providers = providersOf(env);
+  const cheapest = Math.min(...providers.map(({ model, price }) => smallestReservation(model, price)));
   let spent = 0;
   let usedUp: boolean;
   try {
@@ -144,12 +172,12 @@ async function health(env: Env, deps: Dependencies, now: number, model: string):
       count(SPEND_KEY, day), count("daily", day), count("hourly", Math.floor(now / HOUR) * HOUR),
     ]);
     spent = money;
-    usedUp = money + smallestReservation(model) > ceiling || daily >= DAILY_CAP ||
+    usedUp = money + cheapest > ceiling || daily >= DAILY_CAP ||
       hourly >= cap(env.SHARED_HOURLY_CAP, SHARED_HOURLY_CAP);
   } catch {
     usedUp = true;
   }
-  const ai = Boolean(env.GEMINI_API_KEY?.trim()) && !switchedOff(env) && !usedUp;
+  const ai = providers.length > 0 && !switchedOff(env) && !usedUp;
   // A rounded share of the ceiling, never amounts or anything about visitors.
   const spentShare = spent ? Math.min(1, Math.round(spent / Math.max(ceiling, 1) * 10) / 10) : 0;
   return { ok: true, ai, ...(spentShare ? { spentShare } : {}) };
@@ -234,7 +262,7 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
   if (deps.limit && !await deps.limit(visitorNetwork(deps.visitorKey(request))).catch(() => true)) {
     return error(log, "too-many-requests", retryAfter(now(), MINUTE));
   }
-  if (path !== "/api/extract" && path !== "/api/health") return error(log, "not-found");
+  if (path !== "/api/extract" && path !== "/api/readers" && path !== "/api/health") return error(log, "not-found");
 
   const origin = request.headers.get("Origin");
   const fetchSite = request.headers.get("Sec-Fetch-Site");
@@ -244,14 +272,17 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
 
   const method = path === "/api/health" ? "GET" : "POST";
   if (request.method !== method) return error(log, "method-not-allowed", { Allow: method });
-  const apiKey = env.GEMINI_API_KEY?.trim();
+  const readers = path === "/api/readers";
+  // Readers run at a higher temperature, so they try the cheaper provider first.
+  const providers = readers ? providersOf(env).reverse() : providersOf(env);
+  if (providers[0]) log.model = providers[0].model;
   const off = switchedOff(env);
   const ceiling = budgetMicroUsd(env.AI_DAILY_BUDGET_USD);
   if (path === "/api/health") {
     const current = now();
     let cached = deps.cache?.health;
     if (!cached || cached.until <= current) {
-      cached = { until: current + HEALTH_CACHE_MS, body: health(env, deps, current, log.model) };
+      cached = { until: current + HEALTH_CACHE_MS, body: health(env, deps, current) };
       if (deps.cache) deps.cache.health = cached;
     }
     return json(await cached.body);
@@ -276,9 +307,10 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
       deps.counter.take(key, start, Number.MAX_SAFE_INTEGER, start + length, -1).catch(() => {})));
   }
   function fallback(text: string, problem: RulesProblem): Response {
+    log.outcome = problem;
+    if (readers) return json({ unclear: [], mode: "rules", problem, ...metadata });
     const view = messageView(text);
     const points = view.blocked ? [] : extractWithRules(view.text);
-    log.outcome = problem;
     log.pointsKept = points.length;
     const reading = view.blocked ? { reading: view.blocked } : {};
     return json({ points, mode: "rules", problem, ...reading, ...metadata });
@@ -295,6 +327,8 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
         : undefined;
       if (typeof text === "string") log.characters = text.length;
       if (typeof text !== "string" || !text.trim() || text.length > MAX_TEXT_UNITS) return error(log, "invalid-text");
+      const phrases = readers ? readerPhrases(payload, text) : undefined;
+      if (readers && !phrases) return error(log, "invalid-text");
       source = text;
       const visible = visibleText(text);
 
@@ -303,7 +337,9 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
       // Nothing to read, so nothing is spent or counted.
       if (messageView(text).blocked) return fallback(text, "blocked");
       if (off) return fallback(text, "ai-off");
-      if (!apiKey) return error(log, "not-set-up");
+      const [first] = providers;
+      if (!first) return error(log, "not-set-up");
+      if (phrases && !phrases.length) return json({ unclear: [], mode: "ai", ...metadata });
 
       const current = now();
       const full = deps.cache?.full;
@@ -315,7 +351,7 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
       }
       const minute = Math.floor(current / MINUTE) * MINUTE;
       const day = Math.floor(current / DAY) * DAY;
-      const visitor = await hashVisitor(visitorNetwork(deps.visitorKey(request)), day, apiKey);
+      const visitor = await hashVisitor(visitorNetwork(deps.visitorKey(request)), day, first.apiKey);
       checkBudget(budget);
       const minuteAllowed = await deps.counter.take(`visitor-minute:${visitor}`, minute, cap(env.VISITOR_MINUTE_CAP, VISITOR_MINUTE_CAP), minute + MINUTE);
       checkBudget(budget);
@@ -343,28 +379,50 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
       }
 
       let usage: Usage | undefined;
-      const extractor = createGeminiExtractor({
-        apiKey,
-        model: log.model,
-        now,
-        retryBusy: true,
-        fetch: meteredFetch({
-          counter: deps.counter, model: log.model, day, ceiling,
-          fetch: (input, init) => {
-            log.attempts++;
-            return deps.fetch ? deps.fetch(input, init) : globalThis.fetch(input, init);
-          },
-          onUsage: (used) => {
-            usage = {
-              inputTokens: (usage?.inputTokens ?? 0) + used.inputTokens,
-              outputTokens: (usage?.outputTokens ?? 0) + used.outputTokens,
-              costUsd: Number(((usage?.costUsd ?? 0) + used.costUsd).toFixed(6)),
-            };
-            Object.assign(log, usage);
-          },
-        }),
+      const metered = ({ model, price }: Provider) => meteredFetch({
+        counter: deps.counter, model, price, day, ceiling,
+        fetch: (input, init) => {
+          log.attempts++;
+          return deps.fetch ? deps.fetch(input, init) : globalThis.fetch(input, init);
+        },
+        onUsage: (used) => {
+          usage = {
+            inputTokens: (usage?.inputTokens ?? 0) + used.inputTokens,
+            outputTokens: (usage?.outputTokens ?? 0) + used.outputTokens,
+            costUsd: Number(((usage?.costUsd ?? 0) + used.costUsd).toFixed(6)),
+          };
+          Object.assign(log, usage);
+        },
       });
-      const { points, dropped, details } = await extractor.extractDetailed(visible, budget);
+      /** Each provider in turn, inside one deadline. All but the last leave time for the next. */
+      async function firstAnswer<T>(ask: (provider: Provider, budget: ExtractionBudget) => Promise<T>): Promise<T> {
+        for (const [index, provider] of providers.entries()) {
+          const last = index === providers.length - 1;
+          try {
+            const answer = last ? await ask(provider, budget)
+              : await withinExtractionBudget(budget.deadline - SECOND_TRY_MS, now, budget.signal, (share) => ask(provider, share));
+            log.provider = provider.name;
+            log.model = metadata.model = provider.model;
+            return answer;
+          } catch (cause) {
+            checkBudget(budget);
+            if (last || cause instanceof SpendError) throw cause;
+          }
+        }
+        throw new ExtractionError("unavailable", "No model provider.");
+      }
+
+      if (phrases) {
+        const unclear = await firstAnswer((provider, share) =>
+          askReaders({ ...provider, fetch: metered(provider) }, visible, phrases, share));
+        log.pointsKept = unclear.length;
+        return json({ unclear, mode: "ai", ...metadata, ...(usage ? { usage } : {}) });
+      }
+      const { points, dropped, details } = await firstAnswer((provider, share) => {
+        const options = { apiKey: provider.apiKey, model: provider.model, now, retryBusy: true, fetch: metered(provider) };
+        const extractor = provider.name === "gemini" ? createGeminiExtractor(options) : createAdaptionExtractor(options);
+        return extractor.extractDetailed(visible, share);
+      });
       log.pointsKept = points.length;
       for (const { reason } of dropped) log.pointsDropped[reason] = (log.pointsDropped[reason] ?? 0) + 1;
       // The browser checks every extra against the original message.
@@ -376,6 +434,8 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
     if (cause instanceof SpendError && !log.attempts) await giveBack();
     if (cause instanceof SpendError && source !== undefined) return fallback(source, cause.reason);
     const code = cause instanceof ExtractionError ? cause.code : "unavailable";
+    // With a second provider the whole chain has been tried, so the rules answer.
+    if (providers.length > 1 && log.attempts && source !== undefined && code !== "client-disconnected") return fallback(source, "ai-failed");
     return error(log, code, code === "rate-limited" ? { "Retry-After": "30" } : undefined);
   }
 }
