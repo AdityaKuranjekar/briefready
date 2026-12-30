@@ -1,0 +1,37 @@
+.tools { min-height: 100svh; padding: 0 20px 96px; background: var(--w-cream); color: var(--w-ink); font-size: 18px; }
+html:has(main.tools) { background: var(--w-cream); }
+.tools-inner { width: min(820px, 100%); margin-inline: auto; }
+.tools-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 72px; }
+.tools h1 { font-size: clamp(40px, 8vw, 72px); margin: 32px 0 16px; }
+.tools h2 { font-size: clamp(30px, 5vw, 44px); }
+.tools h3 { font-size: 24px; margin-top: 16px; }
+.tools h4 { font-size: 18px; }
+.tools-part { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: 56px; padding-top: 32px; border-top: 2px solid var(--w-ink); }
+.tools-part > *, .tools-try > *, .tools-setup > * { max-width: 100%; }
+.tools code, .tools-cards code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 16px; overflow-wrap: anywhere; }
+.tools-address, .tools-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.tools .tabs { gap: 8px; width: 100%; border-bottom: 0; }
+.tools .tabs [role="tab"] { min-height: 44px; padding: 0 16px; border: 1px solid var(--w-ink); border-radius: 22px; font-size: 17px; }
+.tools .tabs [role="tab"][aria-selected="true"] { background: var(--w-ink); color: var(--w-cream); }
+.tools-setup, .tools-try { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; width: 100%; }
+.tools pre { width: 100%; padding: 16px; background: var(--w-paper); border-radius: 12px; white-space: pre-wrap; }
+.tools dl, .tools-answer { width: 100%; }
+.tools dl > div { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tools-note { font-size: 16px; }
+.tools blockquote { padding: 16px; background: var(--w-paper); border-radius: 12px; }
+.tools-answer { display: flex; flex-direction: column; gap: 16px; padding: 20px; background: var(--w-paper); border-radius: 12px; }
+.tools-answer ul, .tools-answer ol, .tools-steps, .tools-load, .tools-panel ul, .tools-panel ol { list-style: disc; padding-left: 24px; }
+.tools-answer ol, .tools-steps, .tools-load, .tools-panel ol { list-style: decimal; }
+.tools q { display: block; color: var(--soft); }
+.tools-steps { font-size: clamp(20px, 3vw, 26px); line-height: 1.35; }
+.tools-steps li + li { margin-top: 12px; }
+.tools-panel { width: min(340px, 100%); padding: 20px; background: var(--w-paper); border: 2px solid var(--w-ink); border-radius: 16px; font-size: 16px; }
+.tools-panel figcaption { font-weight: 700; margin-bottom: 12px; }
+.tools-panel p { margin-top: 8px; }
+.tools-panel-name { font-size: 20px; font-weight: 700; }
+.tools-download { justify-content: center; min-height: 54px; padding: 4px 28px; border-radius: 27px; background: var(--w-ink); color: var(--w-cream); font-weight: 600; text-decoration: none; }
+
+.tools-cards > section { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.tools-cards h3 { font-size: 18px; }
+.tools-cards p, .tools-cards a { font-size: 16px; }
+.tools-cards code { max-width: 100%; }
