@@ -1,0 +1,153 @@
+import "./trust.css";
+
+export type TrustMeasure = {
+  name: string;
+  plain: string;
+  wrong: number;
+  total: number;
+  target: number;
+};
+
+export type TrustResult = {
+  ranAt: string;
+  mode: string;
+  model: string;
+  cases: number;
+  labelledBy: string;
+  measures: TrustMeasure[];
+  known: string[];
+};
+
+export type TrustPageProps = {
+  result?: TrustResult | null;
+  onBack?: () => void;
+};
+
+function targetRate(target: number): number {
+  return target > 1 ? Math.min(1, target / 100) : Math.max(0, Math.min(1, target));
+}
+
+function measureRate(measure: TrustMeasure): number {
+  if (measure.total <= 0) return 0;
+  const right = Math.max(0, measure.total - measure.wrong);
+  return right / measure.total;
+}
+
+function isMet(measure: TrustMeasure): boolean {
+  return measure.total > 0 && measureRate(measure) >= targetRate(measure.target);
+}
+
+function pct(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
+
+function formatDate(iso: string): string {
+  return iso.includes("T") ? iso.slice(0, 10) : iso;
+}
+
+export function TrustPage({ result, onBack }: TrustPageProps) {
+  const sorted = result
+    ? [...result.measures].sort((a, b) => Number(isMet(a)) - Number(isMet(b)))
+    : [];
+  const metCount = sorted.filter(isMet).length;
+
+  return (
+    <main className="trust">
+      <div className="trust-inner">
+        <header className="trust-top">
+          <span className="wordmark">BriefReady</span>
+          {onBack ? (
+            <button type="button" className="button txt" onClick={onBack}>
+              Back to app
+            </button>
+          ) : (
+            <a href="#" className="txt">
+              Back to app
+            </a>
+          )}
+        </header>
+
+        <section className="trust-head">
+          <h1>Accuracy</h1>
+          <p className="quiet">
+            How BriefReady scores on a labelled set of client messages. Numbers come from the latest run.
+          </p>
+        </section>
+
+        {!result ? (
+          <section className="trust-card" aria-label="Status">
+            <h2>Not measured yet</h2>
+            <p className="quiet">
+              No run has been published yet. Run the check locally to produce a report.
+            </p>
+          </section>
+        ) : (
+          <>
+            <section className="trust-card" aria-labelledby="trust-summary">
+              <div className="trust-summary-head">
+                <h2 id="trust-summary">
+                  {metCount} of {sorted.length} targets met
+                </h2>
+                <p className="quiet">
+                  Ran on {formatDate(result.ranAt)} with {result.cases} cases ({result.mode}, {result.model}).
+                </p>
+              </div>
+              <p className="trust-meta">
+                <strong>Labelled by:</strong> {result.labelledBy}
+              </p>
+
+              <ul className="trust-list">
+                {sorted.map((m) => {
+                  const rate = measureRate(m);
+                  const goal = targetRate(m.target);
+                  const met = isMet(m);
+                  return (
+                    <li key={m.name} className={met ? "trust-row met" : "trust-row missed"}>
+                      <div className="trust-row-head">
+                        <h3>{m.name}</h3>
+                        <span className={met ? "trust-badge met" : "trust-badge missed"}>
+                          {met ? "Met target" : "Missed target"}
+                        </span>
+                      </div>
+                      <p className="trust-plain">{m.plain}</p>
+                      <p className="trust-count">
+                        {m.wrong} wrong of {m.total} ({pct(rate)} right, target {pct(goal)})
+                      </p>
+                      <div className="trust-bar" aria-hidden="true">
+                        <div className="trust-fill" style={{ width: pct(rate) }} />
+                        <div className="trust-target" style={{ left: pct(goal) }} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+
+            <section className="trust-card" aria-labelledby="trust-known">
+              <h2 id="trust-known">What we still get wrong</h2>
+              {result.known.length === 0 ? (
+                <p className="quiet">No known misses listed for this run.</p>
+              ) : (
+                <ul className="trust-known-list">
+                  {result.known.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
+
+        <section className="trust-card" aria-labelledby="trust-rerun">
+          <h2 id="trust-rerun">Run this check again</h2>
+          <p className="quiet">
+            Clone the repo and run the evaluation script against the labelled cases to reproduce these numbers.
+          </p>
+          <pre className="trust-code">
+            <code>npm run eval</code>
+          </pre>
+        </section>
+      </div>
+    </main>
+  );
+}
