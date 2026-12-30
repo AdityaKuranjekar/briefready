@@ -287,7 +287,7 @@ test("Light panel after the brief in Chrome", { timeout: 120_000 }, async (suite
       row.querySelector("button").click();
       return row.querySelector(".br-risk-ask").textContent.split("Ask: ");
     });
-    await until(() => page.evaluate((words) => [...document.querySelectorAll(".result li, .result textarea")].some((part) => !part.closest(".br-risks") && (part.value ?? part.textContent).includes(words)), ask), "the question in the reply");
+    await until(() => page.evaluate((words) => document.querySelector(".result .letter").textContent.includes(words), ask), "the question in the reply");
 
     await page.evaluate(() => { for (const part of document.querySelectorAll(".next details, .agree-wrap details")) part.open = true; });
     await until(() => page.evaluate(() => Boolean(document.querySelector(".br-terms-panel textarea"))), "the terms form");

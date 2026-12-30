@@ -62,6 +62,7 @@ const leftOpen = /\b(?:you\s+decide|up\s+to\s+you|whichever|either|your\s+call|n
 export const aboutSomeoneElse = (sentence: string): boolean => notTheirs.test(sentence) && !wants.test(sentence);
 
 const themselves = /\b(?:myself|ourselves|on\s+(?:my|our)\s+own|khud)\b/iu;
+const theyPay = /\b(?:we|i)(?:[’']ll|\s+(?:will|can|could|would))?\s+(?:only\s+)?pay\b/iu;
 const payingUs = /\b(?:advance|(?:send|make|do|transfer)\s+(?:you\s+)?(?:the\s+|a\s+)?(?:payment|money|amount)|pay\s+(?:you|u)|payment\s+to\s+(?:you|u))\b/iu;
 const clientProduces = /\b(?:I|we)(?:['’]ll| will| can)\s+(?:write|film|shoot|edit|take|click|design|create|make)\b|\b(?:hum|main)\s+(?:hi\s+)?(?:likh\w*|bana\w*|(?:shoot|edit|click)\s+kar\w*)\b/iu;
 /** "Send a quote by tomorrow" dates the price, not the work. */
@@ -73,7 +74,7 @@ export function clientDoesIt(source: string, span: Span, type: string): boolean 
   if (!sentence) return false;
   const own = clauses(sentence).filter((clause) => overlaps(clause, span)).map(({ quote }) => quote).join(" ");
   // "We'll confirm each booking ourselves" says how booking works. It does not take the work away.
-  return themselves.test(own) && !(type === "booking" && /\b(?:confirm|approve)/iu.test(own) && !/\b(?:take|handle|manage)\b(?:\s+(?:and|&|or)\s+(?:confirm|approve)|[^,;]{0,40}\b(?:ourselves|myself)\b)/iu.test(sentence.quote)) || ((type === "payments" || type === "deadline") && payingUs.test(own)) || (type === "deadline" && quoteDate.test(own)) ||
+  return themselves.test(own) && !(type === "booking" && /\b(?:confirm|approve)/iu.test(own) && !/\b(?:take|handle|manage)\b(?:\s+(?:and|&|or)\s+(?:confirm|approve)|[^,;]{0,40}\b(?:ourselves|myself)\b)/iu.test(sentence.quote)) || (type === "payments" && theyPay.test(own)) || ((type === "payments" || type === "deadline") && payingUs.test(own)) || (type === "deadline" && quoteDate.test(own)) ||
     (["writing", "photo", "video", "social", "logo"].includes(type) && clientProduces.test(own));
 }
 
