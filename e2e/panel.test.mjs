@@ -291,7 +291,8 @@ test("Light panel after the brief in Chrome", { timeout: 120_000 }, async (suite
     });
     await until(() => page.evaluate((words) => document.querySelector(".result .letter").textContent.includes(words), ask), "the question in the reply");
 
-    await page.evaluate(() => { for (const part of document.querySelectorAll(".guide-part > button[aria-expanded=false]")) part.click(); for (const part of document.querySelectorAll(".next details, .agree-wrap details")) part.open = true; });
+    await page.evaluate(() => { for (const part of document.querySelectorAll(".guide-part > button[aria-expanded=false]")) part.click(); });
+    await until(() => page.evaluate(() => { for (const part of document.querySelectorAll(".agree-wrap details")) part.open = true; return Boolean(document.querySelector(".agree-wrap details")); }), "the agreement");
     await until(() => page.evaluate(() => Boolean(document.querySelector(".br-terms-panel textarea"))), "the terms form");
     await page.fill(by("textbox", "Payment"), "Half before I start.");
     await page.evaluate(() => document.querySelector(".br-terms-panel form").requestSubmit());
@@ -313,13 +314,15 @@ test("Light panel after the brief in Chrome", { timeout: 120_000 }, async (suite
     await page.viewport(390, 844);
     await page.click(by("button", "Settings"));
     const dialog = by("dialog", "Settings");
-    for (const [name, words] of [["Connections", "/mcp"], ["Accuracy", "32 of 63"]]) {
+    for (const [name, words] of [["Connections", "/mcp"], ["Accuracy", "13 of 55"]]) {
       await page.click(by("tab", name, dialog));
       await until(async () => (await page.text(dialog)).includes(words), name + " section");
       await auditScreen(page, 390, name);
     }
     await pressEscape(page);
+    await page.viewport(1440, 900);
     await page.click(by("link", "Connect"));
+    await page.viewport(390, 844);
     await page.locate(by("heading", "Use BriefReady where you already work"));
     await auditScreen(page, 390, "tools");
     await page.viewport(1440, 900);

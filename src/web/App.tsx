@@ -1,4 +1,5 @@
 import { flushSync } from "react-dom";
+import { Button } from "./Buttons";
 import type { OwnerView } from "../loop/types";
 import { useMemo, Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { later, Safe } from "./later";
@@ -331,7 +332,7 @@ export function App() {
         readers={<Readers brief={brief} />} estimate={<Estimate brief={brief} />}
         client={<ClientLoop brief={brief} onView={setClient} onAccept={(proposal) => dispatch({ type: "answer", id: proposal.decisionId, value: proposal.text })} />}
         connect={<Connect brief={brief} />} agreement={<Agreement brief={brief} />}
-        takeOut={<div className="take-out"><TakeOut brief={brief} settings={mine.settings} /></div>} /></div>
+        takeOut={<div className="take-out"><TakeOut brief={brief} settings={mine.settings} /><Button className="txt" onClick={() => setSettingUp(true)}>Settings</Button></div>} /></div>
     </Suspense></Safe>}
     {!pending && home && !typed && <Safe what="Your saved briefs"><Suspense fallback={null}><Desk brief={null} commands={commands} /></Suspense></Safe>}
     {settingUp && <Safe what="Settings"><Suspense fallback={null}><SettingsDialog open connections={<Connections />} accuracy={<AccuracySummary />} onDeleteAll={() => location.replace(location.pathname)} onForgetOrder={() => dispatch({ type: "forget" })} settings={mine.settings} tabKey={mine.tabKey} onClose={() => setSettingUp(false)}

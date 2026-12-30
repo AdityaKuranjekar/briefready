@@ -21,8 +21,8 @@ export type FinishSlot = (typeof GROUPS)[number]["parts"][number][0];
 
 /** Everything after the brief, by when it is needed. A slot that is not given is left out. */
 export function Finish(slots: Partial<Record<FinishSlot, ReactNode>>) {
-  // The two that matter most start open. The others are built when first opened, then kept, so closing it loses nothing typed.
-  const [open, setOpen] = useState<Partial<Record<FinishSlot, boolean>>>({ ready: true, client: true });
+  // The three that matter most start open. The others are built when first opened, then kept, so closing it loses nothing typed.
+  const [open, setOpen] = useState<Partial<Record<FinishSlot, boolean>>>({ ready: true, client: true, takeOut: true });
   return <div className="guide-finish">
     {GROUPS.map((group) => {
       const parts = group.parts.filter(([slot]) => Boolean(slots[slot]));

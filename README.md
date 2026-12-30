@@ -118,17 +118,17 @@ More detail is in [the architecture notes](docs/ARCHITECTURE.md).
 
 ## Accuracy
 
-Copied from [`src/web/trust/result.json`](src/web/trust/result.json). Mode: rules only, without AI. Its 60 cases are AI-written, with an AI-made answer key that people have not checked yet.
+Copied from [`src/web/trust/result.json`](src/web/trust/result.json). Mode: rules only, without AI. Its 60 messages were kept locked while we built and used once. They are AI-written, with an AI-made answer key that people have not checked yet.
 
 | Measure | Wrong | Most we allow | Met |
 |---|---:|---:|---|
-| Wrongly marked confirmed | 3 of 45 | 10% | Yes |
-| Unclear words we did not flag | 32 of 63 | 20% | **No** |
-| Missing decisions we did not list | 10 of 75 | 10% | **No** |
-| Private details left visible | 1 of 24 | 0.01% | **No** |
-| Quotes that do not match | 0 of 190 | 0% | Yes |
+| Wrongly marked confirmed | 4 of 57 | 10% | Yes |
+| Unclear words we did not flag | 13 of 55 | 20% | **No** |
+| Missing decisions we did not list | 9 of 73 | 10% | **No** |
+| Private details left visible | 2 of 10 | 0.01% | **No** |
+| Quotes that do not match | 0 of 203 | 0% | Yes |
 
-The AI path has not been measured on this set. The targets were chosen after the first run.
+The AI path has not been measured on this set. The targets were chosen after a first run on 60 other messages.
 
 ## Tools used
 
