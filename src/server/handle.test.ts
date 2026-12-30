@@ -127,7 +127,7 @@ describe("API routing and security", () => {
     expect(await response.text()).toBe("<main>BriefReady</main>");
     expect(response.headers.get("content-type")).toBe("text/html");
     const policy = response.headers.get("content-security-policy")?.split("; ");
-    expect(policy).toContain("script-src 'self'");
+    expect(policy).toContain("script-src 'self' https://*.clarity.ms");
     expect(policy).toContain("font-src 'self'");
     expect(policy).toContain("default-src 'none'");
     expect(policy).toContain("frame-ancestors 'none'");

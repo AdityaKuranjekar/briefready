@@ -6,13 +6,16 @@ import {
 import { PROMPT_VERSION } from "../extract/prompt";
 import { messageView } from "../extract/guard";
 import { extractWithRules } from "../extract/rules";
-import { mask } from "../privacy/mask";
+import { mask, PLACEHOLDER } from "../privacy/mask";
 import { visibleText } from "../privacy/readable";
 import { askReaders, readerPhrases } from "../readers/readers";
 import { hashVisitor, type Counter } from "./counter";
+import { compareMessage } from "../loop/compare";
+import { handleMcp } from "./mcp";
+import { handleProjects, type ProjectsEnv } from "./projects";
 import { ADAPTION_PRICE, budgetMicroUsd, meteredFetch, smallestReservation, SPEND_KEY, SpendError, type Usage } from "./spend";
 
-export interface Env {
+export interface Env extends Partial<ProjectsEnv> {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
   /** The second provider. */
@@ -63,7 +66,6 @@ const HEALTH_CACHE_MS = 10_000;
 const FULL_MEMO_MS = 10_000;
 // Of the shared 18 seconds, what the first provider must leave for the second.
 const SECOND_TRY_MS = 8_000;
-const PLACEHOLDER = /\[(?:EMAIL|PHONE|UPI|URL|PAN|AADHAAR|BANK|ADDRESS|NAME)_\d+\]/g;
 
 const errorStatuses = {
   "not-found": 404,
@@ -128,12 +130,12 @@ function providersOf(env: Env): Provider[] {
 // Files served without the Worker get the same list from public/_headers; a test keeps the two equal.
 export const securityHeaders = {
   "Content-Security-Policy": [
-    "default-src 'none'", "script-src 'self'", "style-src 'self'",
-    "font-src 'self'", "img-src 'self'", "connect-src 'self'",
+    "default-src 'none'", "script-src 'self' https://*.clarity.ms", "style-src 'self'",
+    "font-src 'self'", "img-src 'self' https://*.clarity.ms https://c.bing.com", "connect-src 'self' https://*.clarity.ms https://c.bing.com",
     "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'",
   ].join("; "),
-  // Nothing from another site is loaded, so the browser may refuse all of it.
-  "Cross-Origin-Embedder-Policy": "require-corp",
+  // Only Clarity loads from another site, on the home page and after consent. It gets no cookies.
+  "Cross-Origin-Embedder-Policy": "credentialless",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
@@ -252,7 +254,8 @@ function cap(value: string | undefined, standard: number): number {
 async function route(request: Request, env: Env, deps: Dependencies, log: RequestLog, started: number, now: () => number): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
-  if (path !== "/api" && !path.startsWith("/api/")) {
+  const mcp = path === "/mcp";
+  if (!mcp && path !== "/api" && !path.startsWith("/api/")) {
     if (!deps.assets) return error(log, "not-found");
     const response = await deps.assets.fetch(request);
     if (response.status >= 400) log.outcome = "asset-error";
@@ -262,6 +265,9 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
   if (deps.limit && !await deps.limit(visitorNetwork(deps.visitorKey(request))).catch(() => true)) {
     return error(log, "too-many-requests", retryAfter(now(), MINUTE));
   }
+  const byNetwork = { ...deps, visitorKey: (incoming: Request) => visitorNetwork(deps.visitorKey(incoming)) };
+  if (mcp) return handleMcp(request, env, { ...byNetwork, compare: compareMessage });
+  if (/^\/api\/(?:projects|client)(?:\/|$)/.test(path)) return handleProjects(request, env as ProjectsEnv, byNetwork);
   if (path !== "/api/extract" && path !== "/api/readers" && path !== "/api/health") return error(log, "not-found");
 
   const origin = request.headers.get("Origin");

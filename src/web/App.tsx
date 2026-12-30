@@ -1,10 +1,12 @@
 import { flushSync } from "react-dom";
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { buildBrief } from "../engine/buildBrief";
 import { answersFound } from "../assist/index";
 import { startReading } from "./extract";
 import { Ask } from "./Ask";
+import { Consent } from "./clarity/Consent";
+import { stopClarity } from "./clarity/clarity";
 import { Home } from "./Home";
 import { readMessageFile } from "./readFile";
 import { Reading } from "./Reading";
@@ -13,6 +15,9 @@ import { DRAFT_KEY, MESSAGE_LIMIT, asksFor, composedReply, initialState, reducer
 import "./styles.css";
 import { errors, notices, reading as readingCopy } from "./copy";
 import type { Brief } from "../engine/types";
+
+const CLARITY_ID = "1011nyag6ts";
+const ClientLoop = lazy(() => import("./loop/ClientLoop").then((part) => ({ default: part.ClientLoop })));
 
 function loadDraft() {
   try {
@@ -203,6 +208,15 @@ export function App() {
   const asking = draft.step !== undefined && draft.step < asks.length;
 
   const home = !brief || draft.home;
+  const typed = Boolean(draft.message);
+  // Recording ends before their words can be on the screen.
+  useEffect(() => { if (typed || !home) stopClarity(); }, [typed, home]);
+  // The browser extension passes the text after "#", which never reaches a server.
+  useEffect(() => {
+    if (!location.hash.startsWith("#t=")) return;
+    try { changeMessage(decodeURIComponent(location.hash.slice(3)).slice(0, MESSAGE_LIMIT)); } catch { /* A broken link opens an empty page. */ }
+    history.replaceState(history.state, "", location.pathname);
+  }, []);
   // Each screen is one history entry. Only its name is stored, never their words.
   const here = pending ? "reading" : home ? "home" : asking ? "q" + draft.step : "result";
   useEffect(() => {
@@ -260,6 +274,10 @@ export function App() {
 
   return <>
     {(!pending || pending.landing) && screen}
+    {!pending && brief && !home && !asking && (!brief.reading || brief.reading.kind === "request") && <Suspense fallback={null}>
+      <ClientLoop brief={brief} onAccept={(proposal) => dispatch({ type: "answer", id: proposal.decisionId, value: proposal.text })} />
+    </Suspense>}
+    {!pending && home && !typed && <Consent projectId={CLARITY_ID} />}
     {pending && <Reading source={pending.source} arrived={pending.arrived} landing={pending.landing}
       onSkip={() => finish.current?.()} onReady={() => ready.current()} onDone={() => done.current()} />}
   </>;
