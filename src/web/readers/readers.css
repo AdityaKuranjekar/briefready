@@ -1,0 +1,16 @@
+.readers { display: flex; flex-direction: column; gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.readers-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 16px; }
+.readers-head h2 { font-size: 22px; margin-bottom: 4px; }
+.readers-list { display: flex; flex-direction: column; gap: 14px; }
+.readers-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--wash); }
+.readers-quote { font-size: 19px; font-weight: 600; color: var(--ink); }
+.readers-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.readers-role { padding: 10px 12px; border-radius: 10px; background: #fff; border: 1px solid var(--line); }
+.readers-role dt { font-size: 15px; font-weight: 600; color: var(--soft); margin-bottom: 2px; }
+.readers-role dd { font-size: 17px; color: var(--ink); }
+.readers-ask { padding: 10px 12px; border-radius: 10px; background: var(--w-amber); color: var(--w-ink); font-size: 17px; }
+.readers-error { display: flex; flex-direction: column; gap: 6px; }
+
+@media (max-width: 640px) {
+  .readers-grid { grid-template-columns: 1fr; }
+}
