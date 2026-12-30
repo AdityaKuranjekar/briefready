@@ -18,7 +18,9 @@ function setup({ mail = true, deliver = true } = {}) {
   let time = Date.UTC(2026, 11, 30, 12);
   const sent: { to: string; subject: string; text: string }[] = [];
   const logs: string[] = [];
-  const counter = createMemoryCounter();
+  const memory = createMemoryCounter();
+  const keys: string[] = [];
+  const counter: typeof memory = { read: memory.read, take: (key, ...rest) => { keys.push(key); return memory.take(key, ...rest); } };
   const mailer = { ready: mail, send: vi.fn(async (message: (typeof sent)[number]) => { if (deliver) sent.push(message); return deliver; }) };
   const rooms = new Map<unknown, { room: ProjectRoom; values: Map<string, unknown>; alarm: number | null }>();
   function open(id: unknown) {
@@ -71,7 +73,7 @@ function setup({ mail = true, deliver = true } = {}) {
     time += days * DAY;
     await rooms.get(id)!.room.alarm();
   }
-  return { call, create, wake, sent, logs, rooms, mailer, later: (ms: number) => { time += ms; } };
+  return { call, create, wake, sent, logs, rooms, mailer, keys, later: (ms: number) => { time += ms; } };
 }
 
 const rules = { freedom: 2, dailyEmails: 3, remindAfterDays: 3, maxRounds: 4 };
@@ -100,7 +102,7 @@ describe("the loop", () => {
     expect((await p.act({ type: "decide", proposalId: open.id, decision: "accepted" })).status).toBe(400);
     await p.act({ type: "decide", proposalId: view.proposals[0]!.id, decision: "accepted" });
     view = (await p.act({ type: "decide", proposalId: open.id, decision: "kept-open" })).body;
-    expect(view.state).toBe("ready");
+    expect(view).toMatchObject({ state: "needs-approval", pending: { purpose: "signoff" } });
 
     view = (await p.act({ type: "publish", snapshot: { ...snapshot, title: "Shop site, agreed" } })).body;
     expect(view).toMatchObject({ state: "draft", snapshot: { version: 2 } });
@@ -148,7 +150,7 @@ describe("the loop", () => {
     expect(view.comments).toHaveLength(1);
     await p.act({ type: "decide", proposalId: view.proposals[0]!.id, decision: "accepted" });
     await p.reply(value);
-    expect((await p.owner()).state).toBe("ready");
+    expect((await p.owner()).pending?.purpose).toBe("questions");
     await p.act({ type: "publish", snapshot: { ...snapshot, title: "New" } });
     expect((await p.reply(value)).status).toBe(409);
   });
@@ -225,7 +227,7 @@ describe("mail rules", () => {
       t.later(61_000);
       const next = await t.call<{ id: string; ownerKey: string }>("POST", "/api/projects", undefined, { snapshot }, { "test-visitor": `u${i}` });
       const act = (a: object) => t.call<OwnerView>("POST", `/api/projects/${next.body.id}/actions`, next.body.ownerKey, a, { "test-visitor": `u${i}` });
-      await act({ type: "set-client-email", email: "client@example.com" });
+      await act({ type: "set-client-email", email: `client${i}@example.com` });
       const draft = await act({ type: "draft-email", purpose: "questions" });
       last = (await act({ type: "approve-email", draftId: draft.body.pending!.id, sentBy: "service" })).status;
     }
@@ -264,5 +266,152 @@ describe("input", () => {
     expect((await t.call("GET", "/api/client/x", "k", undefined, { "Sec-Fetch-Site": "cross-site" })).status).toBe(403);
     for (let i = 0; i < LIMITS.projectsPerVisitorDay; i++) await t.create();
     expect((await t.call("POST", "/api/projects", undefined, { snapshot })).status).toBe(429);
+  });
+});
+
+describe("the next email", () => {
+  const both = { version: 1, answers: [{ questionId: "q1", text: "Home" }, { questionId: "q2", text: "Online" }] };
+  const one = { version: 1, answers: [{ questionId: "q1", text: "Home" }] };
+  async function asked(t: ReturnType<typeof setup>, over: object = {}) {
+    const p = await t.create();
+    await p.act({ type: "set-client-email", email: "client@example.com" });
+    await p.act({ type: "set-rules", rules: { ...rules, ...over } });
+    await p.send("questions");
+    return p;
+  }
+  const decideAll = async (p: Awaited<ReturnType<typeof asked>>) => {
+    for (const { id, decided } of (await p.owner()).proposals) if (!decided) await p.act({ type: "decide", proposalId: id, decision: "accepted" });
+    return p.owner();
+  };
+
+  it("asks what is still open, and sends nothing at any freedom level", async () => {
+    for (const freedom of [0, 1, 2]) {
+      const t = setup();
+      const p = await asked(t, { freedom: 1 });
+      await p.act({ type: "set-rules", rules: { ...rules, freedom } });
+      await p.reply(one);
+      const view = await p.owner();
+      expect(view).toMatchObject({ state: "needs-approval", round: 1, toReview: 1, pending: { purpose: "questions" } });
+      expect(view.pending!.body).toContain("Pay online or on delivery?");
+      expect(view.pending!.body).not.toContain("Which pages");
+      expect(view.proposals[0]!.decided).toBeUndefined();
+      await t.wake(p.id, 3);
+      expect(t.sent).toHaveLength(1);
+    }
+  });
+
+  it("waits for the review before sign-off, and never signs", async () => {
+    const t = setup();
+    const p = await asked(t);
+    await p.reply(both);
+    expect(await p.owner()).toMatchObject({ state: "answered", toReview: 2 });
+    expect((await p.owner()).pending).toBeUndefined();
+    const view = await decideAll(p);
+    expect(view).toMatchObject({ state: "needs-approval", toReview: 0, pending: { purpose: "signoff" } });
+    expect(view.signoff).toBeUndefined();
+    expect(t.sent).toHaveLength(1);
+  });
+
+  it("goes to sign-off when no rounds are left", async () => {
+    const t = setup();
+    const p = await asked(t, { maxRounds: 1 });
+    await p.reply(one);
+    expect((await p.owner()).pending).toBeUndefined();
+    expect((await decideAll(p)).pending?.purpose).toBe("signoff");
+  });
+
+  it("replaces a waiting draft when a reply arrives, and refuses the old one", async () => {
+    const t = setup();
+    const p = await asked(t);
+    await p.reply(one);
+    const first = (await p.owner()).pending!;
+    await p.reply({ version: 1, answers: [{ questionId: "q2", text: "Online" }] });
+    expect((await p.owner()).pending).toBeUndefined();
+    expect((await p.act({ type: "approve-email", draftId: first.id, sentBy: "service" })).status).toBe(409);
+    expect(t.sent).toHaveLength(1);
+    expect((await decideAll(p)).pending?.purpose).toBe("signoff");
+  });
+
+  it("keeps a waiting draft while answers are reviewed, and does not write it again after a reject", async () => {
+    const t = setup();
+    const p = await asked(t);
+    await p.reply(one);
+    const draft = (await p.owner()).pending!;
+    expect((await decideAll(p)).pending?.id).toBe(draft.id);
+    const after = (await p.act({ type: "reject-email", draftId: draft.id })).body;
+    expect(after.state).toBe("ready");
+    expect(after.pending).toBeUndefined();
+    // Changing a decision that was already made writes nothing either.
+    await p.act({ type: "decide", proposalId: after.proposals[0]!.id, decision: "kept-open" });
+    expect((await p.owner()).pending).toBeUndefined();
+  });
+
+  it("writes nothing after a comment alone", async () => {
+    const t = setup();
+    const p = await asked(t);
+    await p.reply({ version: 1, answers: [], comment: "Please stop" });
+    expect((await p.owner()).pending).toBeUndefined();
+  });
+
+  it("gives two tabs one draft, sent once", async () => {
+    const t = setup();
+    const p = await asked(t);
+    await Promise.all([p.reply(one), p.reply(one)]);
+    const [a, b] = await Promise.all([p.owner(), p.owner()]);
+    expect(a.pending!.id).toBe(b.pending!.id);
+    const approve = { type: "approve-email", draftId: a.pending!.id, sentBy: "service" };
+    const both2 = await Promise.all([p.act(approve), p.act(approve)]);
+    expect(both2.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(t.sent).toHaveLength(2);
+  });
+});
+
+describe("mail limits", () => {
+  async function project(t: ReturnType<typeof setup>, email: string, visitor = "v") {
+    t.later(61_000);
+    const from = { "test-visitor": visitor };
+    const made = await t.call<{ id: string; ownerKey: string }>("POST", "/api/projects", undefined, { snapshot }, from);
+    const path = `/api/projects/${made.body.id}`;
+    const act = (action: object, who = from) => t.call<OwnerView>("POST", `${path}/actions`, made.body.ownerKey, action, who);
+    const owner = async (who = from) => (await t.call<OwnerView>("GET", path, made.body.ownerKey, undefined, who)).body;
+    await act({ type: "set-client-email", email });
+    const send = async () => {
+      const draft = await act({ type: "draft-email", purpose: "questions" });
+      return (await act({ type: "approve-email", draftId: draft.body.pending!.id, sentBy: "service" })).status;
+    };
+    return { id: made.body.id, send, owner, act };
+  }
+
+  it("caps one client address at 5 a day, across visitors and letter case", async () => {
+    const t = setup();
+    for (let i = 0; i < LIMITS.emailsPerAddressDay; i++) {
+      expect(await (await project(t, i % 2 ? "Client@Example.com" : "client@example.com", `u${i}`)).send()).toBe(200);
+    }
+    const next = await project(t, "client@example.com", "fresh");
+    expect((await next.owner()).emailsLeft).toBe(0);
+    expect(await next.send()).toBe(429);
+    expect(t.sent).toHaveLength(LIMITS.emailsPerAddressDay);
+    t.later(DAY);
+    expect((await next.owner()).emailsLeft).toBe(3);
+  });
+
+  it("caps one visitor at 10 a day, and a refused mail uses up nothing", async () => {
+    const t = setup();
+    for (let i = 0; i < LIMITS.emailsPerVisitorDay; i++) expect(await (await project(t, `c${i}@example.com`)).send()).toBe(200);
+    const next = await project(t, "last@example.com");
+    expect(await next.send()).toBe(429);
+    expect((await next.owner()).emailsLeft).toBe(0);
+    // The same project from somewhere else still has its full day.
+    expect((await next.owner({ "test-visitor": "other" })).emailsLeft).toBe(3);
+  });
+
+  it("counts what is left and never stores the address as a key", async () => {
+    const t = setup();
+    const p = await project(t, "client@example.com");
+    expect((await p.owner()).emailsLeft).toBe(3);
+    await p.send();
+    expect((await p.owner()).emailsLeft).toBe(2);
+    expect(t.keys.some((key) => key.startsWith("mail-to:"))).toBe(true);
+    for (const key of t.keys) expect(key).not.toMatch(/@|example/i);
   });
 });
