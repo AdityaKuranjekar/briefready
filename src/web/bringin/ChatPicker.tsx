@@ -55,8 +55,8 @@ export function ChatPicker({ chat, limit = MESSAGE_LIMIT, now, onUse, onCancel }
       </fieldset>
 
       <div className="bi-days">
-        <span className="bi-label">Last N days</span>
-        <div className="bi-pills" role="group" aria-label="Last N days">
+        <span className="bi-label">Recent days</span>
+        <div className="bi-pills" role="group" aria-label="Recent days">
           {DAY_PRESETS.map((preset) => (
             <Button
               key={preset.label}
@@ -86,13 +86,13 @@ export function ChatPicker({ chat, limit = MESSAGE_LIMIT, now, onUse, onCancel }
 
       {picked.trimmed && (
         <p className="bi-note" role="status">
-          Only the newest messages fit the {limit.toLocaleString("en-US")}-character limit. Older ones were left out.
+          Only the newest messages fit the {limit.toLocaleString("en-US")}-character limit. We left out the older ones.
         </p>
       )}
 
       {chat.droppedMedia > 0 && (
         <p className="quiet">
-          {chat.droppedMedia === 1 ? "1 media placeholder was left out." : `${chat.droppedMedia} media placeholders were left out.`}
+          {chat.droppedMedia === 1 ? "We left out 1 photo or attachment." : `We left out ${chat.droppedMedia} photos or attachments.`}
         </p>
       )}
 

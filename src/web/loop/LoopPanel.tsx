@@ -108,9 +108,9 @@ function RulesForm({ rules, busy, onSave }: { rules: Rules; busy: boolean; onSav
             </label>
           ))}
         </fieldset>
-        {number("Emails a day (0 to 3)", "dailyEmails", 0, 3)}
-        {number("Remind after days", "remindAfterDays", 1, 14)}
-        {number("Most rounds of questions", "maxRounds", 1, 10)}
+        {number("Emails a day, 0 to 3", "dailyEmails", 0, 3)}
+        {number("Days before a reminder", "remindAfterDays", 1, 14)}
+        {number("Maximum question rounds", "maxRounds", 1, 10)}
         <Button className="line" type="submit" disabled={busy}>Save rules</Button>
       </form>
     </details>
@@ -127,7 +127,7 @@ export function OwnerDashboard({ view, clientLink, busy, onAction, onDelete }: D
   const [sure, setSure] = useState(false);
   const live = view.state !== "stopped" && view.state !== "signed";
   const events = [
-    ...view.events.map((e) => ({ at: e.at, text: `${e.by === "owner" ? "You" : e.by === "client" ? "Client" : "System"}: ${e.what}` })),
+    ...view.events.map((e) => ({ at: e.at, text: `${e.by === "owner" ? "You" : e.by === "client" ? "Client" : "BriefReady"}: ${e.what}` })),
     ...view.comments.map((c) => ({ at: c.at, text: "Client comment: " + c.text })),
   ].sort((a, b) => b.at - a.at);
   const decide = (proposal: Proposal, decision: "accepted" | "kept-open") => onAction({ type: "decide", proposalId: proposal.id, decision });
@@ -264,7 +264,7 @@ export function LoopPanel({ brief, api = defaultApi, onAccept }: { brief?: Brief
   );
 
   return (
-    <section className="loop" aria-label="Client loop" aria-busy={busy}>
+    <section className="loop" aria-label="Client link" aria-busy={busy}>
       <h2>Ask the client</h2>
       {problem && <p role="alert" className="error">{problem}</p>}
       {!saved && (preview("Send to client", () => void create()) ?? <p className="quiet">Read a message first. Then you can send it to the client.</p>)}

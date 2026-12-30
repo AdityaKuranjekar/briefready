@@ -39,7 +39,7 @@ function nextId(prefix: string): string {
 function errorMessage(code: string | undefined, status: number): string {
   if (code === "too-many-requests") return "Too many screenshot reads right now. Wait a minute and try again.";
   if (code === "spend-ceiling" || code === "ai-off") return "AI screenshot reading is paused right now.";
-  if (code === "no-text") return "No readable text was found in these screenshots.";
+  if (code === "no-text") return "We found no readable text in these screenshots.";
   if (code === "unsupported-media-type") return "Use PNG, JPEG, or WebP screenshots.";
   if (code === "body-too-large") return "Screenshots are too large. Keep each under 4 MB.";
   if (status === 0) return "Could not reach the server. Check your connection.";
@@ -294,7 +294,7 @@ export function Screens({ onText, disabled = false, endpoint = "/api/screens" }:
         <div>
           <h3>Read screenshots</h3>
           <p className="quiet">
-            Add 1 to 4 PNG, JPEG, or WebP screenshots (4 MB each). Hide private parts with black boxes before sending.
+            Add 1 to 4 PNG, JPEG, or WebP screenshots, up to 4 MB each. Cover private details with black boxes before sending.
           </p>
         </div>
         <Button
@@ -352,7 +352,7 @@ export function Screens({ onText, disabled = false, endpoint = "/api/screens" }:
           </p>
           <div className="media-tools" role="group" aria-label="Hide box controls">
             <Button className="line" disabled={busy} onClick={() => addBox("top")}>Hide top bar</Button>
-            <Button className="line" disabled={busy} onClick={() => addBox("center")}>Add hide box</Button>
+            <Button className="line" disabled={busy} onClick={() => addBox("center")}>Add black box</Button>
             <Button className="txt" disabled={busy || !active.boxes.length} onClick={undoBox}>Undo box</Button>
             <Button className="txt" disabled={busy || !active.boxes.length} onClick={clearBoxes}>Clear boxes</Button>
           </div>
@@ -388,7 +388,7 @@ export function Screens({ onText, disabled = false, endpoint = "/api/screens" }:
 
       <div className="media-foot">
         <p className="quiet">
-          Boxes are burned into the pixels and location data is removed before anything is sent. Nothing is stored.
+          Black boxes cover the image and we remove location data before sending. We store nothing.
         </p>
         <Button variant="primary" disabled={disabled || busy || !items.length} onClick={() => void send()}>
           {busy ? "Reading screenshots..." : "Send these to AI to read"}

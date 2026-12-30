@@ -119,7 +119,7 @@ export function Estimate({ brief }: EstimateProps) {
                   {row.open ? (
                     <div className="est-hours is-range">
                       <label className="est-field">
-                        <span>Low hr</span>
+                        <span>Low hours</span>
                         <input
                           type="number"
                           inputMode="decimal"
@@ -132,7 +132,7 @@ export function Estimate({ brief }: EstimateProps) {
                         />
                       </label>
                       <label className="est-field">
-                        <span>High hr</span>
+                        <span>High hours</span>
                         <input
                           type="number"
                           inputMode="decimal"

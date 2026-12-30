@@ -92,16 +92,16 @@ export function problemMessage(code: string | undefined, status: number): string
     return "You ran several checks quickly. Wait a minute and try again.";
   }
   if (code === "visitor-hourly-limit" || code === "shared-hourly-limit") {
-    return "The hourly AI limit was reached. Try again within the hour.";
+    return "You hit the hourly AI limit. Try again within the hour.";
   }
   if (code === "visitor-daily-limit" || code === "shared-daily-limit") {
-    return "Today's AI reading limit was reached. Try again tomorrow.";
+    return "You hit today's AI limit. Try again tomorrow.";
   }
   if (code === "rate-limited" || status === 429) return "AI is busy right now. Wait a moment and try again.";
   if (code === "timeout" || status === 504) return "AI took too long to answer. Try again.";
-  if (code === "bad-own-key") return "Your saved API key looks invalid. Check it in Settings.";
-  if (code === "privacy-blocked") return "Private details were still in the text, so it was not sent.";
-  return "Could not run the four-reader check right now. Try again in a moment.";
+  if (code === "bad-own-key") return "Your AI key did not work. Check it in Settings.";
+  if (code === "privacy-blocked") return "Private details were still in the text, so we did not send it.";
+  return "Could not check this right now. Try again in a moment.";
 }
 
 function ownHeaders(): Record<string, string> {
@@ -188,7 +188,7 @@ export function ReadersView({ status, items, error, canCheck, onCheck }: Readers
         <div>
           <h2>How four people might read this</h2>
           <p className="quiet">
-            Check vague phrases through a designer, developer, client, and tester lens.
+            See how a designer, developer, client, and tester might read vague words.
           </p>
         </div>
         <Button className="line" disabled={loading || !canCheck} onClick={onCheck}>
@@ -200,7 +200,7 @@ export function ReadersView({ status, items, error, canCheck, onCheck }: Readers
 
       {loading && (
         <p className="quiet" role="status" aria-live="polite">
-          Reading with four perspectives...
+          Reading as four different people...
         </p>
       )}
 
@@ -212,7 +212,7 @@ export function ReadersView({ status, items, error, canCheck, onCheck }: Readers
 
       {status === "done" && items.length === 0 && (
         <p className="quiet" role="status">
-          All four readers read these phrases the same way. Still check any open questions before starting.
+          All four read these words the same way. Still check any open questions before you start.
         </p>
       )}
 

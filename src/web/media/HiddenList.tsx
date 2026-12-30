@@ -67,7 +67,7 @@ export function HiddenList({ entries, shown, onToggle }: HiddenListProps) {
               </div>
               {locked ? (
                 <span className="media-locked" aria-label={`${KIND_LABELS[entry.kind]} is always hidden`}>
-                  Hidden (Always hidden)
+                  Always hidden
                 </span>
               ) : (
                 <div className="media-toggle" role="group" aria-label={`Visibility for ${KIND_LABELS[entry.kind]}`}>
@@ -76,7 +76,7 @@ export function HiddenList({ entries, shown, onToggle }: HiddenListProps) {
                     aria-pressed={!isShown}
                     onClick={() => { if (isShown) onToggle(entry.placeholder); }}
                   >
-                    Hidden
+                    Keep hidden
                   </Button>
                   <Button
                     className={isShown ? "line" : "txt"}

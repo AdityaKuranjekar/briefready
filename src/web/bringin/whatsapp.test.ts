@@ -115,7 +115,7 @@ describe("ChatPicker", () => {
     );
     expect(html).toContain("Asha");
     expect(html).toContain("Ravi");
-    expect(html).toContain("Last");
+    expect(html).toContain("Recent days");
     expect(html).toContain("Use these messages");
     expect(html).toMatch(/newest/i);
   });

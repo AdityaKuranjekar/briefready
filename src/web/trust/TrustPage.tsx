@@ -70,7 +70,7 @@ export function TrustPage({ result, onBack }: TrustPageProps) {
         <section className="trust-head">
           <h1>Accuracy</h1>
           <p className="quiet">
-            How BriefReady scores on a labelled set of client messages. Numbers come from the latest run.
+            How BriefReady scores on test client messages. Numbers come from the latest run.
           </p>
         </section>
 
@@ -78,7 +78,7 @@ export function TrustPage({ result, onBack }: TrustPageProps) {
           <section className="trust-card" aria-label="Status">
             <h2>Not measured yet</h2>
             <p className="quiet">
-              No run has been published yet. Run the check locally to produce a report.
+              We have not published a run yet. Run the check on your computer to make a report.
             </p>
           </section>
         ) : (
@@ -89,11 +89,11 @@ export function TrustPage({ result, onBack }: TrustPageProps) {
                   {metCount} of {sorted.length} targets met
                 </h2>
                 <p className="quiet">
-                  Ran on {formatDate(result.ranAt)} with {result.cases} cases ({result.mode}, {result.model}).
+                  Ran on {formatDate(result.ranAt)} on {result.cases} messages, using {result.mode}, {result.model}.
                 </p>
               </div>
               <p className="trust-meta">
-                <strong>Labelled by:</strong> {result.labelledBy}
+                <strong>Checked by:</strong> {result.labelledBy}
               </p>
 
               <ul className="trust-list">
@@ -141,7 +141,7 @@ export function TrustPage({ result, onBack }: TrustPageProps) {
         <section className="trust-card" aria-labelledby="trust-rerun">
           <h2 id="trust-rerun">Run this check again</h2>
           <p className="quiet">
-            Clone the repo and run the evaluation script against the labelled cases to reproduce these numbers.
+            Download the code and run this command to check the numbers yourself.
           </p>
           <pre className="trust-code">
             <code>node bench/r3/run.mjs --mode rules</code>

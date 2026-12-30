@@ -45,7 +45,7 @@ export function nextIndex(current: number, total: number, key: string): number |
   }
 }
 
-export function Menu({ commands, open: controlledOpen, onOpenChange, label = "Command menu" }: MenuProps) {
+export function Menu({ commands, open: controlledOpen, onOpenChange, label = "Quick menu" }: MenuProps) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
   const [query, setQuery] = useState("");
@@ -130,7 +130,7 @@ export function Menu({ commands, open: controlledOpen, onOpenChange, label = "Co
       >
         <div className="desk-menu-bar">
           <label className="sr-only" htmlFor="desk-menu-input">
-            Search commands
+            Search actions
           </label>
           <input
             ref={inputRef}
@@ -142,7 +142,7 @@ export function Menu({ commands, open: controlledOpen, onOpenChange, label = "Co
             aria-activedescendant={current ? `desk-cmd-${current.id}` : undefined}
             aria-autocomplete="list"
             value={query}
-            placeholder="Type a command..."
+            placeholder="What do you want to do?"
             onChange={(event) => {
               setQuery(event.target.value);
               setActive(0);
@@ -166,7 +166,7 @@ export function Menu({ commands, open: controlledOpen, onOpenChange, label = "Co
         </div>
         <ul id="desk-menu-list" className="desk-menu-list" role="listbox" aria-label={label}>
           {matches.length === 0 ? (
-            <li className="desk-menu-empty quiet">No matching commands.</li>
+            <li className="desk-menu-empty quiet">Nothing matches that.</li>
           ) : (
             matches.map((command, at) => {
               const selected = at === index;

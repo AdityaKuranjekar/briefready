@@ -17,8 +17,8 @@ const TOO_LONG = `This file has more than ${MESSAGE_LIMIT.toLocaleString("en-US"
 const DAMAGED_DOCX = "This Word file looks damaged. Open it in Word, save a new copy, or paste the text.";
 const LOCKED_DOCX = "This Word file is password-protected or in the old format. Save it as .docx without a password, or paste the text.";
 const DAMAGED_ZIP = "This zip file looks damaged. Export the chat again, or paste the messages.";
-const NO_CHAT_TXT = "No chat text file was found inside this zip. Export the chat from WhatsApp, or paste the messages.";
-const NO_CHAT_MESSAGES = "No readable text messages were found in this chat export.";
+const NO_CHAT_TXT = "We found no chat text file in this zip. Export the chat from WhatsApp, or paste the messages.";
+const NO_CHAT_MESSAGES = "We found no readable messages in this chat export.";
 
 export type ReadFileResult =
   | { text: string; chat?: ChatExport; trimmed?: boolean }

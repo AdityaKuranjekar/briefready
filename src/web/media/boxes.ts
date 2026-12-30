@@ -113,7 +113,7 @@ export async function burnAndRedraw(
     blob = await encodeCanvas(canvas, "image/jpeg", 0.72);
   }
   if (!blob || blob.size > MAX_SCREEN_BYTES) {
-    throw new Error("Redrawn screenshot is still over 4 MB.");
+    throw new Error("This screenshot is still over 4 MB. Crop it or pick a smaller one.");
   }
   return new File([blob], outName, { type: outType });
 }

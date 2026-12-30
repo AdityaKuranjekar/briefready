@@ -91,7 +91,7 @@ function itemDescription(item: Item): string {
   if (item.answers?.length) bits.push(`Answer: ${item.answers.map((a) => oneLine(a.text)).join("; ")}`);
   if (item.condition?.trim()) bits.push(`Condition: ${oneLine(item.condition)}`);
   if (item.reason.trim()) bits.push(oneLine(item.reason));
-  return bits.join(" - ");
+  return bits.join(". ");
 }
 
 export function toJiraCsv(brief: Brief): string {
