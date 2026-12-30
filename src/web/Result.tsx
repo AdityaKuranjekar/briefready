@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, Suspense, useState } from "react";
 import type { Brief, Item } from "../engine/types";
 import { contradictions } from "../assist/index";
 import { Button } from "./Buttons";
@@ -6,11 +6,14 @@ import { ItemRow } from "./ItemRow";
 import { Reply, type View } from "./Reply";
 import { Changes } from "./changes/Changes";
 import { Lines } from "./Lines";
+import { later, Safe } from "./later";
 import { groupOf, marksFor, phraseFor, toneOf, type Group, type Mark } from "./marks";
 import { composedReply, replyChoices, replyNeedsReview, type Action, type State } from "./state";
 import { changes as changesCopy, hero, point, result as copy } from "./copy";
 import "./home/world.css";
 import "./night.css";
+
+const Risks = later(() => import("./terms/Risks").then((part) => part.Risks));
 
 function Source({ brief, marks, tones, active, hot, quoted, onHot, onSelect, full }: {
   brief: Brief; marks: Mark[]; tones: string[]; active: number; hot: number | null; quoted: string;
@@ -160,6 +163,7 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
           {full ? copy.showLess : copy.showAll}</Button>}
       </section>
       <div className="more">
+        <Safe key={"risks " + brief.source} what="The warnings"><Suspense fallback={null}><Risks source={brief.source} onAsk={(question, { kind }) => dispatch({ type: "ask", id: "risk." + kind, question })} /></Suspense></Safe>
         {pull && <div className="pull" role="group" aria-label={copy.pull}>
           <p>{copy.pull}</p>
           <p><mark>“{pull.first.quote}”</mark> <mark>“{pull.second.quote}”</mark></p>

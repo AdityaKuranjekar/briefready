@@ -52,6 +52,9 @@ const wants = /\b(?:want|need|please|add|include|chahiye|looking\s+for|but|just|
 const notTheirs = /\b(?:my\s+(?:cousin|brother|sister|uncle|aunt|neighbou?r|colleague)['’]?s?\s+(?:\w+\s+)?(?:has|have|had|got|added|uses?)|my\s+friend|friend['’]?s|competitors?|other\s+(?:shops?|sites?|people|companies)|someone(?!\s+(?:to|who)\b)|he\s+has|she\s+has|they\s+have|earlier|previously|used\s+to|we\s+had|i\s+had|(?<!\bse\s)pehle)\b/iu;
 /** "Actually 8000 max" corrects the number just before it without naming it again. */
 const newNumber = /^[^\p{L}\p{N}]*(?:actually|sorry|correction|no|wait|make\s+(?:it|that))\b.*\d/iu;
+const calendarDate = /\b(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?)\b/iu;
+/** "Make it 20 January" moves the date, however much was said since the first one. It never touches a price. */
+const movesDate = new RegExp(String.raw`\b(?:make|move|change|push|shift)\s+(?:it|that|this|the\s+(?:date|deadline|launch))(?:\s+to)?\s+` + calendarDate.source, "iu");
 const politeRequest = /\b(?:(?:can|could|would|will)\s+(?:you|u)|please|how\s+much|price|cost|quote|charge|kitna|kitne|sakte|sakoge)\b/iu;
 const leftOpen = /\b(?:you\s+decide|up\s+to\s+you|whichever|either|your\s+call|not\s+(?:yet\s+)?decided|jo\s+aap|(?:we'?re|we\s+are|i'?m|i\s+am|was|were)\s+(?:thinking|hoping|considering|wondering|leaning)|thinking\s+(?:of|about)|(?:i|we)(?:'?ll|\s+will)\s+(?:confirm(?!\s+(?:each|every|all)\s+(?:(?:the|our)\s+)?(?:bookings?|appointments?|orders?|slots?|one)\b)|let\s+you\s+know|get\s+back|check(?!\s+(?:the\s+)?(?:facts|translation))|see|tell\s+you|decide)|soch\s+rahe?|bata(?:unga|ungi|enge|denge)|dekhte\s+hain)\b/iu;
 
@@ -120,10 +123,12 @@ export function checkSupport(source: string, span: Span): "ok" | "negated" | "he
   const next = later[0]?.quote ?? "";
   const takesBack = next.match(leftOpen) ?? next.match(hedge);
   if (/^(?:or|ya)\s/iu.test(next) || (takesBack && !topics(next.replace(takesBack[0], "")).length)) doubtful = true;
+  const own = source.slice(span.start, span.end);
   const changed = later.some(({ quote }, index) => {
+    if (movesDate.test(quote)) return calendarDate.test(own);
     if ((correction.test(quote) || cancel.test(quote)) && sharesSubject(quote)) return true;
     if (index > 0) return false;
-    if (newNumber.test(quote) && /\d/u.test(source.slice(span.start, span.end))) return true;
+    if (newNumber.test(quote) && /\d/u.test(own)) return true;
     return refersBack.test(quote) || secondThought.test(quote) || (saysNo(quote) && !topics(quote).length);
   });
   if (changed) return "corrected";

@@ -42,6 +42,7 @@ function onlyVague(span: Span, words: Span[]): boolean {
 /** A count with its unit, a file format, or the client's own test for "done". A range ("2-3 options") is still open. */
 const measured = /(?<!\d\s*(?:-|–|to|or|se|ya)\s*)\b(?:\d+|one|two|three|four|five|six|ek|do|teen)\s+(?:\w+\s+)?(?:rounds?|revisions?|concepts?|options?|languages?|copies|months?|mahine|users?|versions?|variants?)\b|\b(?:svg|png|pdf|jpe?g|mp4|mov|psd|figma)\b|\bdone\s+means\b/iu;
 
+const CORRECTED = "The client later corrected this request.";
 interface Candidate {
   point: ExtractedPoint;
   span: Span;
@@ -147,7 +148,7 @@ function assess(source: string, point: ExtractedPoint, mentions: ReturnType<type
 
   const vagueWords = vagueSpans(span);
   const candidate: Candidate = { point, span, evidence: [span], vagueWords, settled: [] };
-  if (support === "corrected") candidate.uncertainty = "The client later corrected this request.";
+  if (support === "corrected") candidate.uncertainty = CORRECTED;
   else if (support === "hedged") candidate.uncertainty = "The client expressed uncertainty about this request.";
   else if (onlyVague(span, vagueWords)) candidate.uncertainty = "The client used only vague words to describe this request.";
 
@@ -602,7 +603,11 @@ function assemble(source: string, points: readonly ExtractedPoint[], details: Re
     work.add(type);
   }
 
-  const groups = merge(candidates);
+  // "Make it 20 January" replaces the first date. Two date rows would ask about something already settled.
+  const settledDate = candidates.find(({ point, doubted, settled }) => point.type === "deadline" && !doubted && settled.includes("deadline.date"));
+  const current = candidates.filter(({ point, span, uncertainty }) =>
+    !(settledDate && point.type === "deadline" && uncertainty === CORRECTED && span.start < settledDate.span.start));
+  const groups = merge(current);
   addScopeEvidence(source, groups, work);
 
   const items = groups.map((group, index): Item => {

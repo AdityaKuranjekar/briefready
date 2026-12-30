@@ -275,6 +275,39 @@ test("Light panel after the brief in Chrome", { timeout: 120_000 }, async (suite
     });
   }
 
+  await scenario("a payment trap becomes a question, terms reach the agreement, and a moved date shows as changed", async (page) => {
+    await page.viewport(390, 844);
+    await page.fill(message, "Need a 4 page website for my bakery by 15 January. Budget Rs 40000. We will pay after the site is live, and we want unlimited changes.");
+    await submit(page);
+    await toReply(page);
+    await page.locate(by("heading", "Watch out before you quote"));
+    await auditScreen(page, 390, "traps");
+    const [, ask] = await page.evaluate(() => {
+      const row = document.querySelector(".br-risk-item");
+      row.querySelector("button").click();
+      return row.querySelector(".br-risk-ask").textContent.split("Ask: ");
+    });
+    await until(() => page.evaluate((words) => document.querySelector("#reply, .reply")?.innerText.includes(words) ||
+      [...document.querySelectorAll(".result li, .result textarea")].some((part) => !part.closest(".br-risks") && (part.value ?? part.textContent).includes(words)), ask), "the question in the reply");
+
+    await page.evaluate(() => { for (const part of document.querySelectorAll(".next details, .agree-wrap details")) part.open = true; });
+    await until(() => page.evaluate(() => Boolean(document.querySelector(".br-terms-panel textarea"))), "the terms form");
+    await page.fill(by("textbox", "Payment"), "Half before I start.");
+    await page.evaluate(() => document.querySelector(".br-terms-panel form").requestSubmit());
+    await until(() => page.evaluate(() => [...document.querySelectorAll(".agree-rule p")].some((part) => part.textContent === "Half before I start.")), "the terms in the agreement");
+    await auditScreen(page, 390, "terms");
+
+    // On a phone the bar with this button belongs to the brief, and the agreement below covers it.
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    await page.click(by("button", "Copy reply"));
+    await page.fill(by("textbox", "Paste what they replied"), "Make it 20 January");
+    await page.click(by("button", "Read their answer"));
+    await page.click(by("tab", "What changed"));
+    await until(() => page.evaluate(() => document.body.textContent.includes("Make it 20 January") && document.body.textContent.includes("Finish by 20 January")), "the new date in both places");
+    assert.equal(await page.evaluate(() => document.querySelector(".brief").textContent.includes("Finish by 15 January")), false);
+    await auditScreen(page, 390, "what changed");
+  });
+
   await scenario("the dark theme keeps 4.5:1 contrast on the home page, the brief and the dialogs", async (page) => {
     await page.viewport(1440, 900);
     const dark = () => page.evaluate(async () => {

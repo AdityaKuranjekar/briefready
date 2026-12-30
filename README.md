@@ -41,7 +41,10 @@ Then it writes a short reply, a project brief and a checklist. AI only suggests.
 | Client page in English and Hindi (questions stay in the language they were written in) | `src/web/i18n` |
 | Recovery when a file is missing during an update | `public/start.js`, `src/web/later.tsx` |
 | Saved briefs, quick menu, dark panel, price check | `src/web/desk` |
-| Landing page | `src/web/landing` |
+| Home page | `src/web/home` |
+| Learns which questions you usually ask, on your device only | `src/web/learn` |
+| "What changed" after a follow-up | `src/web/changes`, `src/engine/compare.ts` |
+| Payment and scope traps, and your standard terms | `src/engine/risks.ts`, `src/web/terms` |
 | Accuracy page | `src/web/trust` |
 | Analytics consent | `src/web/clarity` |
 | MCP server at `/mcp` | `src/server/mcp.ts` |

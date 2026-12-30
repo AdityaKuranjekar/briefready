@@ -33,7 +33,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .br-terms-field span {
@@ -61,7 +61,7 @@
 
 .br-terms-status {
   color: #0d7f5c;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
 }
 
@@ -83,7 +83,6 @@
   flex-direction: column;
   gap: 6px;
   padding: 12px 14px;
-  border-left: 3px solid var(--warn, #a3231a);
   border-radius: 10px;
   background: var(--w-paper, #fff);
 }
@@ -91,21 +90,25 @@
 .br-risk-label {
   margin: 0;
   font-weight: 600;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .br-risk-quote {
   margin: 0;
   font-style: italic;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .br-risk-ask {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .br-risk-btn {
   align-self: flex-start;
   margin-top: 2px;
 }
+
+/* The cards stay light on the dark screen, so their small print cannot use the screen's own grey. */
+.br-risks .quiet, .br-terms-panel .quiet { font-size: 16px; color: color-mix(in srgb, var(--w-ink, #17171a) 76%, #fff); }
+.br-risks .button.line { color: var(--w-ink, #17171a); border-color: currentColor; background: none; }

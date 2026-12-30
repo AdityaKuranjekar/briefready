@@ -3,6 +3,8 @@ import type { Brief, Item } from "../../engine/types";
 import { rowTitle } from "../../reply";
 import { groupOf } from "../marks";
 import { briefHeading, buildFollowUpIcs, icsFilename, isValidDate } from "./ics";
+import { loadTerms, termsLines } from "../terms/store";
+import { TermsPanel } from "../terms/TermsPanel";
 import "./print.css";
 
 export interface AgreementProps {
@@ -24,6 +26,7 @@ export function Agreement({ brief }: AgreementProps) {
   const dateId = useId();
   const [followUpDate, setFollowUpDate] = useState("");
   const [notice, setNotice] = useState("");
+  const [terms, setTerms] = useState(loadTerms);
 
   const title = briefHeading(brief);
   const confirmed = brief.items.filter((item) => groupOf(item) === "confirmed");
@@ -56,6 +59,10 @@ export function Agreement({ brief }: AgreementProps) {
 
   return (
     <div className="agree-wrap">
+      <details className="agree-no-print">
+        <summary>Your standard terms</summary>
+        <TermsPanel onChange={setTerms} />
+      </details>
       <div className="agree-tools agree-no-print">
         <button type="button" className="button primary" onClick={handlePrint}>
           Print or save as PDF
@@ -183,6 +190,13 @@ export function Agreement({ brief }: AgreementProps) {
             Open points are not included until both sides confirm them in writing.
           </p>
         </section>
+
+        {termsLines(terms).map(({ label, text }) => (
+          <section key={label} className="agree-section agree-rule">
+            <h3>{label === "Not included" ? "Also not included" : label}</h3>
+            <p>{text}</p>
+          </section>
+        ))}
 
         <section className="agree-section agree-rule">
           <h3>Changes to this scope</h3>

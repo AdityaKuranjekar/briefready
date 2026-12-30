@@ -5,7 +5,7 @@
 | Claude Code | AI tool | Research, planning, code, tests, writing and review, including reviews in the role of a judge, freelancer or client |
 | Codex and Antigravity (Gemini) | AI tools | Code for separate modules, and the test runs of Gemini models. Reviewed and tested before merging |
 | OpenAI image generation | AI tool | Tanka the tailorbird, in every pose |
-| OpenAI image generation | AI tool | Redesign, 28 Dec: Dot the clay ink bottle and every clay and paper photo in `src/web/art/` |
+| OpenAI image generation | AI tool | Redesign, 28 Dec: Dot the clay ink bottle and every clay and paper photo in the art folder of that redesign (since removed) |
 | ChatGPT | AI tool | Suggestions for wording on the site and in the PDF |
 | Google Gemini 3.5 Flash-Lite | AI service | The product's first AI provider |
 | Adaption AI | AI service | Second AI provider. Calls from our Cloudflare server currently get HTTP 403 |

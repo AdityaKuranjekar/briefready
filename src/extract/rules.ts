@@ -13,7 +13,7 @@ const page = String.raw`(?:home|about(?: us)?|menu|contact(?: us)?|services|prod
 const month = String.raw`(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)`;
 const day = String.raw`(?:3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?`;
 const date = String.raw`(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])|${day}[\s-]+${month}(?:[,\s]+\d{4})?|${month}\s+${day}(?:[,\s]+\d{4})?)`;
-const dateAnswer = new RegExp(String.raw`(?<=\b(?:we\s+(?:open|launch)|(?:opening|launch|event|wedding)(?:\s+day)?\s+is)\s+)${date}\b|\b(?:by|before|on(?: or before)?|no later than|due(?: on)?|deadline(?: is|:)?|zaroorat hai)\s+(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,?\s+)?${date}\b|\b${date}\s+(?:tak|ke pehle)\b|\b(?:in|within)\s+\d+\s+(?:days?|weeks?|months?)\b`, "i");
+const dateAnswer = new RegExp(String.raw`(?<=\b(?:(?:make|move|change|push|shift)\s+(?:it|that|this|the\s+(?:date|deadline|launch))(?:\s+to)?|we\s+(?:open|launch)|(?:opening|launch|event|wedding)(?:\s+day)?\s+is)\s+)${date}\b|\b(?:by|before|on(?: or before)?|no later than|due(?: on)?|deadline(?: is|:)?|zaroorat hai)\s+(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,?\s+)?${date}\b|\b${date}\s+(?:tak|ke pehle)\b|\b(?:in|within)\s+\d+\s+(?:days?|weeks?|months?)\b`, "i");
 const namedPages = String.raw`\b${page}\s+page(?:(?:\s*,\s*(?:and\s+)?|\s+(?:and|aur|&)\s+)${page}\s+page\b)+`;
 const amount = String.raw`(?:₹|\$|£|€|(?:rs\.?|inr|usd)\s*)\s*\d+(?:,\d+)*(?:\.\d+)?(?:\s*(?:k|lakh|lac|crore))?\b|\b\d+(?:,\d+)*(?:\.\d+)?\s*(?:rupees|dollars|(?:k\s*)?(?:inr|usd)|lakh|lac|crore)\b`;
 const money = String.raw`(?:${amount}|\d+(?:,\d+)*(?:\.\d+)?(?:\s*(?:k|hazaar|hazar|thousand)\b)?)`;
