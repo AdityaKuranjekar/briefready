@@ -7,6 +7,7 @@ import { choicesFor } from "../assist/choices";
 import { parseDetails } from "../extract/proposals";
 import { replyText } from "../reply";
 import { notices, reply as replyCopy } from "./copy";
+import { kindOf, parseCounts, reorder, type Learned, type Snapshot } from "./learn/order";
 
 // The browser counts UTF-16 units with .length, while the server counts code points.
 export const MESSAGE_LIMIT = 6000;
@@ -45,6 +46,8 @@ interface Draft {
   step?: number;
   /** They went back to the first screen. The work is kept for Forward. */
   home?: boolean;
+  /** The question order learned on this device, as it stood when the message was read. */
+  learn?: Snapshot;
 }
 
 export interface State {
@@ -59,7 +62,8 @@ type Read = { source: string; points: ExtractedPoint[]; mode?: Draft["mode"]; re
 
 export type Action = Edit
   | { type: "message"; value: string }
-  | ({ type: "read" } & Read)
+  | ({ type: "read"; learn?: Learned } & Read)
+  | { type: "forget" }
   | ({ type: "followup"; answers?: { id: string; value: string }[] } & Read)
   | { type: "back" }
   | { type: "step"; step: number | undefined }
@@ -117,6 +121,7 @@ function openDraft(draft: Draft): State {
       else brief = applyItemEdit(brief, edit);
     }
   }
+  if (brief) brief = reorder(brief, draft.learn);
   if (draft.reply !== null && draft.replyBasis === undefined && brief) {
     draft = { ...draft, replyBasis: JSON.stringify(brief) };
   }
@@ -251,9 +256,15 @@ export function reducer(state: State, action: Action): State {
     case "read":
       if (brief || action.source !== draft.message || !action.source.trim() || action.source.length > MESSAGE_LIMIT) return state;
       {
-        const read = openDraft({ ...draft, points: action.points, details: action.details, mode: action.mode, reason: action.reason, step: undefined });
+        const kind = action.learn && kindOf(buildBrief(action.source, action.points, action.details));
+        const learn = kind ? { kind, counts: action.learn![kind] ?? {} } : undefined;
+        const read = openDraft({ ...draft, ...(learn && { learn }), points: action.points, details: action.details, mode: action.mode, reason: action.reason, step: undefined });
         return asksFor(read.brief!, []).length ? { ...read, draft: { ...read.draft, step: 0 } } : read;
       }
+    case "forget": {
+      if (!draft.learn) return state;
+      return { ...openDraft({ ...draft, learn: { ...draft.learn, counts: {} } }), previousDraft: state.previousDraft };
+    }
     case "step":
       if (!brief) return state;
       return { ...state, notice: "", draft: { ...draft,
@@ -262,7 +273,7 @@ export function reducer(state: State, action: Action): State {
       if (!brief || !action.source.startsWith(draft.message) || action.source.length > MESSAGE_LIMIT) return state;
       const { source, points, details, mode, reason } = action;
       let edits = carried(draft, buildBrief(source, points, details));
-      const follow = (): Draft => ({ message: source, points, details, mode, reason, edits, reply: null, ticks: draft.ticks, before: draft, base: edits.length });
+      const follow = (): Draft => ({ message: source, points, details, mode, reason, edits, reply: null, ticks: draft.ticks, ...(draft.learn && { learn: draft.learn }), before: draft, base: edits.length });
       const reread = openDraft(follow()).brief!;
       const stillOpen = new Set([...reread.questions, ...reread.laterQuestions].map(({ id }) => id));
       // Their words close what they plainly answer. Everything else stays open.
@@ -317,7 +328,8 @@ export function reducer(state: State, action: Action): State {
         : { ...state, draft: { ...draft, edits: [...draft.edits.filter((edit) => !("id" in edit) || edit.id !== action.id), { type: "answer", id: action.id, value: action.value }] } };
       if (!brief?.questions.some(({ id }) => id === action.id) || action.value === "") return state;
       {
-        const next = applyAnswer(brief, action);
+        const applied = applyAnswer(brief, action);
+        const next = applied === brief ? brief : reorder(applied, draft.learn);
         const { [action.id]: _, ...otherAnswers } = state.answers;
         const moved = next.items.filter((item) => item.place === "clear" &&
           brief.items.some((before) => before.id === item.id && before.place === "waiting"));
@@ -335,7 +347,7 @@ export function reducer(state: State, action: Action): State {
     default: {
       if (!brief || ("id" in action && !brief.items.some(({ id }) => id === action.id))) return state;
       if ("title" in action && !action.title.trim()) return state;
-      const next = applyItemEdit(brief, action);
+      const next = reorder(applyItemEdit(brief, action), draft.learn);
       let notice: string;
       if (action.type === "add") notice = notices.added;
       else if (action.type === "remove") notice = notices.removed;
@@ -398,6 +410,7 @@ function parseDraft(value: unknown): Draft | null {
       Checklist: typeof value.documents.Checklist === "string" ? value.documents.Checklist : undefined,
     } : undefined,
     ...(value.home === true && { home: true }),
+    ...(record(value.learn) && typeof value.learn.kind === "string" && { learn: { kind: value.learn.kind, counts: parseCounts(value.learn.counts) } }),
     ...(Array.isArray(value.ticks) && { ticks: value.ticks.filter((line: unknown) => typeof line === "string") as string[] }),
     mode: value.mode === "ai" || value.mode === "rules" ? value.mode : undefined,
     reason: typeof value.reason === "string" ? value.reason : undefined,

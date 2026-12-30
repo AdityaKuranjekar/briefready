@@ -12,6 +12,7 @@ import { Home } from "./Home";
 import type { ChatExport } from "./bringin";
 import { Button } from "./Buttons";
 import { wordAnswers } from "./state";
+import { learnFrom, loadLearned, saveLearned } from "./learn/order";
 import { saveDraft } from "./desk/drafts";
 import { applyTheme, loadSettings, loadTabKey, saveSettings, saveTabKey } from "./settings/store";
 import { applyWords, kindHints } from "./settings/words";
@@ -97,6 +98,17 @@ export function App() {
     } catch { /* The draft remains available during this visit. */ }
   }, [draft, state.previousDraft]);
 
+  /** Counts what they kept or skipped. Only changes within one read message count. */
+  const counted = useRef(draft);
+  useEffect(() => {
+    const before = counted.current;
+    counted.current = draft;
+    if (!draft.learn || !draft.points || !before.points || before.message !== draft.message) return;
+    const learned = loadLearned();
+    const next = learnFrom(learned, draft.learn.kind, before.edits, draft.edits);
+    if (next !== learned) saveLearned(next);
+  }, [draft]);
+
   useLayoutEffect(() => {
     if (!brief || pending || !arrived.current) return;
     arrived.current = false;
@@ -121,7 +133,7 @@ export function App() {
       const brief = buildBrief(source, points, details);
       const request = !brief.reading || brief.reading.kind === "request";
       const read = { source, points, mode, reason, details };
-      const show = () => dispatch(answers ? { type: "followup", answers, ...read } : { type: "read", ...read });
+      const show = () => dispatch(answers ? { type: "followup", answers, ...read } : { type: "read", learn: loadLearned(), ...read });
       if (skipped || !request || motionReduced()) {
         arrived.current = true;
         show();
@@ -316,7 +328,7 @@ export function App() {
           <details><summary>Write the agreement</summary><Agreement brief={brief} /></details></div></div>
     </Suspense></Safe>}
     {!pending && home && !typed && <Safe what="Your saved briefs"><Suspense fallback={null}><Desk brief={null} commands={commands} /></Suspense></Safe>}
-    {settingUp && <Safe what="Settings"><Suspense fallback={null}><SettingsDialog open onDeleteAll={() => location.replace(location.pathname)} settings={mine.settings} tabKey={mine.tabKey} onClose={() => setSettingUp(false)}
+    {settingUp && <Safe what="Settings"><Suspense fallback={null}><SettingsDialog open onDeleteAll={() => location.replace(location.pathname)} onForgetOrder={() => dispatch({ type: "forget" })} settings={mine.settings} tabKey={mine.tabKey} onClose={() => setSettingUp(false)}
       onSave={(next) => { saveSettings(next.settings); saveTabKey(next.tabKey); setMine(next); setSettingUp(false); }} /></Suspense></Safe>}
     {!pending && home && !typed && <Consent projectId={CLARITY_ID} />}
     {pending && <Reading source={pending.source} arrived={pending.arrived} landing={pending.landing}
