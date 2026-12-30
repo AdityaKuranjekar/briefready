@@ -27,6 +27,7 @@ export const hero = {
   opening: "Reading the file…",
   removeFile: "Remove file",
   remove: "Remove",
+  addScreens: "Screenshots",
   submit: "Check this message",
   orEnter: "or press Enter",
   safe: "Phone numbers and emails we find are hidden before AI reads it.",

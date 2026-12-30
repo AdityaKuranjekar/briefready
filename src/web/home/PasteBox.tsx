@@ -1,9 +1,12 @@
-import { useRef, useState } from "react";
+import { Suspense, lazy, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { Button } from "../Buttons";
 import { close, hero as copy, result } from "../copy";
+import { ChatPicker, Dictate, appendDictated, type ChatExport } from "../bringin";
 import { MESSAGE_LIMIT } from "../state";
 import { still } from "./motion";
+
+const Screens = lazy(() => import("../media/Screens").then((part) => ({ default: part.Screens })));
 
 export interface PasteProps {
   message: string; error: { text: string; retry?: boolean } | null; file: string; fileBusy: boolean;
@@ -11,6 +14,7 @@ export interface PasteProps {
   onRead: (event?: FormEvent<HTMLFormElement>) => void;
   onChange: (value: string) => void; onExample: (value: string) => void;
   onFile: (file: File) => void; onRemoveFile: () => void;
+  chat?: ChatExport | null; onChatDone: () => void; onSettings: () => void;
 }
 
 const Arrow = () => <svg className="h-arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h13M11 5l5 5-5 5" /></svg>;
@@ -40,11 +44,12 @@ function talk(message: string, fileBusy: boolean) {
   return message.length < 60 ? copy.talk.short : copy.talk.present;
 }
 
-export function PasteBox({ message, error, file, fileBusy, fileError, notice, undo, dropping, onRead, onChange, onFile, onRemoveFile }: PasteProps & { dropping: boolean }) {
+export function PasteBox({ message, error, file, fileBusy, fileError, notice, undo, dropping, onRead, onChange, onFile, onRemoveFile, chat, onChatDone }: PasteProps & { dropping: boolean }) {
   const picker = useRef<HTMLInputElement>(null);
   const tooLong = message.length > MESSAGE_LIMIT;
   const says = dropping ? copy.talk.drop : talk(message, fileBusy);
   // The message that was just sent. A refusal brings an error, which ends the busy look.
+  const [shots, setShots] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   return <div className="h-paste">
     {(notice || undo) && <div className="draft-notice"><span role="status">{notice}</span>
@@ -61,6 +66,8 @@ export function PasteBox({ message, error, file, fileBusy, fileError, notice, un
           <Button className="txt" aria-label={copy.removeFile} disabled={fileBusy} onClick={onRemoveFile}>{copy.remove}</Button>
         </span> : <Button className={"txt" + (fileBusy ? " h-busy" : "")} disabled={fileBusy} onClick={() => picker.current?.click()}>
           {fileBusy ? copy.opening : copy.addFile}</Button>}
+        <Button className="txt" disabled={fileBusy} aria-expanded={shots} onClick={() => setShots(!shots)}>{copy.addScreens}</Button>
+        <Dictate disabled={fileBusy} onText={(spoken) => onChange(appendDictated(message, spoken))} />
         <span className="h-send"><span className="h-hint">{copy.orEnter}</span><ReadButton disabled={fileBusy} busy={sent === message && !error} /></span>
       </div>
       {/* The short truth sits by the button, and the whole note opens in place. */}
@@ -68,12 +75,14 @@ export function PasteBox({ message, error, file, fileBusy, fileError, notice, un
         <summary><span>{copy.safe} <u>{copy.safeMore}</u></span></summary>
         {close.privacyText.map((line) => <p key={line}>{line}</p>)}
       </details>
-      <input type="file" ref={picker} hidden accept=".docx,.doc,.pdf,.txt" onChange={(event) => {
+      <input type="file" ref={picker} hidden accept=".docx,.doc,.pdf,.txt,.zip,.eml" onChange={(event) => {
         const chosen = event.target.files?.[0];
         event.target.value = "";
         if (chosen) onFile(chosen);
       }} />
     </form>
+    {chat && <ChatPicker chat={chat} onUse={(text) => { onChange(text); onChatDone(); }} onCancel={onChatDone} />}
+    {shots && <Suspense fallback={null}><Screens disabled={fileBusy} onText={(text) => { onChange(message ? message + "\n\n" + text : text); setShots(false); }} /></Suspense>}
     {error && <p id="message-error" className="error" role="alert">{error.text}</p>}
     {error?.retry && <Button className="txt" onClick={() => onRead()}>{copy.tryAgain}</Button>}
     {fileError && <div className="file-error"><p className="error" role="alert">{fileError}</p>

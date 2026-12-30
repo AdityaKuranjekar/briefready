@@ -8,6 +8,9 @@ import { Ask } from "./Ask";
 import { Consent } from "./clarity/Consent";
 import { stopClarity } from "./clarity/clarity";
 import { Home } from "./Home";
+import type { ChatExport } from "./bringin";
+import { Button } from "./Buttons";
+import { loadSettings, loadTabKey, saveSettings, saveTabKey } from "./settings/store";
 import { readMessageFile } from "./readFile";
 import { Reading } from "./Reading";
 import { Result } from "./Result";
@@ -17,6 +20,8 @@ import { errors, notices, reading as readingCopy } from "./copy";
 import type { Brief } from "../engine/types";
 
 const CLARITY_ID = "1011nyag6ts";
+const TakeOut = lazy(() => import("./takeout/TakeOut").then((part) => ({ default: part.TakeOut })));
+const SettingsDialog = lazy(() => import("./settings/Settings").then((part) => ({ default: part.SettingsDialog })));
 const ClientLoop = lazy(() => import("./loop/ClientLoop").then((part) => ({ default: part.ClientLoop })));
 
 function loadDraft() {
@@ -60,7 +65,9 @@ export function App() {
   const { brief, draft } = state;
   const [error, setError] = useState<{ text: string; retry?: boolean } | null>(null);
   const [pending, setPending] = useState<{ source: string; arrived: string | null; landing: boolean } | null>(null);
-  const [file, setFile] = useState<{ name: string; source: string; before: string } | null>(null);
+  const [file, setFile] = useState<{ name: string; source: string; before: string; chat?: ChatExport } | null>(null);
+  const [mine, setMine] = useState(() => ({ settings: loadSettings(), tabKey: loadTabKey() }));
+  const [settingUp, setSettingUp] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
   const [fileError, setFileError] = useState("");
   const reading = useRef<ReturnType<typeof startReading> | null>(null);
@@ -165,7 +172,7 @@ export function App() {
       setFileError(result.error);
       return;
     }
-    setFile({ name: chosen.name, source: result.text, before: file?.before ?? draft.message });
+    setFile({ name: chosen.name, source: result.text, before: file?.before ?? draft.message, chat: result.chat });
     dispatch({ type: "message", value: result.text });
     focus("message");
   }
@@ -258,6 +265,7 @@ export function App() {
     fileBusy={fileBusy} fileError={fileError} notice={state.notice}
     undo={state.previousDraft ? undo : undefined} onRead={read} onChange={changeMessage}
     onExample={(value) => { setFile(null); changeMessage(value); }}
+    chat={file?.chat} onChatDone={() => setFile(file && { ...file, chat: undefined })} onSettings={() => setSettingUp(true)}
     onFile={addFile} onRemoveFile={() => {
       if (file && file.source === draft.message) changeMessage(file.before);
       setFile(null);
@@ -275,8 +283,11 @@ export function App() {
   return <>
     {(!pending || pending.landing) && screen}
     {!pending && brief && !home && !asking && (!brief.reading || brief.reading.kind === "request") && <Suspense fallback={null}>
+      <div className="take-out"><TakeOut brief={brief} settings={mine.settings} /><Button className="txt" onClick={() => setSettingUp(true)}>Settings</Button></div>
       <ClientLoop brief={brief} onAccept={(proposal) => dispatch({ type: "answer", id: proposal.decisionId, value: proposal.text })} />
     </Suspense>}
+    {settingUp && <Suspense fallback={null}><SettingsDialog open settings={mine.settings} tabKey={mine.tabKey} onClose={() => setSettingUp(false)}
+      onSave={(next) => { saveSettings(next.settings); saveTabKey(next.tabKey); setMine(next); setSettingUp(false); }} /></Suspense>}
     {!pending && home && !typed && <Consent projectId={CLARITY_ID} />}
     {pending && <Reading source={pending.source} arrived={pending.arrived} landing={pending.landing}
       onSkip={() => finish.current?.()} onReady={() => ready.current()} onDone={() => done.current()} />}

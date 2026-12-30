@@ -1,3 +1,4 @@
+import { loadTabKey, ownKeyHeaders } from "./settings/store";
 import { DECISIONS } from "../engine/decisions";
 import type { ExtractedPoint, ExtractionProposal } from "../engine/types";
 import { ExtractionError, parsePoints, type FetchLike } from "../extract/model";
@@ -58,7 +59,7 @@ export function createServerExtractor({ fetch: fetchFn = globalThis.fetch.bind(g
             mode: "same-origin",
             // The page's no-referrer policy would serialize the POST Origin as null.
             referrerPolicy: "same-origin",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...ownKeyHeaders(loadTabKey()) },
             body: JSON.stringify({ text: maskedText }),
             signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
           });

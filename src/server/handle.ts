@@ -1,3 +1,6 @@
+import { readOwnKey, handleTestKey } from "./ownkey";
+import { handlePush } from "./push";
+import { handleScreens } from "./screens";
 import { createAdaptionExtractor, DEFAULT_ADAPTION_MODEL } from "../extract/adaption";
 import {
   checkBudget, createGeminiExtractor, DEFAULT_GEMINI_MODEL, DEFAULT_TIMEOUT_MS,
@@ -70,6 +73,7 @@ const SECOND_TRY_MS = 8_000;
 const errorStatuses = {
   "not-found": 404,
   "method-not-allowed": 405,
+  "bad-own-key": 400,
   "forbidden-origin": 403,
   "unsupported-media-type": 415,
   "body-too-large": 413,
@@ -140,7 +144,7 @@ export const securityHeaders = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  "Permissions-Policy": "camera=(), microphone=(self), geolocation=(), payment=(), usb=()",
   "Cross-Origin-Resource-Policy": "same-origin",
   "Cross-Origin-Opener-Policy": "same-origin",
   "Strict-Transport-Security": "max-age=31536000",
@@ -269,6 +273,9 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
   const byNetwork = { ...deps, visitorKey: (incoming: Request) => visitorNetwork(deps.visitorKey(incoming)) };
   if (mcp) return handleMcp(request, env, { ...byNetwork, compare: compareMessage });
   if (/^\/api\/(?:projects|client)(?:\/|$)/.test(path)) return handleProjects(request, env as ProjectsEnv, byNetwork);
+  if (path === "/api/screens") return handleScreens(request, env, byNetwork);
+  if (path === "/api/push") return handlePush(request, env, byNetwork);
+  if (path === "/api/test-key") return handleTestKey(request, env, byNetwork);
   if (path !== "/api/extract" && path !== "/api/readers" && path !== "/api/health") return error(log, "not-found");
 
   const origin = request.headers.get("Origin");
@@ -281,7 +288,12 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
   if (request.method !== method) return error(log, "method-not-allowed", { Allow: method });
   const readers = path === "/api/readers";
   // Readers run at a higher temperature, so they try the cheaper provider first.
-  const providers = readers ? providersOf(env).reverse() : providersOf(env);
+  // A visitor's own key pays for its own reading. It is used for this request only and never logged or kept.
+  const own = readOwnKey(request);
+  if (own.kind === "invalid") return error(log, "bad-own-key");
+  const mine = own.kind === "ok";
+  const providers = mine ? providersOf(own.key.provider === "gemini" ? { ...env, GEMINI_API_KEY: own.key.apiKey, ADAPTION_API_KEY: "" }
+    : { ...env, GEMINI_API_KEY: "", ADAPTION_API_KEY: own.key.apiKey }) : readers ? providersOf(env).reverse() : providersOf(env);
   if (providers[0]) log.model = providers[0].model;
   const off = switchedOff(env);
   const ceiling = budgetMicroUsd(env.AI_DAILY_BUDGET_USD);
@@ -349,7 +361,7 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
       if (phrases && !phrases.length) return json({ unclear: [], mode: "ai", ...metadata });
 
       const current = now();
-      const full = deps.cache?.full;
+      const full = mine ? undefined : deps.cache?.full;
       if (full && full.until > current) return error(log, full.code, retryAfter(current, full.window));
       function sharedFull(code: "shared-hourly-limit" | "shared-daily-limit", window: number): Response {
         const until = Math.min(current + FULL_MEMO_MS, current - current % window + window);
@@ -372,13 +384,13 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
         await giveBack();
         return error(log, "visitor-hourly-limit", retryAfter(current, HOUR));
       }
-      const hourAllowed = await take("hourly", HOUR, cap(env.SHARED_HOURLY_CAP, SHARED_HOURLY_CAP));
+      const hourAllowed = mine || await take("hourly", HOUR, cap(env.SHARED_HOURLY_CAP, SHARED_HOURLY_CAP));
       checkBudget(budget);
       if (!hourAllowed) {
         await giveBack();
         return sharedFull("shared-hourly-limit", HOUR);
       }
-      const sharedAllowed = await take("daily", DAY, DAILY_CAP);
+      const sharedAllowed = mine || await take("daily", DAY, DAILY_CAP);
       checkBudget(budget);
       if (!sharedAllowed) {
         await giveBack();
@@ -386,9 +398,7 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
       }
 
       let usage: Usage | undefined;
-      const metered = ({ model, price }: Provider) => meteredFetch({
-        counter: deps.counter, model, price, day, ceiling,
-        fetch: async (input, init) => {
+      const logged: FetchLike = async (input, init) => {
           log.attempts++;
           const response = await (deps.fetch ? deps.fetch(input, init) : globalThis.fetch(input, init));
           // The reason a provider refused, as its short code only: its message could repeat their words.
@@ -399,7 +409,9 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
             log.refused = `${response.status} ${short(body?.error?.code)} ${short(body?.error?.param)} ${short(body?.error?.type)} ${wall} ${short(response.headers.get("cf-mitigated"))} ${short(response.headers.get("server"))}`.trim();
           }
           return response;
-        },
+        };
+      const metered = ({ model, price }: Provider) => mine ? logged : meteredFetch({
+        counter: deps.counter, model, price, day, ceiling, fetch: logged,
         onUsage: (used) => {
           usage = {
             inputTokens: (usage?.inputTokens ?? 0) + used.inputTokens,
