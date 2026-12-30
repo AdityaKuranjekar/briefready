@@ -56,6 +56,8 @@ interface Room {
   expiresAt: number;
 }
 
+const secretOf = (env: { GEMINI_API_KEY?: string; RESEND_API_KEY?: string }) => env.GEMINI_API_KEY || env.RESEND_API_KEY || "briefready";
+
 class Refused extends Error {
   constructor(readonly code: string, readonly status: number) { super(code); }
 }
@@ -99,14 +101,16 @@ interface RoomStorage {
 
 export interface RoomDeps { mailer: Mailer; counter: Counter; now: () => number; logger: (line: string) => void }
 
-interface Call { op: "create" | "owner" | "action" | "delete" | "client" | "reply" | "signoff"; id: string; key: string; origin: string; body?: unknown }
+interface Call { op: "create" | "owner" | "action" | "delete" | "client" | "reply" | "signoff"; id: string; key: string; origin: string; visitor: string; body?: unknown }
 
 /** One project. Calls run one at a time, so a send can never race a reply. */
 export class ProjectRoom {
   private queue: Promise<unknown> = Promise.resolve();
   private readonly deps: RoomDeps;
+  private readonly secret: string;
 
-  constructor(private readonly state: { storage: RoomStorage }, env: MailEnv & { COUNTERS?: CounterBinding }, deps?: RoomDeps) {
+  constructor(private readonly state: { storage: RoomStorage }, env: MailEnv & { COUNTERS?: CounterBinding; GEMINI_API_KEY?: string }, deps?: RoomDeps) {
+    this.secret = secretOf(env);
     this.deps = deps ?? {
       mailer: createMailer(env), counter: createCloudflareCounter(env.COUNTERS!), now: Date.now,
       logger: (line) => console.log(line),
@@ -169,7 +173,7 @@ export class ProjectRoom {
         events: [{ at: now, by: "owner", what: "Project created" }], expiresAt: now + LIMITS.days * DAY,
       };
       await this.save(room);
-      return this.ownerView(room, call.key);
+      return this.ownerView(room, call);
     }
     if (!room) throw new Refused("not-found", 404);
     if (room.expiresAt <= now) {
@@ -184,10 +188,10 @@ export class ProjectRoom {
         return { ok: true };
       }
       if (call.op === "action") {
-        await this.act(room, check.action(call.body), call.key);
+        await this.act(room, check.action(call.body), call);
         await this.save(room);
       }
-      return this.ownerView(room, call.key);
+      return this.ownerView(room, call);
     }
     if (!room.clientHashes.map((known) => sameHash(known, hash)).includes(true)) throw wrongKey();
     if (call.op === "reply") await this.reply(room, check.reply(call.body));
@@ -207,7 +211,7 @@ export class ProjectRoom {
     room.events = [...room.events, { at: this.deps.now(), by, what }].slice(-KEPT.events);
   }
 
-  private async act(room: Room, action: OwnerAction, ownerKey: string): Promise<void> {
+  private async act(room: Room, action: OwnerAction, { key: ownerKey, visitor }: Call): Promise<void> {
     if (room.state === "stopped") {
       if (action.type === "stop") return;
       throw outOfDate();
@@ -234,10 +238,7 @@ export class ProjectRoom {
         const before = room.state === "needs-approval" ? room.back : room.state;
         if (purpose === "questions" && (room.round >= room.rules.maxRounds || !room.snapshot.questions.length)) throw outOfDate();
         if (purpose === "reminder" && (before !== "waiting" || room.askedAt === undefined)) throw outOfDate();
-        this.step(room, "draft", "owner", "Email drafted");
-        room.back = before;
-        room.pending = { id: randomKey(12), ...draftEmail(purpose, room.snapshot, room.expiresAt, this.answered(room)) };
-        return;
+        return this.draft(room, purpose, "owner", "Email drafted");
       }
       case "reject-email":
         if (room.pending?.id !== action.draftId) throw outOfDate();
@@ -250,7 +251,7 @@ export class ProjectRoom {
         if (draft?.id !== action.draftId) throw outOfDate();
         if (action.sentBy === "service") {
           if (decide(room.rules.freedom, draft.purpose) === "owner-sends" || !this.deps.mailer.ready || !room.clientEmail) throw invalid();
-          await this.count(room);
+          await this.count(room, visitor);
           const sent = await this.deps.mailer.send({
             to: room.clientEmail, subject: draft.subject, id: draft.id,
             text: withLink(draft.body, room, await firstClientKey(ownerKey)),
@@ -272,9 +273,12 @@ export class ProjectRoom {
         const proposal = room.proposals.find(({ id }) => id === action.proposalId);
         if (!proposal) throw outOfDate();
         if (proposal.kind === "open" && action.decision === "accepted") throw invalid();
+        const fresh = !proposal.decided && proposal.version === room.snapshot.version;
         proposal.decided = action.decision;
         this.note(room, "owner", "Answer reviewed");
-        return this.reviewed(room);
+        this.reviewed(room);
+        if (fresh && !this.toReview(room)) this.prepare(room);
+        return;
       }
       case "stop":
         this.step(room, "stop", "owner", "Stopped");
@@ -284,16 +288,62 @@ export class ProjectRoom {
 
   /** An answered project with nothing left to review is ready for sign-off. */
   private reviewed(room: Room): void {
-    const waiting = room.proposals.some((entry) => entry.version === room.snapshot.version && !entry.decided);
-    if (!waiting && room.state === "answered" && room.proposals.length) this.step(room, "reviewed", "system", "Ready for sign-off");
+    if (!this.toReview(room) && room.state === "answered" && room.proposals.length) this.step(room, "reviewed", "system", "Ready for sign-off");
   }
 
-  /** Counts one mail against the project's day and everyone's day. */
-  private async count(room: Room): Promise<void> {
+  private toReview(room: Room): number {
+    return room.proposals.filter((entry) => entry.version === room.snapshot.version && !entry.decided).length;
+  }
+
+  private draft(room: Room, purpose: EmailDraft["purpose"], by: LoopEvent["by"], what: string): void {
+    const before = room.state === "needs-approval" ? room.back : room.state;
+    this.step(room, "draft", by, what);
+    room.back = before;
+    room.pending = { id: randomKey(12), ...draftEmail(purpose, room.snapshot, room.expiresAt, this.answered(room)) };
+  }
+
+  /** Writes the next email and leaves it for the owner. Nothing is sent, accepted or signed here. */
+  private prepare(room: Room): void {
+    if (room.pending || (room.state !== "answered" && room.state !== "ready")) return;
+    const answered = this.answered(room);
+    const ask = room.round < room.rules.maxRounds && room.snapshot.questions.some(({ id }) => !answered.includes(id));
+    // Sign-off waits until the owner has reviewed every answer.
+    if (!ask && this.toReview(room)) return;
+    const purpose = ask ? "questions" : "signoff";
+    if (decide(room.rules.freedom, purpose) !== "refuse") this.draft(room, purpose, "system", "Next email prepared");
+  }
+
+  /** The daily limits on mail, narrowest first. A reminder has no visitor, because nobody asked for it just now. */
+  private async limits(room: Room, day: number, visitor?: string): Promise<[string, number][]> {
+    const list: [string, number][] = [];
+    // The address is only ever counted as a keyed hash that changes every day.
+    if (room.clientEmail) list.push([`mail-to:${await hashVisitor(room.clientEmail.toLowerCase(), day, this.secret)}`, LIMITS.emailsPerAddressDay]);
+    if (visitor) list.push([`mail-visitor:${visitor}`, LIMITS.emailsPerVisitorDay]);
+    list.push(["mail-all", LIMITS.emailsPerDayAll]);
+    return list;
+  }
+
+  private async emailsLeft(room: Room, visitor: string): Promise<number> {
+    const day = Math.floor(this.deps.now() / DAY) * DAY;
+    const left = [room.rules.dailyEmails - (room.emails.day === day ? room.emails.count : 0)];
+    for (const [key, limit] of await this.limits(room, day, visitor)) left.push(limit - (await this.deps.counter.read?.(key, day) ?? 0));
+    return Math.max(0, Math.min(...left));
+  }
+
+  /** Counts one mail against the project, the client address, the visitor and everyone, for today. */
+  private async count(room: Room, visitor?: string): Promise<void> {
     const day = Math.floor(this.deps.now() / DAY) * DAY;
     const used = room.emails.day === day ? room.emails.count : 0;
     if (used >= room.rules.dailyEmails) throw tooMany();
-    if (!await this.deps.counter.take("mail-all", day, LIMITS.emailsPerDayAll, day + DAY)) throw tooMany();
+    const taken: [string, number][] = [];
+    for (const [key, limit] of await this.limits(room, day, visitor)) {
+      if (!await this.deps.counter.take(key, day, limit, day + DAY)) {
+        // A refused mail must not use up the other limits.
+        for (const [held, cap] of taken) await this.deps.counter.take(held, day, cap, day + DAY, -1);
+        throw tooMany();
+      }
+      taken.push([key, limit]);
+    }
     room.emails = { day, count: used + 1 };
   }
 
@@ -350,6 +400,8 @@ export class ProjectRoom {
     }
     room.proposals = room.proposals.slice(-KEPT.proposals);
     if (newComment) room.comments = [...room.comments, { at: this.deps.now(), text: comment }].slice(-KEPT.comments);
+    // A comment alone can ask for anything, even to stop, so the owner reads it first.
+    if (fresh.length) this.prepare(room);
   }
 
   private async sign(room: Room, { version, name }: { version: number; name: string }): Promise<void> {
@@ -359,13 +411,13 @@ export class ProjectRoom {
     room.signoff = { name, version, at: this.deps.now(), digest: await sha256(JSON.stringify(room.snapshot)) };
   }
 
-  private async ownerView(room: Room, ownerKey: string): Promise<OwnerView> {
+  private async ownerView(room: Room, { key: ownerKey, visitor }: Call): Promise<OwnerView> {
     const { id, state, snapshot, rules, round, clientEmail, pending, comments, events, signoff, expiresAt } = room;
     return {
       id, state, snapshot, rules, round, clientEmail, canEmail: this.deps.mailer.ready,
       ...(pending ? { pending: { ...pending, body: withLink(pending.body, room, await firstClientKey(ownerKey)) } } : {}),
       proposals: room.proposals.map(({ version: _, ...proposal }) => proposal),
-      comments, events, signoff, expiresAt,
+      comments, events, signoff, expiresAt, toReview: this.toReview(room), emailsLeft: await this.emailsLeft(room, visitor),
     };
   }
 
@@ -440,7 +492,7 @@ export async function handleProjects(request: Request, env: ProjectsEnv, deps: P
 
     const day = Math.floor(started / DAY) * DAY;
     const minute = Math.floor(started / MINUTE) * MINUTE;
-    const visitor = await hashVisitor(deps.visitorKey(request), day, env.GEMINI_API_KEY || env.RESEND_API_KEY || "briefready");
+    const visitor = await hashVisitor(deps.visitorKey(request), day, secretOf(env));
     if (!await deps.counter.take(`loop-minute:${visitor}`, minute, REQUESTS_PER_MINUTE, minute + MINUTE)) throw tooMany();
 
     let body = request.method === "POST" ? await readBody(request) : undefined;
@@ -461,7 +513,7 @@ export async function handleProjects(request: Request, env: ProjectsEnv, deps: P
     }
 
     const room = env.PROJECTS.get(env.PROJECTS.idFromName(projectId!));
-    const call: Call = { op, id: projectId!, key, origin: url.origin, body };
+    const call: Call = { op, id: projectId!, key, origin: url.origin, visitor, body };
     response = await room.fetch("https://room.internal/", { method: "POST", body: JSON.stringify(call) });
     if (op === "create" && response.ok) {
       response = Response.json({ id: projectId, ownerKey: key, clientKey: await firstClientKey(key), view: await response.json() });

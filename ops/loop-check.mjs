@@ -39,9 +39,8 @@ const open = view.proposals.find((p) => p.kind === "open"), given = view.proposa
 check("'not sure' cannot be accepted", (await act({ type: "decide", proposalId: open.id, decision: "accepted" })).status >= 400);
 await act({ type: "decide", proposalId: open.id, decision: "kept-open" });
 view = (await act({ type: "decide", proposalId: given.id, decision: "accepted" })).body;
-const next = await act({ type: "draft-email", purpose: "signoff" });
-check("sign-off mail is drafted", Boolean(next.body?.pending), next);
-if (next.body?.pending) view = (await act({ type: "approve-email", draftId: next.body.pending.id, sentBy: "owner" })).body;
+check("the sign-off mail is prepared by itself", view.pending?.purpose === "signoff" && view.state === "needs-approval", view);
+if (view.pending) view = (await act({ type: "approve-email", draftId: view.pending.id, sentBy: "owner" })).body;
 const signed = await call("POST", `/api/client/${id}/signoff`, client, { version: view.snapshot.version, name: "Example Client" });
 check("the client signs", signed.status === 200 && signed.body.state === "signed" && signed.body.signoff.digest.length === 64, signed);
 check("everything is erased", (await call("DELETE", `/api/projects/${id}`, owner)).status === 200);

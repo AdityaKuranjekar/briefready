@@ -4,6 +4,7 @@ import { Button } from "../Buttons";
 import { CLIENT_COPY, type ClientLang, clientProblemText } from "../i18n/client";
 import { LanguageSwitch, useClientLang } from "../i18n/LanguageSwitch";
 import { createLoopApi, LoopError, parseLoopLink, type Link, type LoopApi } from "./api";
+import { useLive } from "./live";
 import { day, kept, Points } from "./Parts";
 import "../home/world.css";
 import "../styles.css";
@@ -24,6 +25,21 @@ export function buildReply(view: ClientView, draft: Draft): ClientReply | null {
   if (!answers.length && !comment) return null;
   return { version: view.snapshot.version, answers, ...(comment ? { comment } : {}) };
 }
+
+/** True when showing `next` would take away, or change the meaning of, something typed and not yet sent. */
+export function wouldDropTyping(view: ClientView, next: ClientView, draft: Draft, name: string): boolean {
+  const typed = Object.keys(draft.texts).filter((id) => draft.texts[id]?.trim());
+  const closed = !!next.signoff || next.state === "stopped";
+  if (name.trim() && (closed || next.state !== "ready")) return true;
+  if (!typed.length && !draft.comment.trim()) return false;
+  return closed || next.snapshot.version !== view.snapshot.version ||
+    typed.some((id) => next.answered.includes(id) || !next.snapshot.questions.some((q) => q.id === id));
+}
+
+const heldText: Record<ClientLang, string> = {
+  en: "Something changed. Your typing is still here. Copy it if you need it, then check for updates.",
+  hi: "कुछ बदला है। आपका लिखा हुआ अभी यहीं है। ज़रूरत हो तो उसे कॉपी करें, फिर नया अपडेट देखें।",
+};
 
 interface FormProps {
   view: ClientView; draft: Draft; name: string; busy: boolean; problem: string; notice?: string; lang?: ClientLang;
@@ -117,19 +133,50 @@ function LiveClient({ link, api, lang }: { link: Link; api: LoopApi; lang: Clien
     if (error instanceof LoopError && [403, 404, 410].includes(error.status)) setGoneStatus(status);
     else setProblemStatus(status);
   }, []);
+  const [held, setHeld] = useState(false);
+  // Read by the background check, which must see what is on screen when its answer arrives.
+  const now = useRef({ view, draft, name, busy });
+  now.current = { view, draft, name, busy };
+  const turn = useRef(0);
   const load = useCallback(async () => {
+    turn.current++;
     setProblemStatus(null);
-    try { setView(await api.client(link.id, link.key)); } catch (error) { fail(error); }
+    try {
+      setView(await api.client(link.id, link.key));
+      setHeld(false);
+    } catch (error) { fail(error); }
   }, [api, link.id, link.key, fail]);
+  const touch = useLive(!!view && goneStatus === null, async () => {
+    const before = turn.current;
+    let next: ClientView;
+    try {
+      next = await api.client(link.id, link.key);
+    } catch (error) {
+      if (error instanceof LoopError && [403, 404, 410].includes(error.status)) fail(error);
+      throw error;
+    }
+    const { view: shown, draft: typed, name: signing, busy: sending } = now.current;
+    if (!shown || sending || turn.current !== before) return false;
+    setProblemStatus(null);
+    const same = JSON.stringify(next) === JSON.stringify(shown);
+    const hold = !same && wouldDropTyping(shown, next, typed, signing);
+    setHeld(hold);
+    if (same || hold) return false;
+    setView(next);
+    return true;
+  });
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (noticeKind) top.current?.focus(); }, [noticeKind]);
 
   async function send(request: () => Promise<ClientView>, done: "sent" | "signed", sent: boolean) {
+    turn.current++;
+    touch();
     setBusy(true);
     setProblemStatus(null);
     setNoticeKind(null);
     try {
       setView(await request());
+      setHeld(false);
       if (sent) setDraft(emptyDraft);
       setNoticeKind(done);
     } catch (error) {
@@ -148,6 +195,7 @@ function LiveClient({ link, api, lang }: { link: Link; api: LoopApi; lang: Clien
     : noticeKind === "signed" ? copy.signedOffThanks
     : noticeKind === "conflict" ? clientProblemText(409, lang)
     : "";
+  const message = held ? heldText[lang] : notice;
 
   if (goneStatus !== null) return <p role="alert">{clientProblemText(goneStatus, lang)}</p>;
   if (!view) return problem
@@ -155,8 +203,8 @@ function LiveClient({ link, api, lang }: { link: Link; api: LoopApi; lang: Clien
     : <p role="status">{copy.loading}</p>;
   return (
     <div ref={top} tabIndex={-1}>
-      <ClientForm view={view} draft={draft} name={name} busy={busy} problem={problem} notice={notice} lang={lang}
-        onDraft={setDraft} onName={setName} onRefresh={() => void load()}
+      <ClientForm view={view} draft={draft} name={name} busy={busy} problem={problem} notice={message} lang={lang}
+        onDraft={setDraft} onName={setName} onRefresh={() => { touch(); void load(); }}
         onSend={() => {
           const reply = buildReply(view, draft);
           if (reply) void send(() => api.reply(link.id, link.key, reply), "sent", true);

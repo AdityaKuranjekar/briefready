@@ -1,13 +1,14 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildBrief } from "../../engine/buildBrief";
 import type { Brief, Item } from "../../engine/types";
 import { LIMITS, type ClientView, type OwnerView, type Snapshot } from "../../loop/types";
 import { createLoopApi, LoopError, parseLoopLink, problemText } from "./api";
 import { ChangeResult } from "./ChangeCheck";
-import { buildReply, ClientForm } from "./ClientPage";
-import { OwnerDashboard, SharePreview, shareLinks, withLink } from "./LoopPanel";
+import { buildReply, ClientForm, wouldDropTyping } from "./ClientPage";
+import { createPoller, FAST_MS, QUIET_MS, SLOW_MS } from "./live";
+import { nextLine, OwnerDashboard, SharePreview, shareLinks, withLink } from "./LoopPanel";
 import { toSnapshot } from "./snapshot";
 
 const snapshot: Snapshot = {
@@ -25,7 +26,7 @@ const ownerView: OwnerView = {
   rules: { freedom: 1, dailyEmails: 3, remindAfterDays: 3, maxRounds: 4 },
   pending: { id: "d1", purpose: "questions", subject: "A few questions", body: "Hello" },
   proposals: [{ id: "x", questionId: "q1", decisionId: "q1", text: "not sure yet", kind: "open" }],
-  events: [{ at: 1, by: "owner", what: "Published" }], expiresAt: Date.UTC(2027, 0, 13),
+  events: [{ at: 1, by: "owner", what: "Published" }], expiresAt: Date.UTC(2027, 0, 13), toReview: 1, emailsLeft: 2,
 };
 const no = () => {};
 
@@ -163,5 +164,77 @@ describe("change check", () => {
     const html = renderToStaticMarkup(h(ChangeResult, { changes: { added: ["Blog"], changed: [{ before: "2 pages", after: "5 pages" }], removed: ["Logo"] } }));
     for (const text of ["Added", "Blog", "Changed", "2 pages", "5 pages", "Removed", "Logo"]) expect(html).toContain(text);
     expect(renderToStaticMarkup(h(ChangeResult, { changes: { added: [], changed: [], removed: [] } }))).toContain("No changes found");
+  });
+});
+
+describe("the owner line", () => {
+  const replied = [{ at: 1, by: "client" as const, what: "Client replied" }, { at: 1, by: "system" as const, what: "Next email prepared" }];
+  it("says what happened, what was written and what it waits for", () => {
+    expect(nextLine({ ...ownerView, events: replied })).toBe(
+      "The client replied. The questions email is written. It waits for your approval. 1 answer also waits for your review.");
+    expect(nextLine({ ...ownerView, events: replied, pending: undefined, state: "answered", toReview: 2 })).toBe(
+      "The client replied. No email is waiting. Waiting for you to review 2 answers.");
+    expect(nextLine({ ...ownerView, events: [], pending: undefined, state: "waiting", toReview: 0 })).toBe("No email is waiting. Waiting for the client.");
+    expect(nextLine({ ...ownerView, state: "signed" })).toContain("signed off");
+  });
+  it("shows the line and the emails left only where we can send", () => {
+    const html = (canEmail: boolean) => renderToStaticMarkup(h(OwnerDashboard, { view: { ...ownerView, canEmail }, busy: false, onAction: no, onDelete: no }));
+    expect(html(true)).toContain("2 emails left today.");
+    expect(html(true)).toContain("It waits for your approval.");
+    expect(html(false)).not.toContain("left today");
+  });
+});
+
+describe("live answers", () => {
+  afterEach(() => { vi.useRealTimers(); });
+  function poll(result: () => Promise<boolean>) {
+    vi.useFakeTimers();
+    let seen = true;
+    const check = vi.fn(result);
+    const poller = createPoller(check, () => seen);
+    const show = (value: boolean) => { seen = value; poller.visibility(); };
+    const after = async (ms: number) => { const before = check.mock.calls.length; await vi.advanceTimersByTimeAsync(ms); return check.mock.calls.length - before; };
+    return { poller, show, after };
+  }
+  it("checks every 10 seconds, then every 60 after 5 quiet minutes", async () => {
+    const t = poll(async () => false);
+    expect(await t.after(FAST_MS)).toBe(1);
+    await t.after(QUIET_MS - FAST_MS);
+    expect(await t.after(SLOW_MS - 1)).toBe(0);
+    expect(await t.after(1)).toBe(1);
+    t.poller.touch();
+    expect(await t.after(FAST_MS)).toBe(1);
+  });
+  it("stays fast while things change", async () => {
+    const t = poll(async () => true);
+    await t.after(QUIET_MS * 2);
+    expect(await t.after(FAST_MS)).toBe(1);
+  });
+  it("backs off after an error", async () => {
+    const t = poll(async () => { throw new Error("down"); });
+    expect(await t.after(FAST_MS)).toBe(1);
+    expect(await t.after(SLOW_MS - 1)).toBe(0);
+    expect(await t.after(1)).toBe(1);
+  });
+  it("stops when hidden, checks at once on return, and stops for good", async () => {
+    const t = poll(async () => false);
+    t.show(false);
+    expect(await t.after(QUIET_MS)).toBe(0);
+    t.show(true);
+    expect(await t.after(0)).toBe(0);
+    expect(await t.after(FAST_MS)).toBe(1);
+    t.poller.stop();
+    expect(await t.after(QUIET_MS)).toBe(0);
+  });
+  it("never takes away what the client is typing", () => {
+    const empty = { picks: {}, texts: {}, comment: "" };
+    const typing = { ...empty, texts: { q1: "Half a sen" } };
+    const newer = { ...clientView, snapshot: { ...snapshot, version: 3 } };
+    expect(wouldDropTyping(clientView, newer, empty, "")).toBe(false);
+    expect(wouldDropTyping(clientView, newer, typing, "")).toBe(true);
+    expect(wouldDropTyping(clientView, { ...clientView, answered: ["q1"] }, typing, "")).toBe(true);
+    expect(wouldDropTyping(clientView, { ...clientView, state: "answered" }, typing, "")).toBe(false);
+    expect(wouldDropTyping(clientView, { ...clientView, state: "stopped" }, { ...empty, comment: "Wait" }, "")).toBe(true);
+    expect(wouldDropTyping({ ...clientView, state: "ready" }, { ...clientView, state: "needs-approval" }, empty, "Ash")).toBe(true);
   });
 });

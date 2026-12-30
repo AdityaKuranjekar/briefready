@@ -1,9 +1,10 @@
 import { dropLink, keepLink, linkFor, localLinks, markOf, readLinks, type SavedLink } from "./links";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Brief } from "../../engine/types";
 import { type EmailDraft, type OwnerAction, type OwnerView, type Proposal, type Rules, type Snapshot } from "../../loop/types";
 import { Button } from "../Buttons";
 import { asProblem, createLoopApi, LoopError, parseLoopLink, type LoopApi } from "./api";
+import { useLive } from "./live";
 import { day, kept, Points } from "./Parts";
 import { toSnapshot } from "./snapshot";
 import "../home/world.css";
@@ -15,6 +16,33 @@ const stateWords: Record<OwnerView["state"], string> = {
   answered: "The client answered", ready: "Ready for sign off", signed: "Signed off", stopped: "Stopped",
 };
 const freedoms = ["Only write drafts", "Ask me before every email", "Send reminders without asking"];
+
+const emailNames: Record<EmailDraft["purpose"], string> = { questions: "questions", reminder: "reminder", signoff: "sign off" };
+const happened: Record<string, string> = {
+  "Project created": "The client link is ready.", "New version published": "You published a new version.",
+  "Client replied": "The client replied.", "Answer reviewed": "You reviewed an answer.",
+  "Email drafted": "You asked for an email.", "Draft rejected": "You rejected the draft.",
+  "Email sent": "The email was sent.", "Owner sent the email": "You sent the email.", "Reminder sent": "We sent a reminder.",
+};
+
+/** One line: what happened, what we prepared, and what it waits for. */
+export function nextLine(view: OwnerView): string {
+  if (view.state === "signed") return "The client signed off. Nothing else is waiting.";
+  if (view.state === "stopped") return "You stopped this project. Nothing else will be sent.";
+  const last = [...view.events].reverse().find((event) => happened[event.what]);
+  const count = view.toReview;
+  const review = `${count} ${count === 1 ? "answer" : "answers"}`;
+  const waits = view.pending
+    ? "It waits for your approval." + (count ? ` ${review} also ${count === 1 ? "waits" : "wait"} for your review.` : "")
+    : count ? `Waiting for you to review ${review}.`
+    : {
+      draft: "Waiting for you to write an email or share the link.", "needs-approval": "Waiting for your approval.",
+      waiting: "Waiting for the client.", answered: "Waiting for you to read the reply.",
+      ready: "Waiting for the client to sign off.",
+    }[view.state];
+  const prepared = view.pending ? `The ${emailNames[view.pending.purpose]} email is written.` : "No email is waiting.";
+  return [last && happened[last.what], prepared, waits].filter(Boolean).join(" ");
+}
 
 export const withLink = (body: string, link?: string) => !link || body.includes(link) ? body : body + "\n\n" + link;
 
@@ -89,7 +117,11 @@ function Email({ draft, view, link, busy, onAction }: {
 }
 
 function RulesForm({ rules, busy, onSave }: { rules: Rules; busy: boolean; onSave(rules: Rules): void }) {
-  const [next, setNext] = useState(rules);
+  // Only what was changed here is kept, so a refresh never replaces it.
+  const [edit, setNext] = useState<Rules>();
+  const next = edit ?? rules;
+  const saved = JSON.stringify(rules);
+  useEffect(() => setNext((now) => JSON.stringify(now) === saved ? undefined : now), [saved]);
   const number = (label: string, key: "dailyEmails" | "remindAfterDays" | "maxRounds", min: number, max: number) => (
     <label>{label}
       <input type="number" required min={min} max={max} value={next[key]} onChange={(e) => setNext({ ...next, [key]: Number(e.target.value) })} />
@@ -134,6 +166,8 @@ export function OwnerDashboard({ view, clientLink, busy, onAction, onDelete }: D
   return (
     <>
       <p role="status"><strong>{stateWords[view.state]}.</strong> {view.round > 0 && <>Round {view.round}. </>}Version {view.snapshot.version}. Stored until {day(view.expiresAt)}.</p>
+      <p>{nextLine(view)}</p>
+      {view.canEmail && live && <p className="quiet">{view.emailsLeft} {view.emailsLeft === 1 ? "email" : "emails"} left today.</p>}
       {view.signoff && <p className="notice">Signed off by {view.signoff.name} on {day(view.signoff.at)}.</p>}
       {clientLink
         ? <section aria-label="Client link">
@@ -142,7 +176,7 @@ export function OwnerDashboard({ view, clientLink, busy, onAction, onDelete }: D
             <Share subject={view.snapshot.title} body={"Please check this and answer: " + clientLink} to={view.clientEmail} copy={clientLink} copyLabel="Copy link" />
           </section>
         : <p className="quiet">The client link is only kept in the browser that made it.</p>}
-      {view.pending && <Email draft={view.pending} view={view} link={clientLink} busy={busy} onAction={onAction} />}
+      {view.pending && <Email key={view.pending.id} draft={view.pending} view={view} link={clientLink} busy={busy} onAction={onAction} />}
       {live && !view.pending && (
         <div className="loop-actions">
           {(["questions", "reminder", "signoff"] as const).map((purpose) => (
@@ -180,7 +214,7 @@ export function OwnerDashboard({ view, clientLink, busy, onAction, onDelete }: D
           ))}
         </ul>
       </section>
-      <RulesForm key={JSON.stringify(view.rules)} rules={view.rules} busy={busy} onSave={(rules) => onAction({ type: "set-rules", rules })} />
+      <RulesForm rules={view.rules} busy={busy} onSave={(rules) => onAction({ type: "set-rules", rules })} />
       <section aria-label="Activity">
         <h3>Activity</h3>
         {!events.length && <p className="quiet">Nothing yet.</p>}
@@ -225,7 +259,32 @@ export function LoopPanel({ brief, api = defaultApi, onAccept }: { brief?: Brief
 
   const forget = () => { if (saved) dropLink(localLinks(), saved.id); setSaved(null); setView(undefined); setGone(false); setProblem(""); setAgreed(""); };
 
+  // Counts the person's own requests, so a slower background check never puts an older view back.
+  const turn = useRef(0);
+  const shown = useRef(view);
+  shown.current = view;
+  const working = useRef(busy);
+  working.current = busy;
+  const touch = useLive(!!view && !!saved && !gone, async () => {
+    const before = turn.current;
+    let next: OwnerView;
+    try {
+      next = await api.owner(saved!.id, saved!.ownerKey);
+    } catch (error) {
+      if (error instanceof LoopError && [403, 404, 410].includes(error.status)) {
+        setProblem(asProblem(error));
+        setGone(true);
+      }
+      throw error;
+    }
+    if (turn.current !== before || working.current || JSON.stringify(next) === JSON.stringify(shown.current)) return false;
+    setView(next);
+    return true;
+  });
+
   async function run(task: () => Promise<void>) {
+    turn.current++;
+    touch();
     setBusy(true);
     setProblem("");
     try {

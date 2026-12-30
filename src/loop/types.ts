@@ -66,6 +66,10 @@ export interface OwnerView {
   events: LoopEvent[];
   signoff?: Signoff;
   expiresAt: number;
+  /** Answers to this version the owner has not reviewed yet. */
+  toReview: number;
+  /** Emails our service can still send for this project today, after every limit. */
+  emailsLeft: number;
 }
 
 export interface ClientView {
@@ -105,4 +109,5 @@ export type OwnerAction =
 export const LIMITS = {
   days: 14, points: 60, questions: 30, title: 160, text: 1_000, comment: 2_000, name: 80,
   snapshotBytes: 100_000, projectsPerVisitorDay: 20, emailsPerDayAll: 50,
+  emailsPerVisitorDay: 10, emailsPerAddressDay: 5,
 } as const;
