@@ -77,21 +77,21 @@ describe("provider chain", () => {
 describe("POST /api/readers", () => {
   const ask = { text: message, phrases: ["Make it pop"] };
 
-  it("asks Adaption once at 0.7 and returns a phrase the readers split on", async () => {
-    const app = setup(async () => chat(readings("brighter colours", "add movement")));
+  it("asks Gemini once at 0.7 and returns a phrase the readers split on", async () => {
+    const app = setup(async () => gemini(readings("brighter colours", "add movement")));
     const response = await app.post("/api/readers", ask);
     expect(await response.json()).toMatchObject({ unclear: [{ quote: "Make it pop", readings: { designer: "brighter colours", tester: "add movement" } }] });
     expect(app.upstream).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(String(app.upstream.mock.calls[0]![1]?.body))).toMatchObject({ temperature: 0.7 });
+    expect(JSON.parse(String(app.upstream.mock.calls[0]![1]?.body))).toMatchObject({ generationConfig: { temperature: 0.7 } });
   });
 
   it("returns nothing when the readers agree", async () => {
-    const app = setup(async () => chat(readings("brighter colours")));
+    const app = setup(async () => gemini(readings("brighter colours")));
     expect(await (await app.post("/api/readers", ask)).json()).toMatchObject({ unclear: [], mode: "ai" });
   });
 
-  it("asks Gemini when Adaption fails, and gives rules when both do", async () => {
-    const app = setup(async (url) => isGemini(url) ? gemini(readings("a", "b")) : new Response("", { status: 429 }));
+  it("asks Adaption when Gemini fails, and gives rules when both do", async () => {
+    const app = setup(async (url) => isGemini(url) ? new Response("", { status: 429 }) : chat(readings("a", "b")));
     expect((await (await app.post("/api/readers", ask)).json() as { unclear: unknown[] }).unclear).toHaveLength(1);
     const down = setup(async () => new Response("", { status: 500 }));
     expect(await (await down.post("/api/readers", ask)).json()).toMatchObject({ unclear: [], mode: "rules" });

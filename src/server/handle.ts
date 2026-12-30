@@ -296,13 +296,12 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
   const allowed = path === "/api/health" ? ["GET", "HEAD"] : ["POST"];
   if (!allowed.includes(request.method)) return error(log, "method-not-allowed", { Allow: allowed.join(", ") });
   const readers = path === "/api/readers";
-  // Readers run at a higher temperature, so they try the cheaper provider first.
   // A visitor's own key pays for its own reading. It is used for this request only and never logged or kept.
   const own = readOwnKey(request);
   if (own.kind === "invalid") return error(log, "bad-own-key");
   const mine = own.kind === "ok";
   const providers = mine ? providersOf(own.key.provider === "gemini" ? { ...env, GEMINI_API_KEY: own.key.apiKey, ADAPTION_API_KEY: "" }
-    : { ...env, GEMINI_API_KEY: "", ADAPTION_API_KEY: own.key.apiKey }) : readers ? providersOf(env).reverse() : providersOf(env);
+    : { ...env, GEMINI_API_KEY: "", ADAPTION_API_KEY: own.key.apiKey }) : providersOf(env);
   if (providers[0]) log.model = providers[0].model;
   const off = switchedOff(env);
   const ceiling = budgetMicroUsd(env.AI_DAILY_BUDGET_USD);
@@ -416,7 +415,7 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
             const body = await response.clone().json().catch(() => null) as { error?: { code?: unknown; param?: unknown; type?: unknown } } | null;
             const wall = body ? "" : /(?:error code:?|cf-error-code">)\s*(\d{3,4})/i.exec(await response.clone().text().catch(() => ""))?.[1] ?? "no-code";
             const short = (value: unknown) => /^[\w.-]{1,40}$/.test(String(value ?? "")) ? String(value) : "";
-            log.refused = `${response.status} ${short(body?.error?.code)} ${short(body?.error?.param)} ${short(body?.error?.type)} ${wall} ${short(response.headers.get("cf-mitigated"))} ${short(response.headers.get("server"))}`.trim();
+            log.refused = `${String(input).includes("adaptionlabs") ? "adaption" : "gemini"} ${response.status} ${short(body?.error?.code)} ${short(body?.error?.param)} ${short(body?.error?.type)} ${wall} ${short(response.headers.get("cf-mitigated"))} ${short(response.headers.get("server"))}`.trim();
           }
           return response;
         };

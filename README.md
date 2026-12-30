@@ -24,7 +24,11 @@ Then it writes a short reply, a project brief and a checklist. AI only suggests.
 
 Freelancers and small teams who get jobs as chat messages and must reply with a price. Paste the message, see what is settled and what isn't, then send a reply with at most three questions.
 
-> This is the Round 3 branch. The live site runs the [`main`](https://github.com/AdityaKuranjekar/briefready/tree/main) version, so some features below are not on it yet.
+The [live site](https://briefready.briefready.workers.dev) runs this version since 31 December 2026. You need no account and no API key: our server holds the keys.
+
+| Pick what they probably meant | Get a reply, a brief and a checklist |
+|---|---|
+| ![The app asks how customers should order and offers three meanings](docs/images/ask.jpg) | ![The draft brief beside a reply with two questions](docs/images/result.jpg) |
 
 ## Features
 
@@ -116,7 +120,7 @@ More detail is in [the architecture notes](docs/ARCHITECTURE.md).
 
 - Your browser hides the phone numbers, emails and ID numbers it finds before AI reads a typed message. It can miss some.
 - Screenshots are sent to AI as images, so automatic text hiding does not apply. Cover private areas before sending.
-- Gemini is the first AI provider and Adaption is the second. The extra readers try Adaption first.
+- Gemini is the first AI provider and Adaption is the second.
 - With your own key, the reading goes only to that provider. The key passes through our server for that request and is not logged or kept there.
 - Microsoft Clarity loads only on the home page, and only after you consent.
 - A reading is not stored on our server. Your draft stays in your browser.
