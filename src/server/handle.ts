@@ -275,7 +275,7 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
   }
   const byNetwork = { ...deps, visitorKey: (incoming: Request) => visitorNetwork(deps.visitorKey(incoming)) };
   if (mcp) return handleMcp(request, env, { ...byNetwork, compare: compareMessage });
-  if (/^\/api\/(?:projects|client)(?:\/|$)/.test(path)) return handleProjects(request, env as ProjectsEnv, byNetwork);
+  if (/^\/api\/(?:projects|client|receipt-key)(?:\/|$)/.test(path)) return handleProjects(request, env as ProjectsEnv, byNetwork);
   if (path === "/api/screens") return handleScreens(request, env, byNetwork);
   if (path === "/api/tasks") return handleTasks(request, env, byNetwork);
   if (path === "/api/errors") {

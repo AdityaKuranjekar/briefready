@@ -48,6 +48,8 @@ Make a key and store it as a secret:
 node -e "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']).then(k=>crypto.subtle.exportKey('jwk',k.privateKey)).then(j=>process.stdout.write(JSON.stringify(j)))" | npx wrangler secret put RECEIPT_KEY
 ```
 
+A hash hides the words, but someone who already has the receipt could guess a very short answer and compare. Only the two people in the project are given the receipt.
+
 Erasing a project, or its 14 days ending, erases its record and receipt. A downloaded file stays with whoever
 saved it. Projects made before this record existed keep working and get no receipt. A record stops at about
 2,000 entries: after that the project takes no more changes except stop and sign-off.

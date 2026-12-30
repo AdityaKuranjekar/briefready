@@ -1,3 +1,4 @@
+import { ReceiptDownload } from "../receipt/ReceiptDownload";
 import { dropLink, keepLink, linkFor, localLinks, markOf, readLinks, type SavedLink } from "./links";
 import { useEffect, useRef, useState } from "react";
 import type { Brief } from "../../engine/types";
@@ -169,6 +170,7 @@ export function OwnerDashboard({ view, clientLink, busy, onAction, onDelete }: D
       <p>{nextLine(view)}</p>
       {view.canEmail && live && <p className="quiet">{view.emailsLeft} {view.emailsLeft === 1 ? "email" : "emails"} left today.</p>}
       {view.signoff && <p className="notice">Signed off by {view.signoff.name} on {day(view.signoff.at)}.</p>}
+      {view.receipt && <ReceiptDownload receipt={view.receipt} />}
       {clientLink
         ? <section aria-label="Client link">
             <h3>Client link</h3>

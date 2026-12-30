@@ -1,4 +1,6 @@
 /** Walks the whole client loop on a running site with made-up data, then erases it. Usage: node ops/loop-check.mjs http://127.0.0.1:8799 */
+import { checkReceipt } from "../src/loop/ledger.ts";
+
 const base = process.argv[2] ?? "http://127.0.0.1:8799";
 const call = async (method, path, headers = {}, body) => {
   const response = await fetch(base + path, { method, headers: { Origin: base, ...(body ? { "Content-Type": "application/json" } : {}), ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
@@ -43,6 +45,11 @@ check("the sign-off mail is prepared by itself", view.pending?.purpose === "sign
 if (view.pending) view = (await act({ type: "approve-email", draftId: view.pending.id, sentBy: "owner" })).body;
 const signed = await call("POST", `/api/client/${id}/signoff`, client, { version: view.snapshot.version, name: "Example Client" });
 check("the client signs", signed.status === 200 && signed.body.state === "signed" && signed.body.signoff.digest.length === 64, signed);
+const { key } = (await call("GET", "/api/receipt-key")).body ?? {};
+const receipt = signed.body.receipt, seen = await checkReceipt(JSON.stringify(receipt), key ?? null);
+check("the receipt is intact, and signed by this site when it has a key", !seen.problems.length && seen.signature === (key ? "ours" : "unsigned"), seen);
+const edited = await checkReceipt(JSON.stringify({ ...receipt, points: receipt.points.map((point) => ({ ...point, title: point.title + " and an app" })) }), key ?? null);
+check("an edited receipt is caught", edited.problems.length === 1 && edited.signature !== "ours", edited);
 check("everything is erased", (await call("DELETE", `/api/projects/${id}`, owner)).status === 200);
 check("nothing is left", [404, 410].includes((await call("GET", `/api/client/${id}`, client)).status));
 const mcp = await call("POST", "/mcp", { Accept: "application/json, text/event-stream" }, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "check_request", arguments: { text: "We need a simple website for our gym ASAP. Card 4111 1111 1111 1111." } } });

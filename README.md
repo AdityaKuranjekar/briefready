@@ -47,6 +47,7 @@ Then it writes a short reply, a project brief and a checklist. AI only suggests.
 | Payment and scope traps, and your standard terms | `src/engine/risks.ts`, `src/web/terms` |
 | Accuracy page | `src/web/trust` |
 | Analytics consent | `src/web/clarity` |
+| Tamper-evident record and signed receipt | `src/loop/ledger.ts`, `src/web/receipt`, [docs/LEDGER.md](docs/LEDGER.md) |
 | MCP server at `/mcp` | `src/server/mcp.ts` |
 | Page that shows the MCP server and the extension | `src/web/tools` |
 | Error reports without any client text | `src/web/errors`, `src/server/errors.ts` |

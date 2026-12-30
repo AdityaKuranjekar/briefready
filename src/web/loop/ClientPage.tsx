@@ -1,3 +1,4 @@
+import { ReceiptDownload } from "../receipt/ReceiptDownload";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LIMITS, type ClientReply, type ClientView } from "../../loop/types";
 import { Button } from "../Buttons";
@@ -65,6 +66,7 @@ export function ClientForm({ view, draft, name, busy, problem, notice, lang = "e
       <p className="quiet">{copy.intro}</p>
       {notice && <p role="status" className="notice">{notice}</p>}
       {signoff && <p role="status" className="notice">{copy.signedOffBy(signoff.name, day(signoff.at, lang))}</p>}
+      {view.receipt && <ReceiptDownload receipt={view.receipt} words={copy.receipt} />}
       {state === "stopped" && !signoff && <p role="status" className="notice">{copy.stopped}</p>}
       {!asking && understood}
       {!closed && (

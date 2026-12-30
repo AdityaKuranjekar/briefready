@@ -26,6 +26,7 @@ export interface ClientCopy {
   readonly loading: string;
   readonly sentThanks: string;
   readonly signedOffThanks: string;
+  readonly receipt: { save: string; check: string; unsigned: string };
   readonly incompleteLink: string;
   readonly noPointsYet: string;
   readonly notInMessage: string;
@@ -72,6 +73,7 @@ export const CLIENT_COPY: Record<ClientLang, ClientCopy> = {
     loading: "Loading.",
     sentThanks: "Sent. Thank you.",
     signedOffThanks: "Signed off. Thank you.",
+    receipt: { save: "Download receipt", check: "Check a receipt", unsigned: "This receipt is unsigned." },
     incompleteLink: "This link is not complete. Ask the sender for the full link.",
     noPointsYet: "No points are listed yet.",
     notInMessage: "Not in the message.",
@@ -118,6 +120,7 @@ export const CLIENT_COPY: Record<ClientLang, ClientCopy> = {
     loading: "लोड हो रहा है।",
     sentThanks: "भेज दिया गया है। धन्यवाद।",
     signedOffThanks: "आपकी सहमति दर्ज हो गई है। धन्यवाद।",
+    receipt: { save: "रसीद डाउनलोड करें", check: "रसीद जाँचें", unsigned: "इस रसीद पर डिजिटल हस्ताक्षर नहीं है।" },
     incompleteLink: "यह लिंक अधूरा है। कृपया भेजने वाले से पूरा लिंक मांगें।",
     noPointsYet: "अभी कोई बात दर्ज नहीं की गई है।",
     notInMessage: "संदेश में नहीं लिखा था।",
