@@ -22,5 +22,17 @@
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["FixedWindowCounter"] },
     { "tag": "v2", "new_sqlite_classes": ["ProjectRoom"] }
-  ]
+  ],
+  // The test site: its own address, storage and secrets. Deploy with: npx wrangler deploy --env next
+  "env": {
+    "next": {
+      "name": "briefready-next",
+      "ratelimits": [
+        { "name": "API_LIMIT", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }
+      ],
+      "durable_objects": {
+        "bindings": [{ "name": "COUNTERS", "class_name": "FixedWindowCounter" }, { "name": "PROJECTS", "class_name": "ProjectRoom" }]
+      }
+    }
+  }
 }

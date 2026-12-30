@@ -144,7 +144,7 @@ export function TrustPage({ result, onBack }: TrustPageProps) {
             Clone the repo and run the evaluation script against the labelled cases to reproduce these numbers.
           </p>
           <pre className="trust-code">
-            <code>npm run eval</code>
+            <code>node bench/r3/run.mjs --mode rules</code>
           </pre>
         </section>
       </div>

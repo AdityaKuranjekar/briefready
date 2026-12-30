@@ -1,1 +1,50 @@
-null
+{
+  "ranAt": "2026-12-30T07:25:59.076Z",
+  "mode": "Rules only, without AI",
+  "model": "none",
+  "cases": 60,
+  "labelledBy": "AI-made messages and answer key. People have not checked them yet.",
+  "measures": [
+    {
+      "name": "Wrongly marked confirmed",
+      "plain": "Points we called confirmed that the answer key calls unclear or missing.",
+      "wrong": 3,
+      "total": 45,
+      "target": 10
+    },
+    {
+      "name": "Unclear words we did not flag",
+      "plain": "Vague words in the message that we did not show as unclear.",
+      "wrong": 32,
+      "total": 63,
+      "target": 20
+    },
+    {
+      "name": "Missing decisions we did not list",
+      "plain": "Decisions the client never mentioned that we failed to list.",
+      "wrong": 10,
+      "total": 75,
+      "target": 10
+    },
+    {
+      "name": "Private details left visible",
+      "plain": "Phone numbers, emails and similar that were not hidden.",
+      "wrong": 1,
+      "total": 24,
+      "target": 0.01
+    },
+    {
+      "name": "Quotes that do not match",
+      "plain": "Quotes that are not the client's exact words.",
+      "wrong": 0,
+      "total": 190,
+      "target": 0
+    }
+  ],
+  "known": [
+    "This is the backup path we use when AI is not available. The AI path has not been measured on this set yet.",
+    "It misses about half of the vague words, and more in Hinglish.",
+    "60 more messages are locked and have not been used.",
+    "We chose these targets on 30 December, after the first run."
+  ]
+}
