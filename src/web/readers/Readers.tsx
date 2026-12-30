@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Brief } from "../../engine/types";
 import type { FetchLike } from "../../extract/model";
+import { hideExtra, unhideExtra } from "../hidden/Hidden";
+import { loadExtra } from "../hidden/store";
 import { mask, unmask } from "../../privacy/mask";
 import { ROLES, type Readings, type Unclear } from "../../readers/readers";
 import { Button } from "../Buttons";
@@ -123,7 +125,8 @@ export async function requestReaders(
   signal?: AbortSignal,
 ): Promise<ReadersOutcome> {
   const masked = mask(brief.source);
-  const phrases = collectPhrases(brief, masked.text);
+  const own = hideExtra(masked.text, loadExtra());
+  const phrases = collectPhrases(brief, own.text);
   if (!phrases.length) return { kind: "ok", items: [] };
 
   let response: Response;
@@ -133,7 +136,7 @@ export async function requestReaders(
       mode: "same-origin",
       referrerPolicy: "same-origin",
       headers: { "Content-Type": "application/json", ...ownHeaders() },
-      body: JSON.stringify({ text: masked.text, phrases }),
+      body: JSON.stringify({ text: own.text, phrases }),
       signal,
     });
   } catch {
@@ -159,7 +162,7 @@ export async function requestReaders(
 
   const list = Array.isArray(payload?.unclear) ? payload.unclear.filter(isUnclear) : [];
   const items: ReaderItem[] = list.map((entry) => {
-    const quote = unmask(entry.quote, masked.entries);
+    const quote = unmask(unhideExtra(entry.quote, own.entries), masked.entries);
     return {
       quote,
       readings: entry.readings,

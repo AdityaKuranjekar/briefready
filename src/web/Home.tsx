@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { DragEvent } from "react";
 import { Button } from "./Buttons";
 import { close, hero as copy } from "./copy";
+import { Hidden } from "./hidden/Hidden";
+import { loadExtra, saveExtra } from "./hidden/store";
 import { PasteBox, type PasteProps } from "./home/PasteBox";
 import { FourWays } from "./landing/FourWays";
 import { Private, Reach } from "./landing/Later";
@@ -22,6 +24,7 @@ const toBox = () => {
 
 export function Home(props: PasteProps) {
   const [dropping, setDropping] = useState(false);
+  const [extra, setExtra] = useState(loadExtra);
   const own = Boolean(props.message.trim()) && !names.some((name) => trades[name].message === props.message);
   // A file dropped anywhere on the page is read, instead of the browser leaving the page to open it.
   const over = (event: DragEvent) => {
@@ -48,6 +51,7 @@ export function Home(props: PasteProps) {
         <h1>{copy.title}</h1>
         <p className="h-get">{copy.get}</p>
         <PasteBox {...props} dropping={dropping} />
+        <Hidden message={props.message} extra={extra} onExtra={(words) => { saveExtra(words); setExtra(words); }} />
         {/* Hidden once the box holds their own message, so an example can never replace it. */}
         {!own && <div className="h-chips" role="group" aria-label={copy.examples}>
           <span aria-hidden="true">{copy.tryOne}</span>

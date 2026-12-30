@@ -2,6 +2,7 @@ import { classifyReading, messageView } from "../extract/guard";
 import { extractWithRules } from "../extract/rules";
 import { extractSafely, type SafeExtractionResult } from "../extract/run";
 import { createServerExtractor, serverProblems } from "./api";
+import { loadExtra, withHidden } from "./hidden/store";
 
 type ReadingResult = Omit<SafeExtractionResult, "problem"> & { reason?: string };
 
@@ -28,7 +29,9 @@ const reasons: ReadonlyMap<string, string> = new Map([
 
 /** Masks, asks the server, and falls back to the rules in this browser if anything goes wrong. */
 export async function extractMessage(source: string, signal?: AbortSignal): Promise<ReadingResult> {
-  const { problem, ...result } = await extractSafely({ source, extractor: createServerExtractor({ signal }), rules: extractWithRules });
+  const server = createServerExtractor({ signal });
+  const extractor = { extract: (text: string) => withHidden(text, loadExtra(), (safe) => server.extract(safe)) };
+  const { problem, ...result } = await extractSafely({ source, extractor, rules: extractWithRules });
   // A blocked message never reaches the server, so there is no fallback to explain.
   if (result.mode === "ai" || result.reading && !problem) return result;
   return { ...result, reason: reasons.get(problem ?? "") ?? "AI was unavailable" };
