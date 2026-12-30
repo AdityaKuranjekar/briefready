@@ -1,7 +1,7 @@
 export function auditLayout() {
   const root = document.documentElement;
-  // Quotes inside the running message are inline text targets; each one has a full-size evidence button in its row.
-  const controls = [...document.querySelectorAll("button, input, textarea, a[href], select, summary, [role=button]:not(.quote), [role=tab]")];
+  // Quotes inside running text are inline targets, and so are the words in the home page example.
+  const controls = [...document.querySelectorAll("button:not(.l-word), input, textarea, a[href], select, summary, [role=button]:not(.quote), [role=tab]")];
   const smallTargets = controls.filter((element) => {
     if (!element.checkVisibility({ visibilityProperty: true })) return false;
     const { width, height } = element.getBoundingClientRect();

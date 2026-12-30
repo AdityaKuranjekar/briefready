@@ -1,8 +1,14 @@
-.take-out, .desk-drafts { max-width: 1180px; margin: 0 auto; padding: 24px 5vw; }
-.take-out { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
-.desk-ready { flex: 1 1 100%; padding: 22px 26px; border-radius: 14px; background: var(--w-paper); color: var(--ink); }
-.desk-heading { font-size: 24px; letter-spacing: -.02em; }
-.desk-ready-verdict { margin-top: 6px; font-size: 30px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; }
-.desk-ready-reasons { margin-top: 10px; columns: 2 320px; } .desk-ready-reasons li { padding: 4px 0; break-inside: avoid; }
+/* Everything after the brief: is it safe to price, then send it to the client. One light panel under the dark result. */
+.next { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px 64px; align-items: start; padding: 56px max(4vw, calc((100vw - 1320px) / 2)); background: var(--w-cream); color: var(--ink); }
+.next-side { display: grid; gap: 32px; }
+.next h2 { font-size: 26px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; }
+.next :is(.desk-ready, .readers) { padding: 0; border: 0; background: none; }
+.next .desk-ready-reasons { gap: 0; } .next .desk-ready-reasons li { padding: 9px 0; border-left: 0; border-top: 1px solid var(--line); }
+.next .desk-ready-verdict { font-size: 40px; letter-spacing: -.03em; }
+.next .client-loop { padding: 28px 30px; border-radius: 16px; background: var(--w-paper); box-shadow: 0 16px 44px rgb(43 7 3 / .1); }
+.next .client-loop > h2 { margin-bottom: 14px; }
+.take-out { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+@media (max-width: 899px) { .next { grid-template-columns: minmax(0, 1fr); padding: 40px 20px; } .next .client-loop { padding: 20px 16px; } }
+.desk-drafts { padding: 24px 5vw; } .desk-heading { font-size: 24px; letter-spacing: -.02em; }
 .desk-draft-list { display: grid; gap: 4px; margin-top: 12px; } .desk-draft-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 0; border-top: 1px solid var(--line); }
 .desk-undo { display: flex; align-items: center; gap: 12px; }

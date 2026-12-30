@@ -1,5 +1,5 @@
 import { flushSync } from "react-dom";
-import { lazy, Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { useMemo, lazy, Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { buildBrief } from "../engine/buildBrief";
 import { answersFound } from "../assist/index";
@@ -12,6 +12,7 @@ import type { ChatExport } from "./bringin";
 import { Button } from "./Buttons";
 import { saveDraft } from "./desk/drafts";
 import { applyTheme, loadSettings, loadTabKey, saveSettings, saveTabKey } from "./settings/store";
+import { applyWords, kindHints } from "./settings/words";
 import { readMessageFile } from "./readFile";
 import { Reading } from "./Reading";
 import { Result } from "./Result";
@@ -24,6 +25,7 @@ import "./desk/theme.css";
 
 const CLARITY_ID = "1011nyag6ts";
 const Desk = lazy(() => import("./desk/Desk").then((part) => ({ default: part.Desk })));
+const Readers = lazy(() => import("./readers/Readers").then((part) => ({ default: part.Readers })));
 const TakeOut = lazy(() => import("./takeout/TakeOut").then((part) => ({ default: part.TakeOut })));
 const SettingsDialog = lazy(() => import("./settings/Settings").then((part) => ({ default: part.SettingsDialog })));
 const ClientLoop = lazy(() => import("./loop/ClientLoop").then((part) => ({ default: part.ClientLoop })));
@@ -66,11 +68,12 @@ function moving(change: () => void) {
 
 export function App() {
   const [state, dispatch] = useReducer(reducer, undefined, loadDraft);
-  const { brief, draft } = state;
+  const [mine, setMine] = useState(() => ({ settings: loadSettings(), tabKey: loadTabKey() }));
+  const { brief: plain, draft } = state;
+  const brief = useMemo(() => plain && applyWords(plain, mine.settings.extraUnclear), [plain, mine.settings.extraUnclear]);
   const [error, setError] = useState<{ text: string; retry?: boolean } | null>(null);
   const [pending, setPending] = useState<{ source: string; arrived: string | null; landing: boolean } | null>(null);
   const [file, setFile] = useState<{ name: string; source: string; before: string; chat?: ChatExport } | null>(null);
-  const [mine, setMine] = useState(() => ({ settings: loadSettings(), tabKey: loadTabKey() }));
   const [settingUp, setSettingUp] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
   const [fileError, setFileError] = useState("");
@@ -300,8 +303,10 @@ export function App() {
   return <>
     {(!pending || pending.landing) && screen}
     {!pending && brief && !home && !asking && (!brief.reading || brief.reading.kind === "request") && <Suspense fallback={null}>
-      <div className="take-out"><Desk brief={brief} commands={commands} /><TakeOut brief={brief} settings={mine.settings} /><Button className="txt" onClick={() => setSettingUp(true)}>Settings</Button></div>
-      <ClientLoop brief={brief} onAccept={(proposal) => dispatch({ type: "answer", id: proposal.decisionId, value: proposal.text })} />
+      <div className="next"><div className="next-side"><Desk brief={brief} commands={commands} />
+        {mine.settings.workKind !== "general" && <div><h2>Also check for this kind of work</h2><ul>{kindHints(mine.settings.workKind).map((hint) => <li key={hint}>{hint}</li>)}</ul></div>}
+        <Readers brief={brief} /><div className="take-out"><TakeOut brief={brief} settings={mine.settings} /><Button className="txt" onClick={() => setSettingUp(true)}>Settings</Button></div></div>
+      <ClientLoop brief={brief} onAccept={(proposal) => dispatch({ type: "answer", id: proposal.decisionId, value: proposal.text })} /></div>
     </Suspense>}
     {!pending && home && !typed && <Suspense fallback={null}><Desk brief={null} commands={commands} /></Suspense>}
     {settingUp && <Suspense fallback={null}><SettingsDialog open settings={mine.settings} tabKey={mine.tabKey} onClose={() => setSettingUp(false)}
