@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest an improvement or a new workflow.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste real client messages, phone numbers, emails or API keys here.
+        If you found a security issue, do not open a public issue. Read `docs/SECURITY.md` first.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What is hard or slow today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you want to see
+      description: Keep it short and concrete.
+    validations:
+      required: true
+
+  - type: textarea
+    id: workaround
+    attributes:
+      label: How you handle it now
+      description: Optional.
+    validations:
+      required: false
