@@ -1,23 +1,22 @@
-import { LIMITS, type Snapshot } from "../../loop/types";
+import type { Snapshot } from "../../loop/types";
+import { CLIENT_COPY, type ClientLang, clientKeptText, formatClientDay } from "../i18n/client";
 
-export const statusWords = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing" };
+export const statusWords = CLIENT_COPY.en.status;
 
-export const day = (at: number) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+export const day = (at: number, lang: ClientLang = "en") => formatClientDay(at, lang);
 
-export const kept = (until?: number) =>
-  "We store what is shown here, the answers, the comment and the sign off name. " +
-  (until ? `It is kept until ${day(until)}, ${LIMITS.days} days in all,` : `It is kept for ${LIMITS.days} days,`) +
-  " or until the sender deletes it.";
+export const kept = (until?: number, lang: ClientLang = "en") => clientKeptText(lang, until);
 
-export function Points({ points }: { points: Snapshot["points"] }) {
-  if (!points.length) return <p className="quiet">No points are listed yet.</p>;
+export function Points({ points, lang = "en" }: { points: Snapshot["points"]; lang?: ClientLang }) {
+  const copy = CLIENT_COPY[lang];
+  if (!points.length) return <p className="quiet">{copy.noPointsYet}</p>;
   return (
     <ul className="loop-list">
       {points.map((point) => (
         <li key={point.id}>
-          <span className={"loop-status loop-" + point.status}>{statusWords[point.status]}</span>
+          <span className={"loop-status loop-" + point.status}>{copy.status[point.status]}</span>
           <strong>{point.title}</strong>
-          {point.quote ? <q>{point.quote}</q> : <span className="quiet">Not in the message.</span>}
+          {point.quote ? <q>{point.quote}</q> : <span className="quiet">{copy.notInMessage}</span>}
         </li>
       ))}
     </ul>
