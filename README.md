@@ -35,7 +35,12 @@ Then it writes a short reply, a project brief and a checklist. AI only suggests.
 | Copy or export to WhatsApp, email, Markdown, Jira, Linear, Notion | `src/web/takeout` |
 | Send to a Slack or Discord webhook | `src/server/push.ts` |
 | Your own AI key and other settings | `src/web/settings`, `src/server/ownkey.ts` |
-| Drafts, command menu, theme, readiness view | `src/web/desk` |
+| Extra words to hide from AI and from anything you send out | `src/web/hidden` |
+| Price sheet from the brief, using your own rate and hours | `src/web/estimate` |
+| One-page agreement to print, and a calendar reminder | `src/web/agree` |
+| Client page in English and Hindi (questions stay in the language they were written in) | `src/web/i18n` |
+| Recovery when a file is missing during an update | `public/start.js`, `src/web/later.tsx` |
+| Saved briefs, quick menu, dark panel, price check | `src/web/desk` |
 | Landing page | `src/web/landing` |
 | Accuracy page | `src/web/trust` |
 | Analytics consent | `src/web/clarity` |
