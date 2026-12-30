@@ -1,7 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Hidden, findHidden, hideExtra, parseExtraWords, unhideExtra } from "./Hidden";
+import { Hidden, findHidden } from "./Hidden";
+import { hideExtra, parseExtraWords, unhideExtra } from "./words";
 
 describe("parseExtraWords", () => {
   it("splits comma and newline separated words and drops blanks", () => {

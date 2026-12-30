@@ -20,7 +20,7 @@ First run `node ops/smoke.mjs SITE`. It only reads: headers, health, 404s and fi
 
 1. `curl SITE/api/health` returns 200 and `{"ok":true,"ai":true}`. `ai:false` means no key, the off switch, a used-up budget, hourly or daily share, or a counter that cannot be reached. The answer can be 10 seconds old. Health does not test the key or Google.
 2. `curl -I SITE` shows `content-security-policy` and `x-frame-options`.
-3. Read an example on the site. It should say "Read by AI. Our code checked every quote."
+3. Read an example on the site. It should say "AI read this, and our code checked every quote."
 
 ## Roll back
 

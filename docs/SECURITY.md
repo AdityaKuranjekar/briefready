@@ -33,10 +33,10 @@ It is a Worker secret, sent only to Google. It is never sent to the browser. Peo
 A browser on another site is refused. A script can fake that header, so limits also apply per network, for everyone together, and on money. There is no login.
 
 **What stops a large bill?**
-500 AI reads a day, a daily budget (1 USD unless changed) and an off switch. If the counter cannot be reached, no AI call is made. The budget is our own estimate from token counts; also set a Google budget alert.
+500 AI reads a day, a daily budget (3 USD unless changed) and an off switch. If the counter cannot be reached, no AI call is made. The budget is our own estimate from token counts; also set a Google budget alert.
 
 **Which browser protections are set?**
-Content-Security-Policy that allows only this site's files and blocks framing, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`, a Permissions-Policy that turns off camera, microphone and location, and no cross-origin access. `Strict-Transport-Security` and `Cross-Origin-Opener-Policy` are not set yet.
+Content-Security-Policy that allows only this site's files and blocks framing, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`, a Permissions-Policy that turns off camera and location and allows the microphone only for this site (for Dictate), `Strict-Transport-Security`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy: credentialless`. Clarity's addresses are allowed in the policy, but it loads only after consent.
 
 **What about oversized or bad input?**
 Bodies over 32 KiB and messages over 9,000 characters are refused. Errors are short codes with no internal detail.

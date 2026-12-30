@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Brief } from "../../engine/types";
 import type { FetchLike } from "../../extract/model";
-import { hideExtra, unhideExtra } from "../hidden/Hidden";
+import { hideExtra, unhideExtra } from "../hidden/words";
 import { loadExtra } from "../hidden/store";
 import { mask, unmask } from "../../privacy/mask";
 import { ROLES, type Readings, type Unclear } from "../../readers/readers";

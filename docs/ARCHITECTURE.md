@@ -98,7 +98,7 @@ Note: `reject-email` restores `room.back` (the state before `needs-approval`) an
 - `1` (default): every email waits for owner approval (`approval`).
 - `2`: reminders may be sent automatically by alarm (`auto`), while questions, sign-off emails, and brief changes still require owner approval.
 
-At sign-off, `ProjectRoom` records `{ name, version, at, digest }` where `digest` is the SHA-256 hex digest of `JSON.stringify(room.snapshot)` ([projects.ts](../src/server/projects.ts)).
+At sign-off, `ProjectRoom` records `{ name, version, at, digest }` where `digest` is the SHA-256 hex digest of `JSON.stringify(room.snapshot)` ([projects.ts](../src/server/projects.ts)). It also closes the project's hash chain and signs a receipt that anyone can check at `/#receipt` ([LEDGER.md](LEDGER.md)).
 
 ## Storage model
 

@@ -22,7 +22,7 @@ When a visitor opts in on the home screen (and does not have Do Not Track or Glo
 
 ## Masking guidance (`data-clarity-mask="true"`)
 
-As defense in depth on the home screen, the lead must add `data-clarity-mask="true"` to every element that can hold user text or file names:
+As defense in depth on the home screen, `data-clarity-mask="true"` is on both forms where people type or see a file name:
 
 1. The message `<textarea id="message">` in `src/web/home/PasteBox.tsx` and its form container.
 2. The uploaded file pill, file name, and file error elements in `src/web/home/PasteBox.tsx`.
@@ -30,30 +30,16 @@ As defense in depth on the home screen, the lead must add `data-clarity-mask="tr
 
 Reference: [Clarity Masking](https://learn.microsoft.com/en-us/clarity/setup-and-installation/clarity-masking)
 
-## Content-Security-Policy changes
+## Headers
 
-Our current CSP in `public/_headers` and `src/server/handle.ts` is:
-
-```http
-Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
-```
-
-Microsoft's CSP guide lists `https://*.clarity.ms` and `https://c.bing.com` (see [Clarity CSP](https://learn.microsoft.com/en-us/clarity/setup-and-installation/clarity-csp)). Because `src/web/clarity/clarity.ts` loads the external script tag via DOM instead of an inline snippet, we do **not** need `'unsafe-inline'`.
-
-Add these origins to `public/_headers` and `src/server/handle.ts`:
-
-```http
-script-src 'self' https://*.clarity.ms https://c.bing.com;
-img-src 'self' https://*.clarity.ms https://c.bing.com;
-connect-src 'self' https://*.clarity.ms https://c.bing.com;
-```
+`public/_headers` and `src/server/handle.ts` allow Clarity's own addresses (`clarity.ms`) and use `Cross-Origin-Embedder-Policy: credentialless`, because `require-corp` blocks it. Nothing loads from there until the visitor presses **Allow**.
 
 ## Cross-Origin-Embedder-Policy (COEP)
 
 Our current headers set:
 
 ```http
-Cross-Origin-Embedder-Policy: require-corp
+Cross-Origin-Embedder-Policy: credentialless
 ```
 
 **Yes, `require-corp` blocks Microsoft Clarity.** Clarity loads `https://www.clarity.ms/tag/<id>` and secondary scripts/beacons on `https://*.clarity.ms` without `Cross-Origin-Resource-Policy: cross-origin` headers on every response, so the browser blocks them under `require-corp`.

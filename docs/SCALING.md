@@ -53,7 +53,7 @@ Estimates. Assumed: a 1,000 character message, 300 output tokens, no retries, ab
 |---|---|---|---|
 | 1 | The hourly and daily caps (our setting) | `shared-hourly-limit`, `shared-daily-limit` | Paid Gemini tier, then raise caps and budget |
 | 2 | Free Worker requests or counter writes ([limit](https://developers.cloudflare.com/workers/platform/limits/)) | 429 or error 1027 | Workers Paid |
-| 3 | 10 ms CPU on the free plan ([limit](https://developers.cloudflare.com/workers/platform/limits/)): rules on 6,000 characters took 35.3 ms here (measured 30 Dec) | CPU exceeded errors | Workers Paid or a faster rules path |
+| 3 | 10 ms CPU on the free plan ([limit](https://developers.cloudflare.com/workers/platform/limits/)): rules on 6,000 characters took 35 to 50 ms on our computer in two runs | CPU exceeded errors | Workers Paid or a faster rules path |
 | 4 | Gemini requests per minute or monthly cap | `rate-limited` | Higher tier |
 | 5 | One shared counter object ([soft limit](https://developers.cloudflare.com/durable-objects/platform/limits/)) | Counter errors in a burst | Split the shared counters |
 
@@ -74,6 +74,6 @@ The reference design we studied has a queue, workflows, an outbox, a dead-letter
 ## Before raising any cap
 
 1. Measure real output tokens and response time with the paid key.
-2. Measure Worker CPU on Cloudflare. On this computer the rules path took 49.5 ms for a 6,000 character message.
+2. Measure Worker CPU on Cloudflare. On this computer the rules path took 35 to 50 ms for a 6,000 character message in two runs.
 3. Set a Google budget alert.
 4. Run a small load test on a separate deployment with its own key.

@@ -8,8 +8,10 @@
 | OpenAI image generation | AI tool | Redesign, 28 Dec: Dot the clay ink bottle and every clay and paper photo in the art folder of that redesign (since removed) |
 | ChatGPT | AI tool | Suggestions for wording on the site and in the PDF |
 | Google Gemini 3.5 Flash-Lite | AI service | The product's first AI provider |
-| Adaption AI | AI service | Second AI provider. Calls from our Cloudflare server currently get HTTP 403 |
+| Adaption AI | AI service | Second AI provider. Calls from our Cloudflare server were refused when we last tried, on 30 Dec 2026 |
 | Microsoft Clarity | Analytics service | Home page only, after consent |
+| Sentry | Error reports | Test site. Error type, file and screen only: no messages, text or addresses |
+| UptimeRobot | Uptime check | Opens the health page every 5 minutes |
 | Resend | Email service | Email, only when a key is set |
 | Cloudflare | Hosting | Workers, Durable Objects and static files |
 | Agent skills from gstack, pstack, superpowers, agent-skills and others | Reused open-source instructions | Development process only, on the `skills` branch. Not part of the product |

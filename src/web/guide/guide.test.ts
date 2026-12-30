@@ -49,12 +49,13 @@ describe("tour", () => {
 });
 
 describe("Finish", () => {
-  it("shows only the given parts, closed, under their headings", () => {
+  it("shows only the given parts, and starts with the main ones open", () => {
     const html = renderToStaticMarkup(h(Finish, { client: h("p", null, "inside"), agreement: "x" }));
     expect(html).toContain("Talk to the client");
     expect(html).toContain("Hand it over");
     expect(html).not.toContain("Before you price");
-    expect(html).not.toContain("inside");
+    expect(html).toContain("inside");
+    expect(html).not.toContain(">x<");
     expect(html).toContain('aria-expanded="false"');
   });
 });

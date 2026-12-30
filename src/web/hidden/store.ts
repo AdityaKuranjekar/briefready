@@ -1,5 +1,5 @@
 import { mask } from "../../privacy/mask";
-import { hideExtra, unhideExtra } from "./Hidden";
+import { hideExtra, unhideExtra } from "./words";
 
 const KEY = "briefready.hide.v1";
 /** Settings and the paste box both edit these words, so each hears when the other saves. */

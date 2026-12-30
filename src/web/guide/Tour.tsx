@@ -108,7 +108,10 @@ function Card({ steps, onClose }: { steps: TourStep[]; onClose: () => void }) {
     const element = find(step.selector);
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const tall = element && element.getBoundingClientRect().height > innerHeight * .5;
-    element?.scrollIntoView({ block: tall ? "start" : "center", behavior: still ? "instant" : "smooth" });
+    // The home page turns scrolling into its story, so what is already in view stays where it is.
+    const box = element?.getBoundingClientRect();
+    const seen = box && box.top >= 0 && box.bottom <= innerHeight;
+    if (!seen) element?.scrollIntoView({ block: tall ? "start" : "center", behavior: still ? "instant" : "smooth" });
     card.current?.focus({ preventScroll: true });
   }, [step]);
 
@@ -138,7 +141,7 @@ function Card({ steps, onClose }: { steps: TourStep[]; onClose: () => void }) {
     <p className="guide-count">Step {at + 1} of {steps.length}</p>
     <h2 id="guide-title" hidden={away}>{step.title}</h2>
     <p id="guide-body" hidden={waiting}>{step.body}</p>
-    {waiting && <p role="status">{step.hold}</p>}
+    {waiting && <p role="status">{away ? step.away ?? step.hold : step.hold}</p>}
     <div className="guide-actions">
       {back >= 0 && <Button className="guide-line" onClick={() => setAt(back)}>Back</Button>}
       {!waiting && <Button className="guide-main" onClick={() => next >= 0 ? setAt(next) : onClose()}>{next >= 0 ? "Next" : "Done"}</Button>}

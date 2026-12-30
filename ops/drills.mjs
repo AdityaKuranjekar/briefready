@@ -211,7 +211,7 @@ await drill("Security headers on pages and API", async () => {
     await call({ env, provider: counting, path: "/api/health", method: "GET" }),
     await call({ env, provider: counting, path: "/api/nothing", method: "GET" }),
   ];
-  const needed = { "content-security-policy": /default-src 'none'.*frame-ancestors 'none'/, "x-content-type-options": /nosniff/, "x-frame-options": /DENY/, "referrer-policy": /no-referrer/, "permissions-policy": /camera=\(\)/, "cross-origin-embedder-policy": /require-corp/, "cross-origin-resource-policy": /same-origin/ };
+  const needed = { "content-security-policy": /default-src 'none'.*frame-ancestors 'none'/, "x-content-type-options": /nosniff/, "x-frame-options": /DENY/, "referrer-policy": /no-referrer/, "permissions-policy": /camera=\(\)/, "cross-origin-embedder-policy": /credentialless/, "cross-origin-resource-policy": /same-origin/ };
   const checks = Object.fromEntries(Object.entries(needed).map(([name, pattern]) => [name, responses.every((r) => pattern.test(r.headers.get(name) ?? ""))]));
   checks["no CORS allowance"] = responses.every((r) => !r.headers.has("access-control-allow-origin"));
   checks["API answers are not cached"] = responses.slice(1).every((r) => r.headers.get("cache-control") === "no-store");

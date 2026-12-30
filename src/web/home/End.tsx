@@ -43,7 +43,7 @@ export function End({ message, fileBusy, onRead, onChange, centre }: PasteProps 
     <div className="h-last">
       <h2>{copy.title}</h2>
       <p className="h-talk">{hero.talk.end}</p>
-      <form ref={form} className="h-again" onSubmit={onRead}>
+      <form ref={form} data-clarity-mask="true" className="h-again" onSubmit={onRead}>
         <textarea rows={1} value={message} readOnly={fileBusy} aria-label={hero.again} placeholder={hero.placeholder}
           onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => enter(event, fileBusy)} />
         <ReadButton disabled={fileBusy} />

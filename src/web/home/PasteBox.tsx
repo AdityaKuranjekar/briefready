@@ -57,7 +57,7 @@ export function PasteBox({ message, error, file, fileBusy, fileError, notice, un
       {undo && <Button id="undo" className="txt" onClick={undo} disabled={fileBusy}>{result.undo}</Button>}
     </div>}
     <p className="h-talk" aria-live="polite"><span key={says}>{says}</span></p>
-    <form onSubmit={(event) => { setSent(message); onRead(event); }} className="paste">
+    <form data-clarity-mask="true" onSubmit={(event) => { setSent(message); onRead(event); }} className="paste">
       <textarea id="message" rows={2} value={message} readOnly={fileBusy} aria-label={copy.field} placeholder={copy.placeholder}
         aria-invalid={Boolean(error || tooLong)} aria-describedby={error ? "message-error" : tooLong ? "message-count" : undefined}
         onChange={(event) => onChange(event.target.value)}

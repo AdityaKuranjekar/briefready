@@ -102,7 +102,7 @@ export const close = {
   privacy: "Privacy",
   privacyText: [
     "Before AI reads your message, your browser tries to hide phone numbers, emails, UPI IDs, bank, card, PAN, Aadhaar and GST numbers, passwords, and private links. It hides only some names and addresses, and not business names. It can miss some.",
-    "Then the message goes through our Cloudflare server to Google Gemini, or to Adaption AI if Gemini is busy. They may keep and use it. Do not paste anything you cannot share.",
+    "Then the message goes through our Cloudflare server to Google Gemini, or to Adaption AI if Gemini fails or is busy. They may keep and use it. Do not paste anything you cannot share.",
     "We keep no copy of your message. Your draft is saved in this browser. If you send a client link, we store only what you agreed to share, for up to 14 days.",
     "If you allow it, Microsoft Clarity records how the empty home page is used. It stops when you type.",
   ],

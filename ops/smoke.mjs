@@ -8,7 +8,7 @@ const HEADERS = {
   "x-frame-options": /DENY/,
   "referrer-policy": /no-referrer/,
   "permissions-policy": /camera=\(\)/,
-  "cross-origin-embedder-policy": /require-corp/,
+  "cross-origin-embedder-policy": /require-corp|credentialless/,
   "cross-origin-resource-policy": /same-origin/,
   "cross-origin-opener-policy": /same-origin/,
   "strict-transport-security": /max-age=\d+/,
