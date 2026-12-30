@@ -61,7 +61,7 @@ describe("handleTestKey", () => {
   });
 
   it("never repeats or logs the secret key on success or failure", async () => {
-    const secret = "AIzaSySuperSecretKey987654321";
+    const secret = "fake-key-987654321";
     const logs: string[] = [];
     const deps = {
       counter: createMemoryCounter(),
