@@ -105,7 +105,7 @@ describe("limits and file types", () => {
   });
 
   it.each(["photo.png", "noextension", "sheet.xlsx"])("rejects %s", async (name) => {
-    expect(await errorFor(file(name, "x"))).toMatch(/\.docx, \.pdf or \.txt/);
+    expect(await errorFor(file(name, "x"))).toMatch(/\.docx, \.pdf, \.txt, \.zip or \.eml/);
   });
 
   it("tells an old .doc user what to do", async () => {
@@ -198,5 +198,64 @@ describe("PDF files", () => {
 
   it("says a broken PDF may be damaged", async () => {
     expect(await errorFor(file("a.pdf", "not a pdf at all"))).toMatch(/damaged/i);
+  });
+});
+
+describe("WhatsApp exports and email files", () => {
+  it("reads a WhatsApp .txt export and attaches the parsed chat", async () => {
+    const raw = [
+      "12/01/2026, 09:15 am - Asha: We need a website for our shop.",
+      "12/01/2026, 09:16 am - Asha: <Media omitted>",
+      "12/01/2026, 09:17 am - Ravi: What is your budget?",
+    ].join("\n");
+    const result = await readMessageFile(file("WhatsApp Chat.txt", raw));
+    expect("error" in result).toBe(false);
+    if ("error" in result) return;
+    expect(result.text).toContain("We need a website for our shop.");
+    expect(result.text).not.toContain("Media omitted");
+    expect(result.chat?.speakers).toEqual(["Asha", "Ravi"]);
+  });
+
+  it("reads a WhatsApp .zip export while ignoring macOS metadata", async () => {
+    const archive = zip(
+      { name: "__MACOSX/._chat.txt", data: "junk" },
+      { name: "_chat.txt", data: "[05/02/26, 14:11:10] Asha: Need a logo for our cafe.\n[05/02/26, 14:12:00] Asha: image omitted" },
+      { name: "00001-PHOTO.jpg", data: "binary" },
+    );
+    const result = await readMessageFile(file("WhatsApp Chat.zip", archive));
+    expect("error" in result).toBe(false);
+    if ("error" in result) return;
+    expect(result.text).toContain("Need a logo for our cafe.");
+    expect(result.chat?.speakers).toEqual(["Asha"]);
+  });
+
+  it("stops a WhatsApp .zip bomb that lies about its unpacked size", async () => {
+    const bomb = file("chat.zip", zip({ name: "_chat.txt", data: "01/01/2026, 10:00 am - Asha: hi\n" + " ".repeat(6 * 1024 * 1024), method: 8, claimedSize: 50 }));
+    expect(await errorFor(bomb)).toMatch(/too large to unpack/i);
+  });
+
+  it("rejects a .zip without a chat text file", async () => {
+    expect(await errorFor(file("photos.zip", zip({ name: "img.jpg", data: "x" })))).toMatch(/chat/i);
+  });
+
+  it("reads a .eml file without quoted history or signature", async () => {
+    const eml = [
+      "Subject: New landing page",
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      "We need a landing page with a contact form.",
+      "",
+      "-- ",
+      "Meera Rao",
+      "",
+      "On Mon, 12 Jan 2026 at 10:00, Ravi <ravi@example.test> wrote:",
+      "> Old quoted line",
+    ].join("\r\n");
+    const result = await readMessageFile(file("client.eml", eml));
+    expect("error" in result).toBe(false);
+    if ("error" in result) return;
+    expect(result.text).toContain("We need a landing page with a contact form.");
+    expect(result.text).not.toContain("Meera Rao");
+    expect(result.text).not.toContain("Old quoted line");
   });
 });

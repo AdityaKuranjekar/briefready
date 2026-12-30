@@ -1,0 +1,149 @@
+.bi-picker {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--w-cream);
+  color: var(--ink);
+}
+
+.bi-head h2 {
+  font-size: 20px;
+  margin-bottom: 4px;
+}
+
+.bi-group {
+  border: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.bi-group legend,
+.bi-label {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.bi-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.bi-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.bi-check input {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+}
+
+.bi-days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.bi-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bi-on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--w-cream);
+}
+
+.bi-custom-days {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+}
+
+.bi-custom-days input {
+  width: 84px;
+  min-height: 44px;
+  padding: 4px 10px;
+}
+
+.bi-note {
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--wash);
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+
+.bi-preview {
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.bi-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.bi-dictate {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.bi-live {
+  color: var(--warn);
+}
+
+.bi-lang {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.bi-lang-btn {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: transparent;
+  font-size: 15px;
+}
+
+.bi-notice {
+  flex: 1 0 100%;
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--wash);
+  font-size: 16px;
+}
+
+.bi-interim,
+.bi-err {
+  flex: 1 0 100%;
+  font-size: 15px;
+}
