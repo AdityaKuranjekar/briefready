@@ -1,0 +1,140 @@
+.hidden-box {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--w-cream);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+[data-theme="dark"] .hidden-box {
+  background: var(--w-paper);
+  border-color: var(--line);
+}
+
+.hidden-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 16px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 550;
+}
+
+.hidden-summary::-webkit-details-marker {
+  display: none;
+}
+
+.hidden-summary-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hidden-toggle {
+  flex: none;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--soft);
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 4px;
+}
+
+.hidden-box[open] .hidden-summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.hidden-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 16px 14px;
+}
+
+.hidden-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hidden-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.hidden-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.hidden-label {
+  flex: 0 0 auto;
+  min-width: 88px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+  text-transform: capitalize;
+}
+
+.hidden-value {
+  flex: 1 1 160px;
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.hidden-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hidden-extra label {
+  font-size: 15px;
+  font-weight: 550;
+  color: var(--ink);
+}
+
+.hidden-extra input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--w-paper, #fff);
+  color: var(--ink);
+  font-size: 16px;
+}
+
+[data-theme="dark"] .hidden-extra input {
+  background: var(--w-cream);
+  border-color: var(--edge);
+  color: var(--ink);
+}
+
+.hidden-hint {
+  font-size: 14px;
+  color: var(--soft);
+}
+
+@media (max-width: 420px) {
+  .hidden-summary {
+    padding: 10px 12px;
+  }
+
+  .hidden-body {
+    padding: 10px 12px 12px;
+  }
+
+  .hidden-label {
+    min-width: 72px;
+  }
+}
