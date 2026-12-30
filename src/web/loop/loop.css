@@ -8,10 +8,10 @@ html:has(.loop-page) { background: var(--w-cream); }
 .loop-page > div { align-items: stretch; gap: 18px; }
 .loop fieldset { border: 0; min-width: 0; }
 .loop form, .loop-plain, .loop-question, .loop label, .loop-list { width: 100%; }
-.loop-question { padding: 14px; border-radius: 14px; background: #fff; }
+.loop-question { padding: 14px; border-radius: 14px; background: var(--w-paper, #fff); }
 .loop-question legend { float: left; width: 100%; font-weight: 600; margin-bottom: 8px; }
 .loop-question legend + * { clear: both; }
-.loop textarea { display: block; width: 100%; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 10px; background: #fff; resize: vertical; }
+.loop textarea { display: block; width: 100%; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 10px; background: var(--w-paper, #fff); resize: vertical; }
 .loop input[type="radio"], .loop input[type="checkbox"] { flex: none; width: 24px; height: 24px; min-height: 0; accent-color: var(--w-ink); }
 .loop-option { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
 .loop-option:has(:checked) span { font-weight: 650; }

@@ -19,7 +19,7 @@
   padding: 12px;
   border: 1px solid var(--line, rgb(23 23 26 / 0.16));
   border-radius: 12px;
-  background: #fff;
+  background: var(--w-paper, #fff);
   color: var(--w-ink, #17171a);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;

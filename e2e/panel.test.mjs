@@ -274,4 +274,29 @@ test("Light panel after the brief in Chrome", { timeout: 120_000 }, async (suite
       suite.diagnostic(`${width}px minimum text contrast ${Math.min(base, price, agree, takeout, settings, menu, saved).toFixed(2)}:1`);
     });
   }
+
+  await scenario("the dark theme keeps 4.5:1 contrast on the home page, the brief and the dialogs", async (page) => {
+    await page.viewport(1440, 900);
+    const dark = () => page.evaluate(async () => {
+      document.documentElement.dataset.theme = "dark";
+      await new Promise((done) => setTimeout(done, 400));
+    });
+    await dark();
+    const problems = [];
+    const audit = async (name) => { try { await auditScreen(page, 1440, name); } catch (error) { problems.push(`${name}: ${error.message}`); } };
+    await audit("dark home");
+    await readBakery(page);
+    await dark();
+    await audit("dark brief");
+    await page.click(by("button", "Send or save"));
+    await page.locate(by("dialog", "Send or save"));
+    await audit("dark Send or save");
+    await pressEscape(page);
+    await until(async () => !await page.exists(by("dialog", "Send or save")), "Send or save to close");
+    await page.click(by("button", "Settings"));
+    await page.locate(by("dialog", "Settings"));
+    await dark();
+    await audit("dark Settings");
+    assert.deepEqual(problems, []);
+  });
 });

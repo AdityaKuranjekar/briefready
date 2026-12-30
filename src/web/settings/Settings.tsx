@@ -285,6 +285,7 @@ export function SettingsDialog({ open, settings, tabKey, onSave, onClose, onDele
 
           <fieldset className="br-group">
             <legend>Appearance</legend>
+            <p className="quiet">Dark changes the part after the brief, the pop-ups and the menu.</p>
             <div className="br-row">
               {(["light", "dark"] as const).map((choice) => (
                 <button

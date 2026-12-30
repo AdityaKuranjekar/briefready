@@ -1,6 +1,6 @@
-/* Dark theme overrides for src/web/styles.css tokens. Contrast >= 4.5:1 across all text/surface pairs. */
-:root[data-theme="dark"],
-[data-theme="dark"] {
+/* Dark covers the panel after the brief, the dialogs and the menu. The home page and the brief have their own colours,
+   and the brief is already light text on dark, so swapping the base colours there would hide its words. */
+[data-theme="dark"] :is(.next, .br-modal, .desk-menu) {
   color-scheme: dark;
   --w-cream: #12131a;
   --w-ink: #f5f2ed;
@@ -19,40 +19,47 @@
   color: var(--ink);
 }
 
-[data-theme="dark"] .primary {
+[data-theme="dark"] :is(.next, .br-modal, .desk-menu) .primary {
   background: var(--accent);
   color: #12131a;
 }
 
-[data-theme="dark"] .primary:disabled {
-  background: var(--edge);
+[data-theme="dark"] :is(.next, .br-modal, .desk-menu) .primary:disabled {
+  background: #8a90a6;
   color: #12131a;
 }
 
-[data-theme="dark"] .line,
-[data-theme="dark"] .choice,
-[data-theme="dark"] input,
-[data-theme="dark"] .letter,
-[data-theme="dark"] .refusal section {
+[data-theme="dark"] :is(.next, .br-modal, .desk-menu) .line,
+[data-theme="dark"] :is(.next, .br-modal, .desk-menu) .choice,
+[data-theme="dark"] :is(.next, .br-modal, .desk-menu) input,
+[data-theme="dark"] :is(.next, .br-modal, .desk-menu) .letter {
   background: var(--w-paper);
   color: var(--ink);
   border-color: var(--line);
 }
 
-[data-theme="dark"] .choice[aria-pressed="true"] {
+[data-theme="dark"] :is(.next, .br-modal, .desk-menu) .choice[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
   color: #12131a;
 }
 
-[data-theme="dark"] .unsent,
-[data-theme="dark"] .tag b {
+[data-theme="dark"] :is(.next, .br-modal, .desk-menu) .unsent,
+[data-theme="dark"] :is(.next, .br-modal, .desk-menu) .tag b {
   background: var(--w-paper);
 }
 
-[data-theme="dark"] .leave:hover {
+[data-theme="dark"] :is(.next, .br-modal, .desk-menu) .leave:hover {
   background: var(--wash);
   color: var(--ink);
+}
+
+[data-theme="dark"] :is(.next, .br-modal) .loop-status {
+  color: #2b0703;
+}
+
+[data-theme="dark"] :is(.next, .br-modal) :disabled {
+  opacity: 1;
 }
 
 /* Desk panels: drafts, command menu, readiness summary */
