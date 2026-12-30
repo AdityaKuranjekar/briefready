@@ -2,6 +2,7 @@ import { createCloudflareCounter, type CounterBinding } from "./counter";
 import { handle, type Dependencies, type Env } from "./handle";
 
 export { FixedWindowCounter } from "./counter";
+export { ProjectRoom } from "./projects";
 
 interface WorkerEnv extends Env {
   ASSETS: NonNullable<Dependencies["assets"]>;

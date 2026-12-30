@@ -1,0 +1,477 @@
+import { answerKind } from "../loop/answers";
+import { decide, move, type LoopSignal } from "../loop/machine";
+import {
+  DEFAULT_RULES, LIMITS, type ClientReply, type ClientView, type EmailDraft, type LoopEvent, type LoopState,
+  type OwnerAction, type OwnerView, type Proposal, type Rules, type Signoff, type Snapshot,
+} from "../loop/types";
+import * as check from "../loop/validate";
+import { createCloudflareCounter, hashVisitor, type Counter, type CounterBinding } from "./counter";
+import { createMailer, draftEmail, LINK, type Mailer, type MailEnv } from "./mail";
+
+const DAY = 86_400_000;
+const MINUTE = 60_000;
+const MAX_BODY_BYTES = 128 * 1024;
+const REQUESTS_PER_MINUTE = 60;
+const KEPT = { proposals: 300, comments: 50, events: 200, clientKeys: 60 };
+
+export interface RoomBinding {
+  idFromName(name: string): unknown;
+  get(id: unknown): { fetch(url: string, init: RequestInit): Promise<Response> };
+}
+
+export interface ProjectsEnv extends MailEnv {
+  PROJECTS?: RoomBinding;
+  GEMINI_API_KEY?: string;
+}
+
+export interface ProjectsDeps {
+  counter: Counter;
+  visitorKey: (request: Request) => string;
+  now?: () => number;
+  logger: (line: string) => void;
+}
+
+interface Room {
+  id: string;
+  origin: string;
+  ownerHash: string;
+  clientHashes: string[];
+  state: LoopState;
+  /** Where a rejected draft goes back to. */
+  back: LoopState;
+  snapshot: Snapshot;
+  rules: Rules;
+  round: number;
+  clientEmail?: string;
+  /** Set by the first mail our service sends. The address is fixed from then on. */
+  mailed: boolean;
+  /** When the client was last asked. Reminders count from here. */
+  askedAt?: number;
+  emails: { day: number; count: number };
+  pending?: EmailDraft;
+  proposals: (Proposal & { version: number })[];
+  comments: { at: number; text: string }[];
+  events: LoopEvent[];
+  signoff?: Signoff;
+  expiresAt: number;
+}
+
+class Refused extends Error {
+  constructor(readonly code: string, readonly status: number) { super(code); }
+}
+const invalid = () => new Refused("invalid", 400);
+const outOfDate = () => new Refused("out-of-date", 409);
+const wrongKey = () => new Refused("wrong-key", 403);
+const tooMany = () => new Refused("too-many-requests", 429);
+
+const encoder = new TextEncoder();
+const base64url = (bytes: ArrayBuffer | Uint8Array) =>
+  btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+const randomKey = (bytes = 32) => base64url(crypto.getRandomValues(new Uint8Array(bytes)));
+
+async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Both are SHA-256 hex, so the length is fixed and every character is always read. */
+function sameHash(a: string, b: string): boolean {
+  let difference = a.length ^ b.length;
+  for (let index = 0; index < a.length; index++) difference |= a.charCodeAt(index) ^ b.charCodeAt(index);
+  return difference === 0;
+}
+
+/** The first client key comes from the owner key, so the owner's drafts can show the link without storing it. */
+async function firstClientKey(ownerKey: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(ownerKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return base64url(await crypto.subtle.sign("HMAC", key, encoder.encode("briefready-client")));
+}
+
+const withLink = (body: string, room: Room, key: string) => body.replace(LINK, () => `${room.origin}/#c=${room.id}.${key}`);
+
+interface RoomStorage {
+  get<T>(key: string): Promise<T | undefined>;
+  put(key: string, value: unknown): Promise<void>;
+  deleteAll(): Promise<void>;
+  setAlarm(time: number): Promise<void>;
+  deleteAlarm(): Promise<void>;
+}
+
+export interface RoomDeps { mailer: Mailer; counter: Counter; now: () => number; logger: (line: string) => void }
+
+interface Call { op: "create" | "owner" | "action" | "delete" | "client" | "reply" | "signoff"; id: string; key: string; origin: string; body?: unknown }
+
+/** One project. Calls run one at a time, so a send can never race a reply. */
+export class ProjectRoom {
+  private queue: Promise<unknown> = Promise.resolve();
+  private readonly deps: RoomDeps;
+
+  constructor(private readonly state: { storage: RoomStorage }, env: MailEnv & { COUNTERS?: CounterBinding }, deps?: RoomDeps) {
+    this.deps = deps ?? {
+      mailer: createMailer(env), counter: createCloudflareCounter(env.COUNTERS!), now: Date.now,
+      logger: (line) => console.log(line),
+    };
+  }
+
+  private inTurn<T>(run: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(run, run);
+    this.queue = next.catch(() => {});
+    return next;
+  }
+
+  fetch(request: Request): Promise<Response> {
+    return this.inTurn(async () => {
+      try {
+        return Response.json(await this.run(await request.json() as Call));
+      } catch (cause) {
+        if (cause instanceof check.Invalid) return Response.json({ error: "invalid" }, { status: 400 });
+        if (cause instanceof Refused) return Response.json({ error: cause.code }, { status: cause.status });
+        throw cause;
+      }
+    });
+  }
+
+  alarm(): Promise<void> {
+    return this.inTurn(async () => {
+      const room = await this.state.storage.get<Room>("project");
+      if (!room || room.expiresAt <= this.deps.now()) return this.erase();
+      if (this.reminderAt(room) <= this.deps.now()) await this.remind(room);
+      await this.save(room);
+    });
+  }
+
+  private reminderAt(room: Room): number {
+    const due = room.state === "waiting" && room.clientEmail && room.askedAt !== undefined && this.deps.mailer.ready &&
+      decide(room.rules.freedom, "reminder") === "auto";
+    return due ? room.askedAt! + room.rules.remindAfterDays * DAY : Infinity;
+  }
+
+  private async save(room: Room): Promise<void> {
+    await this.state.storage.put("project", room);
+    await this.state.storage.setAlarm(Math.min(room.expiresAt, this.reminderAt(room)));
+  }
+
+  private async erase(): Promise<void> {
+    await this.state.storage.deleteAlarm();
+    await this.state.storage.deleteAll();
+  }
+
+  private async run(call: Call): Promise<object> {
+    const now = this.deps.now();
+    let room = await this.state.storage.get<Room>("project");
+    if (call.op === "create") {
+      if (room) throw outOfDate();
+      const clientKey = await firstClientKey(call.key);
+      room = {
+        id: call.id, origin: call.origin, ownerHash: await sha256(call.key), clientHashes: [await sha256(clientKey)],
+        state: "draft", back: "draft", snapshot: { version: 1, ...check.snapshot(call.body) }, rules: { ...DEFAULT_RULES },
+        round: 0, mailed: false, emails: { day: 0, count: 0 }, proposals: [], comments: [],
+        events: [{ at: now, by: "owner", what: "Project created" }], expiresAt: now + LIMITS.days * DAY,
+      };
+      await this.save(room);
+      return this.ownerView(room, call.key);
+    }
+    if (!room) throw new Refused("not-found", 404);
+    if (room.expiresAt <= now) {
+      await this.erase();
+      throw new Refused("gone", 410);
+    }
+    const hash = await sha256(call.key);
+    if (call.op === "owner" || call.op === "action" || call.op === "delete") {
+      if (!sameHash(room.ownerHash, hash)) throw wrongKey();
+      if (call.op === "delete") {
+        await this.erase();
+        return { ok: true };
+      }
+      if (call.op === "action") {
+        await this.act(room, check.action(call.body), call.key);
+        await this.save(room);
+      }
+      return this.ownerView(room, call.key);
+    }
+    if (!room.clientHashes.map((known) => sameHash(known, hash)).includes(true)) throw wrongKey();
+    if (call.op === "reply") await this.reply(room, check.reply(call.body));
+    if (call.op === "signoff") await this.sign(room, check.signature(call.body));
+    if (call.op !== "client") await this.save(room);
+    return this.clientView(room);
+  }
+
+  private step(room: Room, signal: LoopSignal, by: LoopEvent["by"], what: string): void {
+    const next = move(room.state, signal);
+    if (!next) throw outOfDate();
+    room.state = next;
+    this.note(room, by, what);
+  }
+
+  private note(room: Room, by: LoopEvent["by"], what: string): void {
+    room.events = [...room.events, { at: this.deps.now(), by, what }].slice(-KEPT.events);
+  }
+
+  private async act(room: Room, action: OwnerAction, ownerKey: string): Promise<void> {
+    if (room.state === "stopped") {
+      if (action.type === "stop") return;
+      throw outOfDate();
+    }
+    switch (action.type) {
+      case "publish": {
+        const { version, ...current } = room.snapshot;
+        if (JSON.stringify(current) === JSON.stringify(action.snapshot)) return;
+        this.step(room, "publish", "owner", "New version published");
+        room.snapshot = { version: version + 1, ...action.snapshot };
+        delete room.pending;
+        delete room.signoff;
+        return;
+      }
+      case "set-rules":
+        room.rules = action.rules;
+        return this.note(room, "owner", "Rules changed");
+      case "set-client-email":
+        if (room.mailed && action.email !== room.clientEmail) throw outOfDate();
+        room.clientEmail = action.email;
+        return this.note(room, "owner", "Client email set");
+      case "draft-email": {
+        const { purpose } = action;
+        const before = room.state === "needs-approval" ? room.back : room.state;
+        if (purpose === "questions" && (room.round >= room.rules.maxRounds || !room.snapshot.questions.length)) throw outOfDate();
+        if (purpose === "reminder" && (before !== "waiting" || room.askedAt === undefined)) throw outOfDate();
+        this.step(room, "draft", "owner", "Email drafted");
+        room.back = before;
+        room.pending = { id: randomKey(12), ...draftEmail(purpose, room.snapshot, room.expiresAt, this.answered(room)) };
+        return;
+      }
+      case "reject-email":
+        if (room.pending?.id !== action.draftId) throw outOfDate();
+        delete room.pending;
+        room.state = room.back;
+        this.note(room, "owner", "Draft rejected");
+        return this.reviewed(room);
+      case "approve-email": {
+        const draft = room.pending;
+        if (draft?.id !== action.draftId) throw outOfDate();
+        if (action.sentBy === "service") {
+          if (decide(room.rules.freedom, draft.purpose) === "owner-sends" || !this.deps.mailer.ready || !room.clientEmail) throw invalid();
+          await this.count(room);
+          const sent = await this.deps.mailer.send({
+            to: room.clientEmail, subject: draft.subject, id: draft.id,
+            text: withLink(draft.body, room, await firstClientKey(ownerKey)),
+          });
+          if (!sent) {
+            await this.save(room);
+            throw new Refused("unavailable", 503);
+          }
+          room.mailed = true;
+        }
+        this.step(room, draft.purpose === "signoff" ? "sent-signoff" : "sent", "owner",
+          action.sentBy === "service" ? "Email sent" : "Owner sent the email");
+        delete room.pending;
+        room.askedAt = this.deps.now();
+        if (draft.purpose === "questions") room.round++;
+        return;
+      }
+      case "decide": {
+        const proposal = room.proposals.find(({ id }) => id === action.proposalId);
+        if (!proposal) throw outOfDate();
+        if (proposal.kind === "open" && action.decision === "accepted") throw invalid();
+        proposal.decided = action.decision;
+        this.note(room, "owner", "Answer reviewed");
+        return this.reviewed(room);
+      }
+      case "stop":
+        this.step(room, "stop", "owner", "Stopped");
+        delete room.pending;
+    }
+  }
+
+  /** An answered project with nothing left to review is ready for sign-off. */
+  private reviewed(room: Room): void {
+    const waiting = room.proposals.some((entry) => entry.version === room.snapshot.version && !entry.decided);
+    if (!waiting && room.state === "answered" && room.proposals.length) this.step(room, "reviewed", "system", "Ready for sign-off");
+  }
+
+  /** Counts one mail against the project's day and everyone's day. */
+  private async count(room: Room): Promise<void> {
+    const day = Math.floor(this.deps.now() / DAY) * DAY;
+    const used = room.emails.day === day ? room.emails.count : 0;
+    if (used >= room.rules.dailyEmails) throw tooMany();
+    if (!await this.deps.counter.take("mail-all", day, LIMITS.emailsPerDayAll, day + DAY)) throw tooMany();
+    room.emails = { day, count: used + 1 };
+  }
+
+  /** Each reminder carries its own new key, because the earlier ones are only known as hashes. */
+  private async remind(room: Room): Promise<void> {
+    // Moved on before sending, so a failure waits for the next turn and never repeats at once.
+    room.askedAt = this.deps.now();
+    let outcome = "capped";
+    try {
+      await this.count(room);
+      const key = randomKey();
+      const [first, ...others] = room.clientHashes;
+      room.clientHashes = [first!, ...[...others, await sha256(key)].slice(1 - KEPT.clientKeys)];
+      await this.save(room);
+      const draft = draftEmail("reminder", room.snapshot, room.expiresAt, this.answered(room));
+      const sent = await this.deps.mailer.send({ to: room.clientEmail!, subject: draft.subject, text: withLink(draft.body, room, key) });
+      outcome = sent ? "sent" : "failed";
+      if (sent) {
+        room.mailed = true;
+        this.note(room, "system", "Reminder sent");
+      }
+    } catch (cause) {
+      if (!(cause instanceof Refused)) outcome = "failed";
+    }
+    this.deps.logger(JSON.stringify({ projectId: room.id, reminder: outcome, at: this.deps.now() }));
+  }
+
+  private answered(room: Room): string[] {
+    return [...new Set(room.proposals
+      .filter((entry) => entry.version === room.snapshot.version && entry.text.trim())
+      .map((entry) => entry.questionId))];
+  }
+
+  private async reply(room: Room, reply: ClientReply): Promise<void> {
+    const { version } = room.snapshot;
+    if (reply.version !== version) throw outOfDate();
+    const fresh = reply.answers.flatMap(({ questionId, text }) => {
+      const question = room.snapshot.questions.find(({ id }) => id === questionId);
+      if (!question) throw invalid();
+      const last = [...room.proposals].reverse().find((entry) => entry.version === version && entry.questionId === questionId);
+      return last?.text === text ? [] : [{ question, text, last }];
+    });
+    const comment = reply.comment?.trim() ? reply.comment : undefined;
+    const newComment = comment !== undefined && !room.comments.some((entry) => entry.text === comment);
+    // A repeat changes nothing.
+    if (!fresh.length && !newComment) return;
+    this.step(room, "replied", "client", "Client replied");
+    delete room.pending;
+    for (const { question, text, last } of fresh) {
+      if (last && !last.decided) room.proposals.splice(room.proposals.indexOf(last), 1);
+      room.proposals.push({
+        id: randomKey(12), questionId: question.id, decisionId: question.decisionId, text, kind: answerKind(text), version,
+      });
+    }
+    room.proposals = room.proposals.slice(-KEPT.proposals);
+    if (newComment) room.comments = [...room.comments, { at: this.deps.now(), text: comment }].slice(-KEPT.comments);
+  }
+
+  private async sign(room: Room, { version, name }: { version: number; name: string }): Promise<void> {
+    if (version !== room.snapshot.version) throw outOfDate();
+    if (room.signoff?.name === name) return;
+    this.step(room, "sign", "client", "Signed off");
+    room.signoff = { name, version, at: this.deps.now(), digest: await sha256(JSON.stringify(room.snapshot)) };
+  }
+
+  private async ownerView(room: Room, ownerKey: string): Promise<OwnerView> {
+    const { id, state, snapshot, rules, round, clientEmail, pending, comments, events, signoff, expiresAt } = room;
+    return {
+      id, state, snapshot, rules, round, clientEmail, canEmail: this.deps.mailer.ready,
+      ...(pending ? { pending: { ...pending, body: withLink(pending.body, room, await firstClientKey(ownerKey)) } } : {}),
+      proposals: room.proposals.map(({ version: _, ...proposal }) => proposal),
+      comments, events, signoff, expiresAt,
+    };
+  }
+
+  private clientView(room: Room): ClientView {
+    const { state, snapshot, signoff, expiresAt } = room;
+    return { state, snapshot, answered: this.answered(room), signoff, expiresAt };
+  }
+}
+
+async function readBody(request: Request): Promise<unknown> {
+  const tooLarge = () => new Refused("body-too-large", 413);
+  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_BODY_BYTES) throw tooLarge();
+  if (request.headers.get("Content-Type")?.split(";", 1)[0]?.trim().toLowerCase() !== "application/json") {
+    throw new Refused("unsupported-media-type", 415);
+  }
+  const reader = request.body?.getReader();
+  if (!reader) throw invalid();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0;
+  let text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY_BYTES) {
+        void reader.cancel().catch(() => {});
+        throw tooLarge();
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return JSON.parse(text + decoder.decode()) as unknown;
+  } catch (cause) {
+    throw cause instanceof Refused ? cause : invalid();
+  }
+}
+
+function checkSize(snapshot: unknown): void {
+  if (encoder.encode(JSON.stringify(snapshot) ?? "").byteLength > LIMITS.snapshotBytes) throw new Refused("body-too-large", 413);
+}
+
+const PATH = /^\/api\/(?:projects(?:\/([\w-]{22})(\/actions)?)?|client\/([\w-]{22})(\/reply|\/signoff)?)$/;
+
+function operation(method: string, match: RegExpExecArray): Call["op"] | undefined {
+  const [path, project, actions, client, sub] = match;
+  if (client) {
+    if (!sub) return method === "GET" ? "client" : undefined;
+    return method === "POST" ? sub === "/reply" ? "reply" : "signoff" : undefined;
+  }
+  if (actions) return method === "POST" ? "action" : undefined;
+  if (project) return method === "GET" ? "owner" : method === "DELETE" ? "delete" : undefined;
+  return path === "/api/projects" && method === "POST" ? "create" : undefined;
+}
+
+/** Serves /api/projects* and /api/client*. */
+export async function handleProjects(request: Request, env: ProjectsEnv, deps: ProjectsDeps): Promise<Response> {
+  const now = deps.now ?? Date.now;
+  const started = now();
+  let op: Call["op"] | undefined;
+  let projectId: string | undefined;
+  let response: Response;
+  try {
+    const url = new URL(request.url);
+    const origin = request.headers.get("Origin");
+    const site = request.headers.get("Sec-Fetch-Site");
+    if ((origin !== null && origin !== url.origin) || site === "cross-site" || site === "same-site" ||
+      (origin === null && request.method !== "GET")) throw new Refused("forbidden-origin", 403);
+    const match = PATH.exec(url.pathname);
+    op = match ? operation(request.method, match) : undefined;
+    if (!match || !op) throw new Refused("not-found", 404);
+    if (!env.PROJECTS) throw new Refused("not-set-up", 503);
+
+    const day = Math.floor(started / DAY) * DAY;
+    const minute = Math.floor(started / MINUTE) * MINUTE;
+    const visitor = await hashVisitor(deps.visitorKey(request), day, env.GEMINI_API_KEY || env.RESEND_API_KEY || "briefready");
+    if (!await deps.counter.take(`loop-minute:${visitor}`, minute, REQUESTS_PER_MINUTE, minute + MINUTE)) throw tooMany();
+
+    let body = request.method === "POST" ? await readBody(request) : undefined;
+    const client = op === "client" || op === "reply" || op === "signoff";
+    let key = request.headers.get(client ? "X-Client-Key" : "X-Owner-Key") ?? "";
+    projectId = match[1] ?? match[3];
+    if (op === "create") {
+      const given = body as { snapshot?: unknown } | null;
+      if (!given || typeof given !== "object" || Object.keys(given).join() !== "snapshot") throw invalid();
+      checkSize(given.snapshot);
+      body = check.snapshot(given.snapshot);
+      if (!await deps.counter.take(`loop-projects:${visitor}`, day, LIMITS.projectsPerVisitorDay, day + DAY)) throw tooMany();
+      projectId = randomKey(16);
+      key = randomKey();
+    } else {
+      if (!key || key.length > 100) throw wrongKey();
+      if (op === "action") checkSize((body as { snapshot?: unknown } | null)?.snapshot);
+    }
+
+    const room = env.PROJECTS.get(env.PROJECTS.idFromName(projectId!));
+    const call: Call = { op, id: projectId!, key, origin: url.origin, body };
+    response = await room.fetch("https://room.internal/", { method: "POST", body: JSON.stringify(call) });
+    if (op === "create" && response.ok) {
+      response = Response.json({ id: projectId, ownerKey: key, clientKey: await firstClientKey(key), view: await response.json() });
+    }
+  } catch (cause) {
+    const refused = cause instanceof Refused ? cause : cause instanceof check.Invalid ? invalid() : new Refused("unavailable", 503);
+    response = Response.json({ error: refused.code }, { status: refused.status });
+  }
+  deps.logger(JSON.stringify({ route: op ?? "unknown", projectId, status: response.status, ms: Math.max(0, now() - started) }));
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "no-store");
+  return new Response(response.body, { status: response.status, headers });
+}
