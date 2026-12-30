@@ -48,6 +48,8 @@ Then it writes a short reply, a project brief and a checklist. AI only suggests.
 | Accuracy page | `src/web/trust` |
 | Analytics consent | `src/web/clarity` |
 | MCP server at `/mcp` | `src/server/mcp.ts` |
+| Page that shows the MCP server and the extension | `src/web/tools` |
+| Error reports without any client text | `src/web/errors`, `src/server/errors.ts` |
 | Chrome extension (not in the store) | `extension/` |
 | Benchmark | `bench/r3` |
 | AWS files (not deployed) | `infra/aws` |

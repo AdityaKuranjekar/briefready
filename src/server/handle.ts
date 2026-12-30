@@ -17,6 +17,7 @@ import { hashVisitor, type Counter } from "./counter";
 import { compareMessage } from "../loop/compare";
 import { handleMcp } from "./mcp";
 import { handleProjects, type ProjectsEnv } from "./projects";
+import { handleErrors } from "./errors";
 import { ADAPTION_PRICE, budgetMicroUsd, meteredFetch, smallestReservation, SPEND_KEY, SpendError, type Usage } from "./spend";
 
 export interface Env extends Partial<ProjectsEnv> {
@@ -24,6 +25,7 @@ export interface Env extends Partial<ProjectsEnv> {
   GEMINI_MODEL?: string;
   /** The second provider. */
   ADAPTION_API_KEY?: string;
+  SENTRY_DSN?: string;
   ADAPTION_MODEL?: string;
   /** "1", "true", "on" or "yes" sends everyone to the rules path. */
   AI_OFF?: string;
@@ -276,6 +278,10 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
   if (/^\/api\/(?:projects|client)(?:\/|$)/.test(path)) return handleProjects(request, env as ProjectsEnv, byNetwork);
   if (path === "/api/screens") return handleScreens(request, env, byNetwork);
   if (path === "/api/tasks") return handleTasks(request, env, byNetwork);
+  if (path === "/api/errors") {
+    const start = Math.floor(now() / HOUR) * HOUR;
+    return handleErrors(request, env, () => deps.counter.take("errors-hourly", start, 100, start + HOUR));
+  }
   if (path === "/api/push") return handlePush(request, env, byNetwork);
   if (path === "/api/test-key") return handleTestKey(request, env, byNetwork);
   if (path !== "/api/extract" && path !== "/api/readers" && path !== "/api/health") return error(log, "not-found");

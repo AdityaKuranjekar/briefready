@@ -6,7 +6,10 @@ import { crc32, deflateRawSync } from "node:zlib";
 
 /** Every file under `from`, with paths relative to it, so manifest.json sits at the top of the zip. */
 export function zipFolder(from) {
-  const names = readdirSync(from, { recursive: true }).map(String).filter((name) => statSync(join(from, name)).isFile()).sort();
+  const names = readdirSync(from, { recursive: true })
+    .map(String)
+    .filter((name) => statSync(join(from, name)).isFile())
+    .sort();
   const files = [];
   const list = [];
   let offset = 0;

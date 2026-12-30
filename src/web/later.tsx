@@ -1,5 +1,6 @@
 import { Component, lazy, type ComponentType, type ReactNode } from "react";
 import { Button } from "./Buttons";
+import { reportError } from "./errors/errors";
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -31,7 +32,10 @@ export class Safe extends Component<{ children: ReactNode; what: string; fresh?:
   state = { broken: false };
   static getDerivedStateFromError() { return { broken: true }; }
   /** An open page can be older than the site, and its files are gone. A page with nothing typed yet just reloads. */
-  componentDidCatch() { if (this.props.fresh) reloadOnce(sessionStorage, () => location.reload()); }
+  componentDidCatch(error: unknown) {
+    reportError(error);
+    if (this.props.fresh) reloadOnce(sessionStorage, () => location.reload());
+  }
   render() {
     if (!this.state.broken) return this.props.children;
     return <div role="alert" className="part-broken"><p>{this.props.what} did not open.</p>
