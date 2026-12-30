@@ -14,6 +14,10 @@ Chrome 116 or newer.
 
 Select text, then right-click and pick "Check with BriefReady". You can also press Alt+Shift+B or the toolbar button. Change the shortcut at `chrome://extensions/shortcuts`.
 
+## Pinned brief
+
+In the side panel, press "Pin this brief" to keep the confirmed points. Later, select a new message, right-click it and pick "Check against the pinned brief". The panel shows what was added, changed, removed or is not clear yet, and "Copy reply" copies a draft. Press "Unpin" to clear it. The pinned points live in session storage and are cleared when Chrome closes.
+
 ## Privacy
 
 - Masking and checking happen on your device. The extension makes no network calls.
