@@ -394,8 +394,9 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
           // The reason a provider refused, as its short code only: its message could repeat their words.
           if (!response.ok) {
             const body = await response.clone().json().catch(() => null) as { error?: { code?: unknown; param?: unknown; type?: unknown } } | null;
+            const wall = body ? "" : /(?:error code:?|cf-error-code">)\s*(\d{3,4})/i.exec(await response.clone().text().catch(() => ""))?.[1] ?? "no-code";
             const short = (value: unknown) => /^[\w.-]{1,40}$/.test(String(value ?? "")) ? String(value) : "";
-            log.refused = `${response.status} ${short(body?.error?.code)} ${short(body?.error?.param)} ${short(body?.error?.type)} ${body ? "" : "not-json"}`.trim();
+            log.refused = `${response.status} ${short(body?.error?.code)} ${short(body?.error?.param)} ${short(body?.error?.type)} ${wall} ${short(response.headers.get("cf-mitigated"))} ${short(response.headers.get("server"))}`.trim();
           }
           return response;
         },
