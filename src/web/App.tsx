@@ -25,6 +25,7 @@ import "./desk/theme.css";
 
 const CLARITY_ID = "1011nyag6ts";
 const Desk = lazy(() => import("./desk/Desk").then((part) => ({ default: part.Desk })));
+const Connect = lazy(() => import("./connect/Connect").then((part) => ({ default: part.Connect })));
 const Readers = lazy(() => import("./readers/Readers").then((part) => ({ default: part.Readers })));
 const TakeOut = lazy(() => import("./takeout/TakeOut").then((part) => ({ default: part.TakeOut })));
 const SettingsDialog = lazy(() => import("./settings/Settings").then((part) => ({ default: part.SettingsDialog })));
@@ -305,7 +306,7 @@ export function App() {
     {!pending && brief && !home && !asking && (!brief.reading || brief.reading.kind === "request") && <Suspense fallback={null}>
       <div className="next"><div className="next-side"><Desk brief={brief} commands={commands} />
         {mine.settings.workKind !== "general" && <div><h2>Also check for this kind of work</h2><ul>{kindHints(mine.settings.workKind).map((hint) => <li key={hint}>{hint}</li>)}</ul></div>}
-        <Readers brief={brief} /><div className="take-out"><TakeOut brief={brief} settings={mine.settings} /><Button className="txt" onClick={() => setSettingUp(true)}>Settings</Button></div></div>
+        <Readers key={brief.source} brief={brief} /><Connect brief={brief} /><div className="take-out"><TakeOut brief={brief} settings={mine.settings} /><Button className="txt" onClick={() => setSettingUp(true)}>Settings</Button></div></div>
       <ClientLoop brief={brief} onAccept={(proposal) => dispatch({ type: "answer", id: proposal.decisionId, value: proposal.text })} /></div>
     </Suspense>}
     {!pending && home && !typed && <Suspense fallback={null}><Desk brief={null} commands={commands} /></Suspense>}

@@ -1,6 +1,7 @@
 import type { Brief } from "../../engine/types";
 import { LIMITS, type SharedPoint, type Snapshot } from "../../loop/types";
 import { mask } from "../../privacy/mask";
+import { displayLabel } from "../../reply";
 
 /** Only what the client needs: points, their quotes and the questions. Every string is masked. */
 export function toSnapshot(brief: Brief): Omit<Snapshot, "version"> {
@@ -12,7 +13,7 @@ export function toSnapshot(brief: Brief): Omit<Snapshot, "version"> {
   const points = brief.items.slice(0, LIMITS.points).map((item): SharedPoint => {
     const quote = item.evidence[0]?.quote;
     return {
-      id: item.id, title: safe(item.title, LIMITS.title), status: item.label,
+      id: item.id, title: safe(item.title, LIMITS.title), status: displayLabel(item),
       ...(quote && quote.trim() !== brief.source.trim() ? { quote: safe(quote, LIMITS.text) } : {}),
     };
   });

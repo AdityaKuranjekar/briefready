@@ -1,5 +1,6 @@
 import { readOwnKey, handleTestKey } from "./ownkey";
 import { handlePush } from "./push";
+import { handleTasks } from "./tasks";
 import { handleScreens } from "./screens";
 import { createAdaptionExtractor, DEFAULT_ADAPTION_MODEL } from "../extract/adaption";
 import {
@@ -274,6 +275,7 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
   if (mcp) return handleMcp(request, env, { ...byNetwork, compare: compareMessage });
   if (/^\/api\/(?:projects|client)(?:\/|$)/.test(path)) return handleProjects(request, env as ProjectsEnv, byNetwork);
   if (path === "/api/screens") return handleScreens(request, env, byNetwork);
+  if (path === "/api/tasks") return handleTasks(request, env, byNetwork);
   if (path === "/api/push") return handlePush(request, env, byNetwork);
   if (path === "/api/test-key") return handleTestKey(request, env, byNetwork);
   if (path !== "/api/extract" && path !== "/api/readers" && path !== "/api/health") return error(log, "not-found");

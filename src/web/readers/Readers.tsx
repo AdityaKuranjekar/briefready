@@ -245,13 +245,6 @@ export function Readers({ brief }: { brief: Brief }) {
 
   const canCheck = collectPhrases(brief, mask(brief.source).text).length > 0;
 
-  useEffect(() => {
-    abortRef.current?.abort();
-    setStatus("idle");
-    setItems([]);
-    setError("");
-  }, [brief.source]);
-
   useEffect(() => () => { abortRef.current?.abort(); }, []);
 
   async function check() {

@@ -1,16 +1,15 @@
-import type { Counter, CounterBinding } from "./counter";
+import type { FetchLike } from "../extract/model";
+import type { Counter } from "./counter";
 import { hashVisitor } from "./counter";
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
 const MAX_BYTES = 48 * 1024;
 const PER_MINUTE = 60;
-const encoder = new TextEncoder();
 type Tool = "linear" | "notion" | "jira";
 type TaskInput = { tool: Tool; title: string; brief: string; checklist: string[]; workspace?: string; project?: string };
 
-export interface TasksEnv { COUNTERS?: CounterBinding }
-export interface TasksDeps { counter: Counter; visitorKey(request: Request): string; now?: () => number; logger(line: string): void; fetch?: typeof fetch }
+export interface TasksDeps { counter: Counter; visitorKey(request: Request): string; now?: () => number; logger(line: string): void; fetch?: FetchLike }
 
 class Refused extends Error { constructor(readonly code: string, readonly status: number) { super(code); } }
 const fail = (code: string, status: number) => new Refused(code, status);
@@ -47,26 +46,29 @@ async function readBody(request: Request): Promise<unknown> {
 
 function target(input: TaskInput): { url: string; headers: Record<string, string>; body: unknown; result(response: unknown): { id: string; url: string } } {
   const checklist = input.checklist.map((line) => `- [ ] ${line}`).join("\n");
+  // Linear and Notion both need to know where the new item goes.
+  if (input.tool !== "jira" && !/^[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}$/i.test(input.workspace ?? "")) throw fail("invalid", 400);
   if (input.tool === "linear") return {
     url: "https://api.linear.app/graphql", headers: { "Content-Type": "application/json" },
-    body: { query: "mutation CreateTask($title: String!, $description: String!) { issueCreate(input: { title: $title, description: $description }) { success issue { identifier url } } }", variables: { title: input.title, description: `${input.brief}\n\nChecklist\n${checklist}` } },
+    body: { query: "mutation CreateTask($team: String!, $title: String!, $description: String!) { issueCreate(input: { teamId: $team, title: $title, description: $description }) { success issue { identifier url } } }", variables: { team: input.workspace, title: input.title, description: `${input.brief}\n\nChecklist\n${checklist}` } },
     result: (raw) => { const issue = (raw as { data?: { issueCreate?: { issue?: { identifier?: string; url?: string } } } }).data?.issueCreate?.issue; if (!issue?.url) throw fail("service-error", 502); return { id: issue.identifier ?? "", url: issue.url }; },
   };
   if (input.tool === "notion") return {
     url: "https://api.notion.com/v1/pages", headers: { "Content-Type": "application/json", "Notion-Version": "2022-06-28" },
-    body: { parent: input.workspace ? { page_id: input.workspace } : { workspace: true }, properties: { title: { title: [{ text: { content: input.title } }] } }, children: [{ object: "block", type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content: input.brief } }] } }, ...input.checklist.map((line) => ({ object: "block", type: "to_do", to_do: { rich_text: [{ type: "text", text: { content: line } }], checked: false } }))] },
+    body: { parent: { page_id: input.workspace }, properties: { title: { title: [{ text: { content: input.title } }] } }, // Notion takes at most 2,000 characters in one piece of text.
+      children: [{ object: "block", type: "paragraph", paragraph: { rich_text: (input.brief.match(/[\s\S]{1,1900}/g) ?? []).map((content) => ({ type: "text", text: { content } })) } }, ...input.checklist.map((line) => ({ object: "block", type: "to_do", to_do: { rich_text: [{ type: "text", text: { content: line } }], checked: false } }))] },
     result: (raw) => { const page = raw as { id?: string; url?: string }; if (!page.url) throw fail("service-error", 502); return { id: page.id ?? "", url: page.url }; },
   };
   const host = input.workspace ?? "";
   if (!/^[a-z0-9][a-z0-9-]*\.atlassian\.net$/i.test(host)) throw fail("invalid", 400);
   return {
     url: `https://${host}/rest/api/3/issue`, headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: { fields: { project: { key: input.project ?? "" }, summary: input.title, description: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: input.brief }] }, ...input.checklist.map((line) => ({ type: "taskList", content: [{ type: "taskItem", attrs: { localId: crypto.randomUUID(), state: "TODO" }, content: [{ type: "paragraph", content: [{ type: "text", text: line }] }] }] }))], issuetype: { name: "Task" } } } },
+    body: { fields: { project: { key: input.project ?? "" }, summary: input.title, description: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: input.brief }] }, ...(input.checklist.length ? [{ type: "bulletList", content: input.checklist.map((line) => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: line }] }] })) }] : [])], issuetype: { name: "Task" } } } },
     result: (raw) => { const item = raw as { key?: string; self?: string }; if (!item.key) throw fail("service-error", 502); return { id: item.key, url: `https://${host}/browse/${encodeURIComponent(item.key)}` }; },
   };
 }
 
-export async function handleTasks(request: Request, env: TasksEnv, deps: TasksDeps): Promise<Response> {
+export async function handleTasks(request: Request, _env: unknown, deps: TasksDeps): Promise<Response> {
   const now = deps.now ?? Date.now, started = now();
   let response: Response;
   try {
@@ -81,7 +83,7 @@ export async function handleTasks(request: Request, env: TasksEnv, deps: TasksDe
     const endpoint = target(input);
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 8_000);
     try {
-      const result = await (deps.fetch ?? fetch)(endpoint.url, { method: "POST", redirect: "error", signal: controller.signal, headers: { ...endpoint.headers, Authorization: input.tool === "jira" ? `Basic ${btoa(token)}` : `Bearer ${token}` }, body: JSON.stringify(endpoint.body) });
+      const result = await (deps.fetch ?? fetch)(endpoint.url, { method: "POST", redirect: "manual", signal: controller.signal, headers: { ...endpoint.headers, Authorization: input.tool === "jira" ? `Basic ${btoa(token)}` : input.tool === "linear" ? token : `Bearer ${token}` }, body: JSON.stringify(endpoint.body) });
       if (!result.ok) throw fail("service-error", 502);
       response = Response.json(endpoint.result(await result.json()), { status: 201 });
     } finally { clearTimeout(timer); }
