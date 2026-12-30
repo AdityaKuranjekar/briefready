@@ -24,6 +24,8 @@ BriefReady reads the message and keeps three things apart:
 
 Then it writes a **reply with at most three questions**, a **project brief** and a **deliverables checklist**. You can edit and copy all of it. It never offers a price or a date for you.
 
+> **The live site now runs a newer version**, on the [`round3`](https://github.com/AdityaKuranjekar/briefready/tree/round3) branch. It adds client links, "what changed", learned questions, screenshots, dictation and a second AI. This page describes the Round 2 code and its tests.
+
 ## Who it is for
 
 Freelancers and small teams who get jobs as chat messages and must reply with a price.
@@ -88,11 +90,11 @@ Gemini is the only AI step. Everything else is code you can read here. More in [
 
 ### Sixty locked messages
 
-We finished the live code on 29 December. The next day AI wrote 60 new messages, 35 in English and 25 in Hinglish, and we ran them once with each reader.
+We finished this code on 29 December. The next day AI wrote 60 new messages, 35 in English and 25 in Hinglish, and we ran them once with each reader.
 
 ![Mistakes on 60 locked messages. With Gemini, four of five limits are met. The table below has every number](docs/images/benchmark.svg)
 
-| Kind of mistake | Our rules, no AI | With Gemini (live site) | Most we allow |
+| Kind of mistake | Our rules, no AI | With Gemini | Most we allow |
 |---|---:|---:|---:|
 | Open points called settled | 7.1% (4 of 56) ✅ | 5.8% (4 of 69) ✅ | 10% |
 | Unclear words missed | 52.7% (29 of 55) ❌ | 20.0% (11 of 55) ✅ | 20% |
@@ -149,7 +151,7 @@ Read this with care. AI wrote the messages and the answer key, and we fixed bugs
 
 ## Analytics
 
-The live site has no tracking scripts and no advertising cookies. The server writes one log line for each request, without the client's words:
+This version has no tracking scripts and no advertising cookies. The newer live version uses Microsoft Clarity on the home page only, after you press Allow, and Sentry for errors without message text. The server writes one log line for each request, without the client's words:
 
 ```json
 { "outcome": "ok", "ms": 1704, "characters": 71, "pointsKept": 2, "model": "gemini-3.5-flash-lite", "inputTokens": 1590, "outputTokens": 431, "costUsd": 0.001555 }
@@ -186,13 +188,13 @@ To use AI or put it on your own Cloudflare account, follow the [runbook](docs/RU
 
 ## What comes next
 
-Three additions for Round 3. None of them is on the live site. Early versions are on the [`round3`](https://github.com/AdityaKuranjekar/briefready/tree/round3) branch.
+Three additions for Round 3. First versions went live on 31 December 2026, from the [`round3`](https://github.com/AdityaKuranjekar/briefready/tree/round3) branch.
 
-1. **The client answers through a private link.** Today you paste their answer back by hand.
+1. **The client answers through a private link.** No more pasting their answer back by hand.
 2. **Compare two versions of a brief.** See what was added, changed or dropped when a client changes their mind.
 3. **It learns your trade.** Your usual questions come first, kept only in your browser.
 
-That branch also tries a second AI, Adaption. On the same 60 messages it was close to Gemini: they tied on 55. Its service still refuses calls from our Cloudflare server, so the live site uses Gemini.
+That branch also tries a second AI, Adaption. On the same 60 messages it was close to Gemini: they tied on 55. Its service still refuses calls from our Cloudflare server, so the live site reads with Gemini.
 
 ## Find your way around
 

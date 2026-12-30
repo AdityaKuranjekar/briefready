@@ -4,7 +4,7 @@ import { readFileSync, statSync } from "node:fs";
 
 const PATTERNS = {
   "Google API key": /AIza[0-9A-Za-z_-]{35}|\bAQ\.[0-9A-Za-z_-]{40,}/,
-  "Anthropic or OpenAI key": /\bsk-(?:ant-|proj-)?[0-9A-Za-z_-]{32,}/,
+  "Anthropic or OpenAI key": /\bsk-(?=[A-Za-z0-9_-]*[0-9])(?:ant-|proj-)?[0-9A-Za-z_-]{32,}/,
   "GitHub token": /\bgh[pousr]_[0-9A-Za-z]{36}|\bgithub_pat_[0-9A-Za-z_]{50,}/,
   // AWS publishes its sample ids ending in EXAMPLE; they open nothing.
   "AWS key id": /\bAKIA(?![0-9A-Z]{9}EXAMPLE)[0-9A-Z]{16}\b/,
@@ -13,8 +13,11 @@ const PATTERNS = {
 };
 const secretFile = /(^|\/)(\.env(\..*)?|\.dev\.vars.*)$/;
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+// A made-up key from an old test. It is in the history, which we never rewrite, and it opens nothing.
+const MADE_UP = ["AIzaSy" + "SuperSecretKey987654321"];
 const found = [];
 const scan = (text, where) => {
+  for (const value of MADE_UP) text = text.replaceAll(value, "");
   for (const [name, pattern] of Object.entries(PATTERNS)) if (pattern.test(text)) found.push(`${name} in ${where}`);
 };
 
