@@ -2,13 +2,15 @@ import { mask } from "../../privacy/mask";
 import { hideExtra, unhideExtra } from "./Hidden";
 
 const KEY = "briefready.hide.v1";
+/** Settings and the paste box both edit these words, so each hears when the other saves. */
+export const WORDS_CHANGED = "briefready.words";
 
 /** The extra words to hide. They stay in this tab only. */
 export function loadExtra(): string {
   try { return sessionStorage.getItem(KEY) ?? ""; } catch { return ""; }
 }
 export function saveExtra(words: string): void {
-  try { sessionStorage.setItem(KEY, words); } catch { /* They still work until the page closes. */ }
+  try { sessionStorage.setItem(KEY, words); dispatchEvent(new Event(WORDS_CHANGED)); } catch { /* They still work until the page closes. */ }
 }
 
 /** Puts the hidden words back in every piece of text of an answer. */

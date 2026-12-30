@@ -12,6 +12,7 @@ import {
   whatsAppUrl,
   type TakeOutFormat,
 } from "./formats";
+import "../settings/settings.css";
 import "./takeout.css";
 
 export interface TakeOutProps {

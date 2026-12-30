@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "../Buttons";
 import { hero as copy } from "../copy";
 import { trades, type Trade } from "../trades";
 import { Hidden } from "../hidden/Hidden";
-import { loadExtra, saveExtra } from "../hidden/store";
+import { loadExtra, saveExtra, WORDS_CHANGED } from "../hidden/store";
 import { Side } from "./Side";
 import { PasteBox, type PasteProps } from "./PasteBox";
 import { Scene } from "./Scene";
@@ -11,8 +11,13 @@ import { Scene } from "./Scene";
 /** The paste box, and beside it one message turning into a brief. */
 export function Start({ trade, own, dropping, onTrade, ...paste }: PasteProps & { trade: Trade; own: boolean; dropping: boolean; onTrade: (trade: Trade) => void }) {
   const [extra, setExtra] = useState(loadExtra);
+  useEffect(() => {
+    const read = () => setExtra(loadExtra());
+    addEventListener(WORDS_CHANGED, read);
+    return () => removeEventListener(WORDS_CHANGED, read);
+  }, []);
   return <Scene index={0} stop={0} name="start" label={copy.title}
-    links={<nav aria-label="Page"><a className="h-link" href="#trust">Accuracy</a><button type="button" className="h-link" onClick={paste.onSettings}>Settings</button></nav>}>
+    links={<nav aria-label="Page"><a className="h-link" href="#tools">Connect</a><button type="button" className="h-link" onClick={paste.onSettings}>Settings</button></nav>}>
     <div className="h-first-page">
       <h1>{copy.title}</h1>
       <p className="h-get">{copy.get}</p>

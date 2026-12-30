@@ -25,25 +25,17 @@ export type TrustPageProps = {
   onBack?: () => void;
 };
 
-function targetRate(target: number): number {
-  return target > 1 ? Math.min(1, target / 100) : Math.max(0, Math.min(1, target));
-}
+/** A target is the most mistakes we allow, in percent. */
+export const targetRate = (target: number): number => Math.max(0, Math.min(1, target / 100));
 
-function measureRate(measure: TrustMeasure): number {
-  if (measure.total <= 0) return 0;
-  const right = Math.max(0, measure.total - measure.wrong);
-  return right / measure.total;
-}
+/** The share we got wrong. With nothing checked, nothing is proved, so it counts as all wrong. */
+export const wrongRate = ({ wrong, total }: TrustMeasure): number => total > 0 ? Math.max(0, wrong) / total : 1;
 
-function isMet(measure: TrustMeasure): boolean {
-  return measure.total > 0 && measureRate(measure) >= targetRate(measure.target);
-}
+export const isMet = (measure: TrustMeasure): boolean => measure.total > 0 && wrongRate(measure) <= targetRate(measure.target);
 
-function pct(value: number): string {
-  return `${Math.round(value * 100)}%`;
-}
+export const pct = (value: number): string => `${Math.round(value * 1000) / 10}%`;
 
-function formatDate(iso: string): string {
+export function formatDate(iso: string): string {
   return iso.includes("T") ? iso.slice(0, 10) : iso;
 }
 
@@ -100,7 +92,7 @@ export function TrustPage({ result, onBack }: TrustPageProps) {
 
               <ul className="trust-list">
                 {sorted.map((m) => {
-                  const rate = measureRate(m);
+                  const rate = wrongRate(m);
                   const goal = targetRate(m.target);
                   const met = isMet(m);
                   return (
@@ -113,7 +105,7 @@ export function TrustPage({ result, onBack }: TrustPageProps) {
                       </div>
                       <p className="trust-plain">{m.plain}</p>
                       <p className="trust-count">
-                        {m.wrong} wrong of {m.total} ({pct(rate)} right, target {pct(goal)})
+                        {m.wrong} wrong of {m.total}, which is {pct(rate)}. The most we allow is {m.target}%.
                       </p>
                       <div className="trust-bar" aria-hidden="true">
                         <div className="trust-fill" style={{ width: pct(rate) }} />

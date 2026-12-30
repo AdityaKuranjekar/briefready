@@ -33,6 +33,8 @@ const Agreement = later(() => import("./agree/Agreement").then((part) => part.Ag
 const Connect = later(() => import("./connect/Connect").then((part) => part.Connect));
 const Readers = later(() => import("./readers/Readers").then((part) => part.Readers));
 const TakeOut = later(() => import("./takeout/TakeOut").then((part) => part.TakeOut));
+const Connections = later(() => import("./tools/Connections").then((part) => part.Connections));
+const AccuracySummary = later(() => import("./trust/Summary").then((part) => part.Summary));
 const SettingsDialog = later(() => import("./settings/Settings").then((part) => part.SettingsDialog));
 const ClientLoop = later(() => import("./loop/ClientLoop").then((part) => part.ClientLoop));
 
@@ -328,7 +330,7 @@ export function App() {
           <details><summary>Write the agreement</summary><Agreement brief={brief} /></details></div></div>
     </Suspense></Safe>}
     {!pending && home && !typed && <Safe what="Your saved briefs"><Suspense fallback={null}><Desk brief={null} commands={commands} /></Suspense></Safe>}
-    {settingUp && <Safe what="Settings"><Suspense fallback={null}><SettingsDialog open onDeleteAll={() => location.replace(location.pathname)} onForgetOrder={() => dispatch({ type: "forget" })} settings={mine.settings} tabKey={mine.tabKey} onClose={() => setSettingUp(false)}
+    {settingUp && <Safe what="Settings"><Suspense fallback={null}><SettingsDialog open connections={<Connections />} accuracy={<AccuracySummary />} onDeleteAll={() => location.replace(location.pathname)} onForgetOrder={() => dispatch({ type: "forget" })} settings={mine.settings} tabKey={mine.tabKey} onClose={() => setSettingUp(false)}
       onSave={(next) => { saveSettings(next.settings); saveTabKey(next.tabKey); setMine(next); setSettingUp(false); }} /></Suspense></Safe>}
     {!pending && home && !typed && <Consent projectId={CLARITY_ID} />}
     {pending && <Reading source={pending.source} arrived={pending.arrived} landing={pending.landing}

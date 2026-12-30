@@ -18,7 +18,10 @@ It depends on the key's billing ([Google's terms](https://aistudio.google.com/do
 The live key's tier has not been confirmed. Treat it as unpaid until it is.
 
 **What do you store?**
-No message, brief or account on our side. The draft, with the original message, stays in your browser's local storage until it is replaced or you clear site data. Counters hold a number under a keyed hash of the network address and the day, and delete it when the window ends.
+Nothing, unless you make a client link. A client link keeps the title, the points with private details masked, the questions and the answers for up to 14 days, and you can erase it at any time. The draft, with the original message, stays in your browser's local storage until it is replaced or you clear site data. Counters hold a number under a keyed hash of the network address and the day, and delete it when the window ends.
+
+**What do error reports contain?**
+The kind of error, the place in our own code, the screen name and the browser family. The error text is replaced with "[hidden]" unless it is on a fixed safe list. They go through our server to Sentry, without the visitor's address.
 
 **What is logged?**
 One line for each request: random ID, outcome, time taken, attempts, message length, points kept and dropped, model, prompt version, tokens and cost. No message text, address or key. `ops/drills.mjs` checks this. Cloudflare's own per-request log is switched off in `wrangler.jsonc`; Cloudflare still handles the traffic under its own terms.

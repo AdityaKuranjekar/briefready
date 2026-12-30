@@ -183,6 +183,7 @@ test("Light panel after the brief in Chrome", { timeout: 120_000 }, async (suite
     const dialog = by("dialog", "Settings");
     await page.locate(dialog);
     const wordInput = by("textbox", "Extra words to treat as unclear", dialog);
+    await page.click(by("tab", "Reading", dialog));
     await page.fill(wordInput, "menu");
     await page.click(by("button", "Save", dialog));
     await until(async () => !await page.exists(dialog), "Settings dialog to close");
@@ -193,6 +194,7 @@ test("Light panel after the brief in Chrome", { timeout: 120_000 }, async (suite
     await expectText(page, by("list", "Unclear points"), "Home, menu and contact page");
     await page.click(by("button", "Settings"));
     await page.locate(dialog);
+    await page.click(by("tab", "Reading", dialog));
     assert.equal(await page.value(by("textbox", "Extra words to treat as unclear", dialog)), "menu");
     await pressEscape(page);
     await until(async () => !await page.exists(dialog), "Settings dialog to close on Esc");
@@ -305,6 +307,23 @@ test("Light panel after the brief in Chrome", { timeout: 120_000 }, async (suite
     await until(() => page.evaluate(() => document.body.textContent.includes("Make it 20 January") && document.body.textContent.includes("Finish by 20 January")), "the new date in both places");
     assert.equal(await page.evaluate(() => document.querySelector(".brief").textContent.includes("Finish by 15 January")), false);
     await auditScreen(page, 390, "what changed");
+  });
+
+  await scenario("settings hold connections and accuracy, and the tools page opens and fits a phone", async (page) => {
+    await page.viewport(390, 844);
+    await page.click(by("button", "Settings"));
+    const dialog = by("dialog", "Settings");
+    for (const [name, words] of [["Connections", "/mcp"], ["Accuracy", "32 of 63"]]) {
+      await page.click(by("tab", name, dialog));
+      await until(async () => (await page.text(dialog)).includes(words), name + " section");
+      await auditScreen(page, 390, name);
+    }
+    await pressEscape(page);
+    await page.click(by("link", "Connect"));
+    await page.locate(by("heading", "Use BriefReady where you already work"));
+    await auditScreen(page, 390, "tools");
+    await page.viewport(1440, 900);
+    await auditScreen(page, 1440, "tools wide");
   });
 
   await scenario("the dark theme keeps 4.5:1 contrast on the home page, the brief and the dialogs", async (page) => {

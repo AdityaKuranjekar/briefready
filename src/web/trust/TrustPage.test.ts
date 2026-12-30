@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { TrustPage, type TrustResult } from "./TrustPage";
+import { isMet, TrustPage, type TrustResult } from "./TrustPage";
 
 const example: TrustResult = {
   ranAt: "2026-12-30T08:00:00Z",
@@ -15,21 +15,21 @@ const example: TrustResult = {
       plain: "Every quote appears word for word in the client message.",
       wrong: 0,
       total: 20,
-      target: 0.95,
+      target: 5,
     },
     {
       name: "Missed scope items",
       plain: "Every clear piece of work in the message is listed.",
       wrong: 3,
       total: 20,
-      target: 0.9,
+      target: 10,
     },
     {
       name: "False refusals",
       plain: "Real requests are not turned away.",
       wrong: 1,
       total: 20,
-      target: 0.95,
+      target: 5,
     },
   ],
   known: [
@@ -39,6 +39,14 @@ const example: TrustResult = {
 };
 
 describe("TrustPage", () => {
+  it("reads a target as the most mistakes allowed", () => {
+    const measure = { name: "x", plain: "x", total: 63, target: 20 };
+    expect(isMet({ ...measure, wrong: 32 })).toBe(false);
+    expect(isMet({ ...measure, wrong: 12 })).toBe(true);
+    expect(isMet({ ...measure, wrong: 0, total: 0 })).toBe(false);
+    expect(isMet({ ...measure, wrong: 0, total: 190, target: 0 })).toBe(true);
+  });
+
   it("shows Not measured yet when no data is passed", () => {
     const html = renderToStaticMarkup(createElement(TrustPage));
     expect(html).toContain("Not measured yet");
