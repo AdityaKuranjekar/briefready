@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { type Checked, checkReceipt, type SignatureState } from "../../loop/ledger";
 import { Button } from "../Buttons";
+import { exampleReceipt, tampered } from "./example";
 import { Wordmark } from "../Wordmark";
 import "../home/world.css";
 import "../styles.css";
@@ -77,6 +78,12 @@ export function ReceiptPage() {
     setProblem("");
     setChecked(await checkReceipt(value, await siteKey()));
   }
+  async function show(changed: boolean) {
+    const receipt = await exampleReceipt();
+    const value = JSON.stringify(changed ? tampered(receipt) : receipt, null, 2);
+    setText(value);
+    await check(value);
+  }
   async function open(file: File | undefined) {
     if (!file) return;
     setChecked(undefined);
@@ -93,7 +100,11 @@ export function ReceiptPage() {
         <a href="#" className="txt">Back to app</a>
       </header>
       <h1>Check a receipt</h1>
-      <p>The file is checked on this device. It is not uploaded.</p>
+      <p>When a client signs off, both sides can keep a receipt. If anyone edits it later, this page shows what changed. The file is checked on this device. It is not uploaded.</p>
+      <div className="receipt-try" role="group" aria-label="Try it with an example">
+        <Button className="line" onClick={() => void show(false)}>Try an example</Button>
+        <Button className="line" onClick={() => void show(true)}>Change “4 page” to “40 page”</Button>
+      </div>
       {/* The file button inside does the same for keyboard and touch. */}
       <section aria-label="Receipt file" className="receipt-card receipt-drop"
         onDragOver={(event) => event.preventDefault()}

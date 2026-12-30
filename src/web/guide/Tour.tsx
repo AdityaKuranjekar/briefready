@@ -30,14 +30,17 @@ function find(selector: string): HTMLElement | null {
 
 const GAP = 12;
 
-/** Below the element, else above it, else along the bottom. A narrow screen uses the top or bottom edge. */
-export function placeCard(target: { top: number; bottom: number; left: number }, card: { width: number; height: number }, view: { width: number; height: number }) {
+/** Beside the element when there is room, else below it, else above it, else along the bottom. A narrow screen uses the top or bottom edge. */
+export function placeCard(target: { top: number; bottom: number; left: number; right?: number }, card: { width: number; height: number }, view: { width: number; height: number }) {
   const left = Math.max(GAP, Math.min(target.left, view.width - card.width - GAP));
   const bottom = view.height - card.height - GAP;
   if (view.width < 600) {
     // The top edge only when the element is low and the card fits above where it starts.
     const lower = target.bottom > bottom && target.top >= card.height + GAP * 2;
     return { left: GAP, top: lower ? GAP : bottom };
+  }
+  if (target.right !== undefined && target.right + GAP * 2 + card.width <= view.width) {
+    return { left: target.right + GAP * 2, top: Math.max(GAP, Math.min(target.top, bottom)) };
   }
   if (target.bottom + GAP <= bottom) return { left, top: Math.max(GAP, target.bottom + GAP) };
   if (target.top - GAP - card.height >= GAP) return { left, top: Math.min(bottom, target.top - GAP - card.height) };

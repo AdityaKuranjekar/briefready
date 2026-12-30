@@ -134,13 +134,19 @@ export function TrustPage({ result, onBack }: TrustPageProps) {
 
         <GuardDemo />
 
+        <section className="trust-card" aria-labelledby="trust-receipt">
+          <h2 id="trust-receipt">Can someone change it later?</h2>
+          <p>Not without it showing. Each sign-off gives both sides a receipt that anyone can check.</p>
+          <a href="#receipt" className="txt">Check a receipt, or try to fake one</a>
+        </section>
+
         <section className="trust-card" aria-labelledby="trust-rerun">
           <h2 id="trust-rerun">Run this check again</h2>
           <p className="quiet">
             Download the code and run this command to check the numbers yourself.
           </p>
           <pre className="trust-code">
-            <code>node bench/r3/run.mjs --mode rules</code>
+            <code>node bench/r3/run.mjs --split locked --locked</code>
           </pre>
         </section>
       </div>

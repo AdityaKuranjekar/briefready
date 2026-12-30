@@ -323,6 +323,7 @@ export function App() {
     ...(brief ? [{ id: "copy", name: "Copy the brief", run: () => void navigator.clipboard.writeText(briefText(brief)).catch(() => {}) }] : []),
     { id: "settings", name: "Settings", run: () => setSettingUp(true) },
     { id: "accuracy", name: "See how accurate it is", run: () => { location.hash = "trust"; } },
+    { id: "receipt", name: "Check a sign-off receipt", run: () => { location.hash = "receipt"; } },
   ];
   return <>
     {(!pending || pending.landing) && screen}

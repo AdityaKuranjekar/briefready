@@ -45,6 +45,7 @@ describe("tour", () => {
     const card = { width: 340, height: 200 }, view = { width: 1280, height: 800 };
     expect(placeCard({ top: 100, bottom: 200, left: 1200 }, card, view)).toEqual({ left: 928, top: 212 });
     expect(placeCard({ top: 600, bottom: 700, left: 40 }, card, view)).toEqual({ left: 40, top: 388 });
+    expect(placeCard({ top: 100, bottom: 200, left: 40, right: 600 }, card, view)).toEqual({ left: 624, top: 100 });
   });
 });
 

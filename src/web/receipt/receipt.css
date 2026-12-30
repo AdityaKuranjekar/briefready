@@ -42,3 +42,4 @@ html:has(main.receipt) { background: var(--w-cream); }
   font-size: 16px;
 }
 .receipt-drop .button { align-self: flex-start; }
+.receipt-try { display: flex; flex-wrap: wrap; gap: 12px; }
