@@ -10,34 +10,10 @@ import { pageNames, readableTitle, starts, statedPages, timingClash, withoutRepe
 import { questionTopics } from "./topics";
 import { checkSupport, clientDoesIt, overlaps, sentences } from "./support";
 import type { Brief, ExtractedPoint, Item, ItemType, Question, ReadingDetails, RejectedPoint, Span } from "./types";
+import { attachMessageVagueWords, onlyVague, uniqueSpans, vagueDetail, vagueSpans } from "./vague";
 import { deadlinePressure, isSubjectPoint, isTradeCare, relativeDeadline, requestedWork, workMentions } from "./work";
 
-const vague = ["modern", "simple", "clean", "asap", "quickly", "soon", "reasonable", "nice", "professional",
-  "minimal", "minimalist", "sleek", "stylish", "elegant", "beautiful", "fast", "urgent", "affordable", "good",
-  "basic", "user-friendly", "high quality", "as soon as possible", "within budget", "at the earliest",
-  "short", "long", "premium", "aesthetic", "classy", "jaldi", "sundar", "achha", "accha", "thoda", "kuch", "someone", "somewhere", "anywhere"];
-const filler = new Set("a an the and or it is be to of for in on with so as very really quite more just some something stuff things bit looking we i you they our my your want need needs should can could would please make build design do get done look looks keep prefer feel deliver finish style layout website web site page pages app project budget deadline price cost possible by time over relatively".split(" "));
 const missingTitles: Partial<Record<ItemType, string>> = { content: "Content", deadline: "Deadline", approval: "Approval", upkeep: "Updates after launch" };
-const vagueDetail = /\b(?:short|long|nice|good|simple|premium|clean|modern|something|some|a few|somewhere|anywhere|wherever|someone|whatever|kuch|thoda|baad mein)\b/iu;
-
-function uniqueSpans(spans: Span[]): Span[] {
-  return spans.filter((span, index) => spans.findIndex((other) => other.start === span.start && other.end === span.end) === index)
-    .sort((a, b) => a.start - b.start || a.end - b.end);
-}
-
-function vagueSpans(span: Span): Span[] {
-  return uniqueSpans(vague.flatMap((word) => locateAll(span.quote, word).map((match) => ({
-    ...match, start: span.start + match.start, end: span.start + match.end,
-  }))));
-}
-
-function onlyVague(span: Span, words: Span[]): boolean {
-  if (!words.length) return false;
-  const remainder = span.quote.split("");
-  for (const word of words) remainder.fill(" ", word.start - span.start, word.end - span.start);
-  const text = remainder.join("").normalize("NFC").toLowerCase();
-  return !/[\p{N}]/u.test(text) && (text.match(/[\p{L}\p{M}]+/gu) ?? []).every((word) => filler.has(word));
-}
 
 /** A count with its unit, a file format, or the client's own test for "done". A range ("2-3 options") is still open. */
 const measured = /(?<!\d\s*(?:-|–|to|or|se|ya)\s*)\b(?:\d+|one|two|three|four|five|six|ek|do|teen)\s+(?:\w+\s+)?(?:rounds?|revisions?|concepts?|options?|languages?|copies|months?|mahine|users?|versions?|variants?)\b|\b(?:svg|png|pdf|jpe?g|mp4|mov|psd|figma)\b|\bdone\s+means\b/iu;
@@ -686,6 +662,7 @@ function assemble(source: string, points: readonly ExtractedPoint[], details: Re
       evidence: [], vagueWords: [], openDecisions: decisionIds("upkeep"), reason: "The client request provides no evidence for this item.",
     });
   }
+  attachMessageVagueWords(source, items);
   return finalize({
     ...nothing(source), rejected,
     ...(details.work ? { work: details.work } : {}),

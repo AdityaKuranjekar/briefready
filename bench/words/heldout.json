@@ -1,0 +1,425 @@
+{
+  "provenance": "AI-made held-out set for vague-word evaluation; people have not checked it.",
+  "cases": [
+    {
+      "id": "hw-01",
+      "trade": "web",
+      "language": "en",
+      "message": "Need a 4-page website: Home, Menu, About, and Contact. Orders via WhatsApp. Launch by 15 May. Budget Rs 25,000.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-02",
+      "trade": "web",
+      "language": "en",
+      "message": "Build a single-page site for our dental clinic with an appointment booking form that emails bookings@clinic.test. Due 22 June.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-03",
+      "trade": "web",
+      "language": "hinglish",
+      "message": "Humein ek 3-page website chahiye: Home, Services, aur Contact. Photos aur text hum bhej denge. 10 July tak ready chahiye.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-04",
+      "trade": "web",
+      "language": "en",
+      "message": "We want a sleek, user-friendly website for our bakery with some nice animations and fast loading, delivered asap.",
+      "expected": { "unclear": ["sleek", "user-friendly", "nice", "fast", "asap"] }
+    },
+    {
+      "id": "hw-05",
+      "trade": "web",
+      "language": "en",
+      "message": "Make our landing page look punchy and trustworthy, nothing too cluttered, at a reasonable price.",
+      "expected": { "unclear": ["punchy", "trustworthy", "cluttered", "reasonable"] }
+    },
+    {
+      "id": "hw-06",
+      "trade": "web",
+      "language": "en",
+      "message": "Need a website with a few pages, standard e-commerce features, and smooth checkout whenever you can.",
+      "expected": { "unclear": ["a few", "standard", "smooth", "whenever you can"] }
+    },
+    {
+      "id": "hw-07",
+      "trade": "web",
+      "language": "hinglish",
+      "message": "Website thoda classy aur attractive banana hai, budget kam rakho aur jaldi deliver kar do.",
+      "expected": { "unclear": ["thoda", "classy", "attractive", "jaldi"] }
+    },
+    {
+      "id": "hw-08",
+      "trade": "web",
+      "language": "hinglish",
+      "message": "Ek simple sa portfolio site chahiye, achha look ho aur kuch pages add kar dena baad mein.",
+      "expected": { "unclear": ["simple", "achha", "kuch", "baad mein"] }
+    },
+    {
+      "id": "hw-09",
+      "trade": "web",
+      "language": "en",
+      "message": "Refresh our old site so it feels fresh and elevated, with better flow and decent SEO.",
+      "expected": { "unclear": ["fresh", "elevated", "better", "decent"] }
+    },
+    {
+      "id": "hw-10",
+      "trade": "web",
+      "language": "hinglish",
+      "message": "Site ka design badhiya aur professional hona chahiye, jyada mehenga mat rakhna.",
+      "expected": { "unclear": ["badhiya", "professional", "jyada mehenga"] }
+    },
+    {
+      "id": "hw-11",
+      "trade": "design",
+      "language": "en",
+      "message": "Design a vector logo for our spice brand in SVG and PNG formats for print packaging. Reference: paperboatdrinks.com. Due 18 May.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-12",
+      "trade": "design",
+      "language": "en",
+      "message": "Create two A4 tri-fold brochures in print-ready PDF with 3mm bleed by 30 May. We will supply all text and photos.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-13",
+      "trade": "design",
+      "language": "hinglish",
+      "message": "Hamare cafe ke liye 1 menu card aur 2 A3 posters print-ready PDF mein chahiye, 5 June tak.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-14",
+      "trade": "design",
+      "language": "en",
+      "message": "Need a bold, memorable logo with a premium vibe for our coffee brand, ready soon.",
+      "expected": { "unclear": ["bold", "memorable", "premium", "soon"] }
+    },
+    {
+      "id": "hw-15",
+      "trade": "design",
+      "language": "en",
+      "message": "Make the poster eye-catching and vibrant, something young people will love, on a tight budget.",
+      "expected": { "unclear": ["eye-catching", "vibrant", "something", "tight budget"] }
+    },
+    {
+      "id": "hw-16",
+      "trade": "design",
+      "language": "en",
+      "message": "Give our packaging a minimal, upscale feel with tasteful typography and clean colors.",
+      "expected": { "unclear": ["minimal", "upscale", "tasteful", "clean"] }
+    },
+    {
+      "id": "hw-17",
+      "trade": "design",
+      "language": "hinglish",
+      "message": "Logo ekdum hatke aur mast dikhna chahiye, thoda royal look dena.",
+      "expected": { "unclear": ["hatke", "mast", "thoda", "royal"] }
+    },
+    {
+      "id": "hw-18",
+      "trade": "design",
+      "language": "hinglish",
+      "message": "Brochure sundar aur neat bana dena, kuch colors change kar lenge agar zaroorat padi.",
+      "expected": { "unclear": ["sundar", "neat", "kuch"] }
+    },
+    {
+      "id": "hw-19",
+      "trade": "design",
+      "language": "en",
+      "message": "We want a playful yet sophisticated brand kit, nothing boring, finished quickly.",
+      "expected": { "unclear": ["playful", "sophisticated", "boring", "quickly"] }
+    },
+    {
+      "id": "hw-20",
+      "trade": "design",
+      "language": "hinglish",
+      "message": "Packaging design zabardast aur trendy hona chahiye, budget theek-thaak rakhenge.",
+      "expected": { "unclear": ["zabardast", "trendy", "theek-thaak"] }
+    },
+    {
+      "id": "hw-21",
+      "trade": "video",
+      "language": "en",
+      "message": "Edit 5 Instagram reels of 30 seconds each in 9:16 MP4 format. We will share raw footage on Drive. Deliver by 12 June.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-22",
+      "trade": "video",
+      "language": "en",
+      "message": "Produce 2 YouTube explainer videos of 3 minutes each with English subtitles in 1080p MP4 by 25 July.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-23",
+      "trade": "video",
+      "language": "hinglish",
+      "message": "4 YouTube videos edit karni hain, har video 2 minutes ki, 1080p MP4 mein. Raw clips hum bhejenge. 19 June tak.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-24",
+      "trade": "video",
+      "language": "en",
+      "message": "Cut a short, snappy promo reel with cinematic transitions and good music, urgent.",
+      "expected": { "unclear": ["short", "snappy", "cinematic", "good", "urgent"] }
+    },
+    {
+      "id": "hw-25",
+      "trade": "video",
+      "language": "en",
+      "message": "We need a few engaging videos with crisp editing and punchy captions for social media.",
+      "expected": { "unclear": ["a few", "engaging", "crisp", "punchy"] }
+    },
+    {
+      "id": "hw-26",
+      "trade": "video",
+      "language": "en",
+      "message": "Make the product film look high-end and energetic, not too long, at an affordable rate.",
+      "expected": { "unclear": ["high-end", "energetic", "long", "affordable"] }
+    },
+    {
+      "id": "hw-27",
+      "trade": "video",
+      "language": "hinglish",
+      "message": "Ek chhota sa viral reel bana do, solid background music aur smooth cuts ke saath.",
+      "expected": { "unclear": ["chhota", "viral", "solid", "smooth"] }
+    },
+    {
+      "id": "hw-28",
+      "trade": "video",
+      "language": "hinglish",
+      "message": "Kuch reels chahiye jo catchy aur lively lagein, jaldi se jaldi bhej dena.",
+      "expected": { "unclear": ["Kuch", "catchy", "lively", "jaldi se jaldi"] }
+    },
+    {
+      "id": "hw-29",
+      "trade": "video",
+      "language": "en",
+      "message": "Edit our event footage into a polished highlight reel with nice pacing and dramatic feel.",
+      "expected": { "unclear": ["polished", "nice", "dramatic"] }
+    },
+    {
+      "id": "hw-30",
+      "trade": "video",
+      "language": "hinglish",
+      "message": "Product video shaandar aur crisp banani hai, zyada lambi mat rakhna.",
+      "expected": { "unclear": ["shaandar", "crisp", "lambi"] }
+    },
+    {
+      "id": "hw-31",
+      "trade": "writing",
+      "language": "en",
+      "message": "Write 6 blog posts of 800 words each on home solar panels in English. Deliver in Google Docs by 14 June.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-32",
+      "trade": "writing",
+      "language": "en",
+      "message": "Draft website copy for 4 pages (Home, About, Pricing, FAQ), 300 words per page, by 28 May. Dr. Mehta will review.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-33",
+      "trade": "writing",
+      "language": "hinglish",
+      "message": "Humein 5 product descriptions chahiye, har ek 150 words ka, English mein. 9 June tak bhej dena.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-34",
+      "trade": "writing",
+      "language": "en",
+      "message": "Write compelling, SEO-friendly articles in a warm tone that sound natural and convert well.",
+      "expected": { "unclear": ["compelling", "SEO-friendly", "warm", "natural"] }
+    },
+    {
+      "id": "hw-35",
+      "trade": "writing",
+      "language": "en",
+      "message": "Need short, crisp copy for our landing page with strong headlines and clear messaging.",
+      "expected": { "unclear": ["short", "crisp", "strong"] }
+    },
+    {
+      "id": "hw-36",
+      "trade": "writing",
+      "language": "en",
+      "message": "Draft several case studies that feel authentic and persuasive, nothing overly salesy.",
+      "expected": { "unclear": ["several", "authentic", "persuasive", "salesy"] }
+    },
+    {
+      "id": "hw-37",
+      "trade": "writing",
+      "language": "hinglish",
+      "message": "Kuch blogs likhne hain jo padhne mein aasan aur interesting hon, thoda friendly tone rakhna.",
+      "expected": { "unclear": ["Kuch", "aasan", "interesting", "thoda", "friendly"] }
+    },
+    {
+      "id": "hw-38",
+      "trade": "writing",
+      "language": "hinglish",
+      "message": "Website ka content dumdaar aur simple hona chahiye, lamba mat likhna.",
+      "expected": { "unclear": ["dumdaar", "simple", "lamba"] }
+    },
+    {
+      "id": "hw-39",
+      "trade": "writing",
+      "language": "en",
+      "message": "Rewrite our brochure text to be sharper, more engaging, and easy to skim, at the earliest.",
+      "expected": { "unclear": ["sharper", "engaging", "at the earliest"] }
+    },
+    {
+      "id": "hw-40",
+      "trade": "writing",
+      "language": "hinglish",
+      "message": "Email newsletter ke liye accha aur catchy copy chahiye, budget ke andar.",
+      "expected": { "unclear": ["accha", "catchy", "budget ke andar"] }
+    },
+    {
+      "id": "hw-41",
+      "trade": "app",
+      "language": "en",
+      "message": "Build an Android app with email login, a task checklist, and offline CSV export. Due 30 August. Budget Rs 80,000.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-42",
+      "trade": "app",
+      "language": "en",
+      "message": "Create an iOS and Android app for gym members to book 60-minute slots and pay via Razorpay. Launch 15 September.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-43",
+      "trade": "app",
+      "language": "hinglish",
+      "message": "Sirf Android ke liye ek delivery tracker app chahiye jismein OTP login aur order status list ho. 20 August tak.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-44",
+      "trade": "app",
+      "language": "en",
+      "message": "Need an intuitive, scalable mobile app with seamless onboarding and robust security.",
+      "expected": { "unclear": ["intuitive", "scalable", "seamless", "robust"] }
+    },
+    {
+      "id": "hw-45",
+      "trade": "app",
+      "language": "en",
+      "message": "Build a lightweight, responsive app with basic analytics and smooth performance, as soon as possible.",
+      "expected": { "unclear": ["lightweight", "responsive", "basic", "smooth", "as soon as possible"] }
+    },
+    {
+      "id": "hw-46",
+      "trade": "app",
+      "language": "en",
+      "message": "We want an app like Swiggy with smart recommendations, fast search, and a neat dashboard.",
+      "expected": { "unclear": ["smart", "fast", "neat"] }
+    },
+    {
+      "id": "hw-47",
+      "trade": "app",
+      "language": "hinglish",
+      "message": "Ek tez aur reliable app chahiye jiska UI ekdum clean aur modern ho.",
+      "expected": { "unclear": ["tez", "reliable", "clean", "modern"] }
+    },
+    {
+      "id": "hw-48",
+      "trade": "app",
+      "language": "hinglish",
+      "message": "App chalane mein easy aur smooth hona chahiye, baaki features baad mein decide kar lenge.",
+      "expected": { "unclear": ["easy", "smooth", "baad mein"] }
+    },
+    {
+      "id": "hw-49",
+      "trade": "app",
+      "language": "en",
+      "message": "Make a solid MVP app with good UX and flexible architecture within budget.",
+      "expected": { "unclear": ["solid", "good", "flexible", "within budget"] }
+    },
+    {
+      "id": "hw-50",
+      "trade": "app",
+      "language": "hinglish",
+      "message": "Humein ek decent sa booking app chahiye, turant kaam shuru karna hai.",
+      "expected": { "unclear": ["decent", "turant"] }
+    },
+    {
+      "id": "hw-51",
+      "trade": "photo",
+      "language": "en",
+      "message": "Shoot 20 ceramic mugs on a white background at our Pune studio for Amazon listings. Deliver edited JPEG files by 11 June.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-52",
+      "trade": "photo",
+      "language": "en",
+      "message": "Take 15 headshots of our team at our Indiranagar office for LinkedIn profiles. Final PNG and JPEG files by 24 May.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-53",
+      "trade": "photo",
+      "language": "hinglish",
+      "message": "Hamari dukan par 12 sarees ki photos kheenchwani hain catalogue ke liye, JPEG format mein 18 June tak.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-54",
+      "trade": "photo",
+      "language": "en",
+      "message": "Also need 8 product photos of glass bottles in natural daylight at our workshop for our online shop by 29 May.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-55",
+      "trade": "photo",
+      "language": "hinglish",
+      "message": "Studio mein 10 dishes ka food shoot chahiye Zomato menu ke liye, 3 June tak final photos de dena.",
+      "expected": { "unclear": [] }
+    },
+    {
+      "id": "hw-56",
+      "trade": "photo",
+      "language": "en",
+      "message": "Need aesthetic, studio-quality product photos with soft lighting and a luxury feel.",
+      "expected": { "unclear": ["aesthetic", "studio-quality", "soft", "luxury"] }
+    },
+    {
+      "id": "hw-57",
+      "trade": "photo",
+      "language": "en",
+      "message": "Take some candid, natural-looking portraits with bright colors and high quality retouching.",
+      "expected": { "unclear": ["some", "candid", "natural-looking", "bright", "high quality"] }
+    },
+    {
+      "id": "hw-58",
+      "trade": "photo",
+      "language": "hinglish",
+      "message": "Hamare jewellery ka shoot ekdum classy aur crisp hona chahiye, photos sundar aani chahiye.",
+      "expected": { "unclear": ["classy", "crisp", "sundar"] }
+    },
+    {
+      "id": "hw-59",
+      "trade": "photo",
+      "language": "hinglish",
+      "message": "Kuch achhi product tasveerein chahiye, thoda stylish background rakhna aur jaldi dena.",
+      "expected": { "unclear": ["Kuch", "achhi", "thoda", "stylish", "jaldi"] }
+    },
+    {
+      "id": "hw-60",
+      "trade": "photo",
+      "language": "en",
+      "message": "Shoot a few lifestyle pictures with a cozy vibe and vibrant tones, reasonable rate please.",
+      "expected": { "unclear": ["a few", "cozy", "vibrant", "reasonable"] }
+    }
+  ]
+}
