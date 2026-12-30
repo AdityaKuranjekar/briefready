@@ -197,8 +197,11 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     await submit(page);
     await onQuestion(page, 1);
     const first = await heading(page);
+    const jobs = () => page.evaluate(() => Number(document.querySelector(".ask .h-count b")?.textContent));
+    const before = await jobs();
     await page.click(by("button", "An order form"));
     await onQuestion(page, 2);
+    assert.ok(await jobs() < before);
     await page.send("Page.reload");
     await onQuestion(page, 2);
     await page.click(by("button", "Back"));

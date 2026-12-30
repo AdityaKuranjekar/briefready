@@ -14,8 +14,9 @@ const post = (body: unknown, headers: Record<string, string> = {}) => new Reques
   body: typeof body === "string" ? body : JSON.stringify(body),
 });
 
+type Found = { quotes: string[] };
 type Reply = {
-  result: { protocolVersion: string; tools: { name: string; inputSchema: { type: string } }[]; content: { text: string }[]; structuredContent: Record<string, unknown>; isError?: boolean };
+  result: { protocolVersion: string; tools: { name: string; inputSchema: { type: string } }[]; content: { text: string }[]; structuredContent: { confirmed: Found[]; unclear: Found[]; missing: Found[]; questions: unknown[]; private: Record<string, number> }; isError?: boolean };
   error: { code: number; message: string };
 };
 
@@ -97,10 +98,10 @@ describe("tools", () => {
     const found = result.structuredContent;
     expect(found.private).toEqual({ PHONE: 1 });
     expect(found.questions.length).toBeGreaterThan(0);
-    const quotes = [...found.confirmed, ...found.unclear, ...found.missing].flatMap((item: { quotes: string[] }) => item.quotes);
+    const quotes = [...found.confirmed, ...found.unclear, ...found.missing].flatMap((item) => item.quotes);
     expect(quotes.length).toBeGreaterThan(0);
     for (const quote of quotes) expect(MESSAGE).toContain(quote);
-    expect(JSON.parse(result.content[0].text)).toEqual(found);
+    expect(JSON.parse(result.content[0]!.text)).toEqual(found);
   });
   it("masks a number split by a hidden character", () => {
     expect(JSON.stringify(checkText("Call 98765\u200b43210 about the logo"))).not.toContain("43210");
