@@ -5,12 +5,18 @@ Run commands from the repository with Node.js 22, Chrome and the locked npm pack
 ## Deploy
 
 1. `npm ci`, `npm run typecheck`, `npm test`, `npm run e2e` (also builds `dist/`).
-2. `node ops/drills.mjs`, `node ops/load.mjs`, `node ops/secret-scan.mjs`, `npm audit`.
+2. `npm run lint`, `npm run format:check`, `npm run test:ops`, `npm run budget`, `npm run licences`, `node ops/drills.mjs`, `node ops/load.mjs`, `node ops/secret-scan.mjs`, `npm audit`.
 3. `npx wrangler login`, check the account with `npx wrangler whoami`, then `npx wrangler deploy`. The bindings list must show `API_LIMIT`. If the account refuses the rate limit binding, delete `ratelimits` from `wrangler.jsonc` and deploy again; the other limits still apply.
 4. Note the version ID.
 5. First time: add the key (see Rotate the key) and set a Google budget alert.
 
+## Staging
+
+Not set up yet. It needs a `staging` block in `wrangler.jsonc`, a GitHub environment named `staging` with the secret `CLOUDFLARE_API_TOKEN` and the variable `STAGING_URL`, and the staging Worker's own `GEMINI_API_KEY` if it should use AI. Then run the CI workflow by hand (Actions, CI, Run workflow). It deploys only if every check passes, then runs the smoke check.
+
 ## Check
+
+First run `node ops/smoke.mjs SITE`. It only reads: headers, health, 404s and first load weight. It costs nothing and counts against the 60 a minute limit. Then:
 
 1. `curl SITE/api/health` returns 200 and `{"ok":true,"ai":true}`. `ai:false` means no key, the off switch, a used-up budget, hourly or daily share, or a counter that cannot be reached. The answer can be 10 seconds old. Health does not test the key or Google.
 2. `curl -I SITE` shows `content-security-policy` and `x-frame-options`.
@@ -78,6 +84,14 @@ Watch request counts and outcomes. Record the UTC times and counts. Keep client 
 Limits: 60 API requests a minute for one network at each Cloudflare location (`wrangler.jsonc`); 10 reads a minute, 50 an hour and 100 a day for one network (`VISITOR_MINUTE_CAP`, `VISITOR_HOURLY_CAP`, `VISITOR_DAILY_CAP`); 100 reads an hour for everyone (`SHARED_HOURLY_CAP`); 500 a day (code). Raise the four variables only for a benchmark run, then delete them.
 
 An AI-off switch does not stop requests reaching the Worker.
+
+## Nightly run
+
+At 02:00 IST: unseen messages with rules only, drills, load simulation, audit and licences. No key. GitHub mails a failure to whoever last changed the schedule. It does not watch the live site.
+
+## AWS
+
+Not deployed. See [infra/aws](../infra/aws/README.md).
 
 ## Practise
 

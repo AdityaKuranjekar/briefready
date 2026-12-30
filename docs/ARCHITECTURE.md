@@ -2,6 +2,29 @@
 
 BriefReady helps freelancers and small teams turn one client message into a scope they can discuss. The user decides what to include and sends the reply themselves.
 
+## The design at a glance
+
+This is what runs today. The client loop (ask, remind, sign off) is being built and is not in this picture: its shared types are in [types.ts](../src/loop/types.ts).
+
+```mermaid
+flowchart LR
+  subgraph device[User's device]
+    M[Mask private details] --> P[Page code: check quotes, decide, write]
+    S[(Draft in local storage)] --- P
+  end
+  subgraph cf[Cloudflare]
+    A[Static files]
+    L[Rate limit 60 a minute] --> W[Worker: check input, mask check, rules]
+    W --> C[(Durable Object counters)]
+  end
+  G[Google Gemini]
+  A --> device
+  P -- masked text --> L
+  W -- masked text --> G
+  G -- proposed points --> W
+  W -- points --> P
+```
+
 ## Containers
 
 | Container | Job |
@@ -18,6 +41,18 @@ BriefReady helps freelancers and small teams turn one client message into a scop
 3. A message the code finds is not a client request is answered with no AI call. With `AI_OFF` set, the Worker answers with rules. Otherwise it takes a slot from the visitor's minute and daily counters, then the shared hourly and daily counters. If a shared share is full or the budget refuses before any AI call, the slots go back, except the minute. Before each Gemini call it holds that call's worst likely price against the daily budget, and corrects it from the token counts afterwards. If the money counter cannot be reached, no call is made. One read makes at most three calls: the first, one retry after 429 or 503, and one after unreadable JSON. See [handle.ts](../src/server/handle.ts), [spend.ts](../src/server/spend.ts), [counter.ts](../src/server/counter.ts) and [model.ts](../src/extract/model.ts).
 4. The browser treats the response as untrusted. It checks the shape, restores masked values in point text, grounds titles in quote words, locates evidence in the original message, and uses decision rules to determine what moves into the reply. The rules also run on the original text when server extraction fails. See [run.ts](../src/extract/run.ts), [buildBrief.ts](../src/engine/buildBrief.ts), and [quote.ts](../src/engine/quote.ts).
 5. React renders the result. Edits and answers update the brief in the browser. Copy sends the selected output to the device clipboard. See [App.tsx](../src/web/App.tsx) and [reply.ts](../src/reply.ts).
+
+### Who is trusted
+
+| Boundary | Trusted with | Not trusted to | Guard |
+|---|---|---|---|
+| Client message into the page | Nothing: it is data | Give instructions | Quote checks and decision rules in code |
+| Page to Worker | Masked text | Be honest: any script can call the API | Origin check, size caps, second mask check, rate limits, budget |
+| Worker to Gemini | Masked text and the prompt | Decide anything | Answer is parsed and every quote checked again |
+| Worker to counters | Hashed network name and counts | Hold message text | Only the Worker can reach the binding |
+| Repository to Cloudflare | A deploy token in the `staging` environment | Deploy on a push | Deploys are started by a person |
+
+Masking finds known patterns. It can miss a detail, so masked text is still treated as private.
 
 ## Stored data
 
@@ -37,11 +72,19 @@ BriefReady helps freelancers and small teams turn one client message into a scop
 | Upstream or response failure | The Worker maps errors to safe JSON responses. The browser uses local rules on request or response failure. It also uses rules when Gemini yields no points and the rules find some. |
 | Slow upstream | The Worker allows 18 seconds in total, retry included, then answers with rules. The person can skip to a local reading; after 12 seconds the browser switches to it by itself. |
 | Storage unreadable or draft invalid | The browser starts a blank draft. When storage writes fail, the current draft remains usable during the visit. |
+| Counter storage down | No AI call is made, so money cannot run away. People get rules. |
+| One network floods the API | Refused at 60 a minute before the body is read. |
+| A bad release | Roll back to the earlier version. See [RUNBOOK.md](RUNBOOK.md). |
+| Cloudflare down | The site does not load. A page already open still reads with rules. There is no second host running. |
 | Browser already loaded and network drops | The next Read uses local rules. An uncached result illustration can fail to load, and a fresh visit still needs the site assets. |
 
 ## Operations
 
-The Worker writes one log line for each request, with no message text. CI runs typecheck and unit tests, the build with browser tests, a dependency audit, a secret scan, and the failure drills with a load simulation, as separate jobs. See [RUNBOOK.md](RUNBOOK.md) and [SECURITY.md](SECURITY.md).
+The Worker writes one log line for each request, with no message text. CI runs typecheck and unit tests, lint and format checks, the build with browser tests and a size budget, a licence and dependency check, a secret scan, and the failure drills with a load simulation. A nightly run repeats the drills and audit and scores the unseen messages with rules only. Staging is deployed by hand. See [RUNBOOK.md](RUNBOOK.md) and [SECURITY.md](SECURITY.md).
+
+## Second host: AWS, not deployed
+
+[infra/aws](../infra/aws/README.md) holds a Node adapter, a container and Terraform for CloudFront, Lambda, DynamoDB and SES. It has run on one computer only. It does not include the client loop.
 
 ## Scaling
 

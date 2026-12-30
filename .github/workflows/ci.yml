@@ -3,13 +3,16 @@ name: CI
 on:
   push:
   pull_request:
+  # Run by hand to deploy to staging, after every check below has passed.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A deploy by hand is never cut off halfway.
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   unit:
@@ -17,48 +20,67 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: npm
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm run test:ops
+
+  lint:
+    name: Lint and format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
 
   browser:
     name: Build and browser tests
     runs-on: windows-2025
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: npm
       - run: npm ci
       # Builds the site, then drives it in the runner's Chrome.
       - run: npm run e2e
+      - run: npm run budget
       # Bundles the Worker and checks wrangler.jsonc. Uploads nothing.
       - run: npx wrangler deploy --dry-run
         env:
           WRANGLER_SEND_METRICS: 'false'
 
   audit:
-    name: Dependency audit
+    name: Dependency and licence check
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
+      - run: node ops/licences.mjs
       - run: npm audit --package-lock-only --audit-level=high
 
   secrets:
@@ -66,11 +88,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
       - run: node ops/secret-scan.mjs
@@ -80,12 +102,43 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
       # No install: these use only Node and the source, with a fake AI provider.
       - run: node ops/drills.mjs
       - run: node ops/load.mjs
+
+  staging:
+    name: Deploy to staging (by hand)
+    if: github.event_name == 'workflow_dispatch'
+    needs: [unit, lint, browser, audit, secrets, drills]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Holds the secret CLOUDFLARE_API_TOKEN and the variable STAGING_URL. Add reviewers to it in the repository settings.
+    environment: staging
+    concurrency:
+      group: staging
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+      # Without its own block, a deploy could land on the live Worker's settings.
+      - name: A staging block must exist
+        run: grep -q '"staging"' wrangler.jsonc
+      - run: npm ci
+      - run: npm run build
+      - run: npx wrangler deploy --env next
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+      - run: node ops/smoke.mjs "$STAGING_URL"
+        env:
+          STAGING_URL: ${{ vars.STAGING_URL }}

@@ -47,6 +47,30 @@ Estimates. Assumed: a 1,000 character message, 300 output tokens, no retries, ab
 - At 100,000 reads a day the average is about 1.2 a second, far under one counter object's limit. Bursts were not tested on Cloudflare.
 - The Cloudflare figure uses [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/): 5 USD base, plus extra requests.
 
+## What breaks first, in order
+
+| Order | Breaks | Sign | Next step |
+|---|---|---|---|
+| 1 | The hourly and daily caps (our setting) | `shared-hourly-limit`, `shared-daily-limit` | Paid Gemini tier, then raise caps and budget |
+| 2 | Free Worker requests or counter writes ([limit](https://developers.cloudflare.com/workers/platform/limits/)) | 429 or error 1027 | Workers Paid |
+| 3 | 10 ms CPU on the free plan ([limit](https://developers.cloudflare.com/workers/platform/limits/)): rules on 6,000 characters took 35.3 ms here (measured 30 Dec) | CPU exceeded errors | Workers Paid or a faster rules path |
+| 4 | Gemini requests per minute or monthly cap | `rate-limited` | Higher tier |
+| 5 | One shared counter object ([soft limit](https://developers.cloudflare.com/durable-objects/platform/limits/)) | Counter errors in a burst | Split the shared counters |
+
+First load is 293,403 gzip bytes (measured 30 Dec, `npm run budget`). The budget is 340,000.
+
+## Ideas from a larger design, and when we would add them
+
+The reference design we studied has a queue, workflows, an outbox, a dead-letter queue and tracing. One request here is one short call with nothing to lose, so none of them is in yet.
+
+| Idea | Add it when | Why not now |
+|---|---|---|
+| Event queue | Work must go on after the person leaves, or a burst outruns Gemini | A queue only delays an answer the person is waiting for. Rules answer at once. |
+| Workflows | A step must wait days and survive restarts, with more than one timer per project | The client loop's steps are a fixed table. One stored state per project should be enough. |
+| Outbox | A state change and an email must never disagree | No email is sent by the service today. Add it with the first automatic send. |
+| Dead-letter queue | We have a queue, and one message in it fails again and again | There is no queue. |
+| Tracing | One request crosses three or more services, or a slow read cannot be explained from its log line | Each request writes one line with outcome, time and tries. |
+
 ## Before raising any cap
 
 1. Measure real output tokens and response time with the paid key.
