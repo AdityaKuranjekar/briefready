@@ -27,14 +27,9 @@ function briefRows(trade: Trade): Row[] {
   }).sort((a, b) => (a.phrase < 0 ? 9 : a.phrase) - (b.phrase < 0 ? 9 : b.phrase)).slice(0, 5);
 }
 
-/** What each open phrase could mean. */
-const readingRows = (trade: Trade): Row[] => trades[trade].words.map(({ text, readings }, phrase) =>
-  ({ id: text, tag: "“" + text + "”", label: "c" + phrase, title: "", note: readings.map((one, i) => i ? (i === 2 ? "or " : "") + one.charAt(0).toLowerCase() + one.slice(1) : one).join(", "), phrase }));
-
 /** Right of the paste box: the example message on top, and what it turns into below, joined by a line from each phrase. */
 export function Side({ trade }: { trade: Trade }) {
-  const readings = useMemo(() => new URLSearchParams(location.search).get("hero") === "2", []);
-  const rows = useMemo(() => (readings ? readingRows : briefRows)(trade), [readings, trade]);
+  const rows = useMemo(() => briefRows(trade), [trade]);
   const joined = useMemo(() => rows.flatMap(({ phrase }) => phrase >= 0 ? [phrase] : []), [rows]);
   const root = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
@@ -96,13 +91,13 @@ export function Side({ trade }: { trade: Trade }) {
     <svg className="h-joins" aria-hidden="true" key={trade}>{lines.map(({ phrase, d }) =>
       <path key={phrase} d={d} pathLength={1} className={"c" + phrase} data-hot={hot === phrase || undefined} />)}</svg>
     <div className="h-sheet-one" ref={sheet} key={trade + "sheet"}>
-      <p className="h-sheet-title">{readings ? side.readings : side.brief}</p>
-      <p className="h-sheet-note">{readings ? side.readingsNote : side.briefNote}</p>
+      <p className="h-sheet-title">{side.brief}</p>
+      <p className="h-sheet-note">{side.briefNote}</p>
       <ul>{rows.map((row, i) => <li key={row.id} data-join={row.phrase >= 0 ? row.phrase : undefined} data-hot={(row.phrase >= 0 && row.phrase === hot) || undefined}
         className={row.phrase >= 0 ? "c" + row.phrase : ""} style={{ animationDelay: 160 + i * 90 + "ms" }}
         onPointerEnter={() => { if (row.phrase >= 0) { held.current = true; setHot(row.phrase); } }}>
         <span className="h-tag" data-label={row.label}>{row.tag}</span>
-        <span className="h-line">{row.title && <b>{row.title}</b>}{row.note && <small>{row.note}</small>}</span>
+        <span className="h-line"><b>{row.title}</b>{row.note && <small>{row.note}</small>}</span>
       </li>)}</ul>
     </div>
   </div>;
