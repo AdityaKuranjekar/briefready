@@ -1,10 +1,11 @@
+import { Wordmark } from "./Wordmark";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, KeyboardEvent } from "react";
 import { choicesFor, titleFor } from "../assist/choices";
 import type { Brief, Question } from "../engine/types";
 import { displayLabel, rowTitle } from "../reply";
 import { Button } from "./Buttons";
-import { ask as copy, hero, know, point, result } from "./copy";
+import { ask as copy, know, point, result } from "./copy";
 import { ease } from "./home/autopilot";
 import { COLOURS } from "./home/drawJobs";
 import { still } from "./home/motion";
@@ -223,7 +224,7 @@ export function Ask({ state, brief, asks, at, dispatch, onStep, onNew }: {
 
   return <main className="ask night" onKeyDown={arrows}>
     <header className="ask-bar">
-      <span className="wordmark">{hero.brand}</span>
+      <Wordmark />
       <Button className="see-brief" onClick={() => onStep(undefined, true)}>{copy.skip}</Button>
     </header>
     <div className="ask-words">

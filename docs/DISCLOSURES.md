@@ -9,6 +9,7 @@
 | ChatGPT | AI tool | Suggestions for wording on the site and in the PDF |
 | Google Gemini 3.5 Flash-Lite | AI service | The product's first AI provider |
 | Adaption AI | AI service | Second AI provider. Calls from our Cloudflare server currently get HTTP 403 |
+| Newsreader typeface (SIL Open Font License) | Font | Five letters, for "Ready" in the name. Licence in `src/web/font/OFL.txt` |
 | Microsoft Clarity | Analytics service | Home page only, after consent |
 | Resend | Email service | Email, only when a key is set |
 | Cloudflare | Hosting | Workers, Durable Objects and static files |

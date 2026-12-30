@@ -3,9 +3,9 @@ import { follow, restStop } from "./autopilot";
 import { SNAPS } from "./timeline";
 
 describe("autopilot", () => {
-  it("goes on once a quarter is passed, in either direction, and otherwise goes back", () => {
-    expect([restStop(.2, 1, SNAPS)!.stop, restStop(.3, 1, SNAPS)!.stop]).toEqual([0, 1]);
-    expect([restStop(.8, -1, SNAPS)!.stop, restStop(.7, -1, SNAPS)!.stop]).toEqual([1, 0]);
+  it("goes on after one small scroll, in either direction, and settles back after a slip", () => {
+    expect([restStop(.03, 1, SNAPS)!.stop, restStop(.12, 1, SNAPS)!.stop]).toEqual([0, 1]);
+    expect([restStop(.97, -1, SNAPS)!.stop, restStop(.88, -1, SNAPS)!.stop]).toEqual([1, 0]);
   });
 
   it("leaves a finished screen alone, and takes 750 to 1000 ms", () => {

@@ -1,3 +1,4 @@
+import { Wordmark } from "./Wordmark";
 import { Fragment, Suspense, useState } from "react";
 import type { Brief, Item } from "../engine/types";
 import { contradictions } from "../assist/index";
@@ -9,7 +10,7 @@ import { Lines } from "./Lines";
 import { later, Safe } from "./later";
 import { groupOf, marksFor, phraseFor, toneOf, type Group, type Mark } from "./marks";
 import { composedReply, replyChoices, replyNeedsReview, type Action, type State } from "./state";
-import { changes as changesCopy, hero, point, result as copy } from "./copy";
+import { changes as changesCopy, point, result as copy } from "./copy";
 import "./home/world.css";
 import "./night.css";
 
@@ -47,7 +48,7 @@ function Source({ brief, marks, tones, active, hot, quoted, onHot, onSelect, ful
 function Refusal({ brief, onBack }: { brief: Brief; onBack: () => void }) {
   const text = copy.refusal[brief.reading!.kind as keyof typeof copy.refusal];
   return <main className="refusal">
-    <header className="result-top"><span className="wordmark">{hero.brand}</span></header>
+    <header className="result-top"><Wordmark /></header>
     <div>
       <h1 id="work-title" tabIndex={-1}>{text.title}</h1>
       <p>{text.help}</p>
@@ -138,7 +139,7 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
   return <main className={"result" + (arriving ? " arriving" : "")}>
     <Lines ids={composed.questions.map(({ id }) => id)} tones={tones} hot={hot} hidden={Boolean(arriving)} />
     <header className="result-top">
-      <span className="wordmark">{hero.brand}</span>
+      <Wordmark />
       <div>
         {onAnswers && <Button className="txt" onClick={onAnswers}>{copy.changeAnswers}</Button>}
         {(state.previousDraft || draft.before || draft.edits.length > 0) && <Button id="undo" className="txt" onClick={() => {

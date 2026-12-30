@@ -1,3 +1,4 @@
+import { Wordmark } from "../Wordmark";
 import { GuardDemo } from "./GuardDemo";
 import "./trust.css";
 
@@ -56,7 +57,7 @@ export function TrustPage({ result, onBack }: TrustPageProps) {
     <main className="trust">
       <div className="trust-inner">
         <header className="trust-top">
-          <span className="wordmark">BriefReady</span>
+          <Wordmark />
           {onBack ? (
             <button type="button" className="button txt" onClick={onBack}>
               Back to app

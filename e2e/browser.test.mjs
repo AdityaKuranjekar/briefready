@@ -339,6 +339,27 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     assert.deepEqual(jumps, [], moves.map((move) => move.toFixed(3)).join(" "));
   }, { motion: true });
 
+  await scenario("one small scroll carries on to the next screen without a pause, both ways", async (page) => {
+    await page.viewport(1440, 900);
+    for (const [deltaY, end] of [[100, "1.0000"], [100, "2.0000"], [-100, "1.0000"]]) {
+      await page.evaluate(() => {
+        window.drawn = [];
+        const from = performance.now();
+        const read = (now) => { window.drawn.push([now, Number(document.querySelector(".h-stage").dataset.at)]); if (now - from < 2200) requestAnimationFrame(read); };
+        requestAnimationFrame(read);
+      });
+      await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 600, y: 300, deltaX: 0, deltaY });
+      await until(() => page.evaluate((stop) => document.querySelector(".h-stage").dataset.at === stop, end), "screen " + end);
+      const slowest = await page.evaluate(() => {
+        const first = window.drawn[0][1], last = window.drawn.at(-1)[1], part = ([, at]) => (at - first) / (last - first);
+        // Speed over about 80 ms, in screens a second, between leaving and arriving.
+        return Math.min(...window.drawn.slice(5).flatMap((point, i) => part(window.drawn[i]) > .05 && part(point) < .9
+          ? [Math.abs(point[1] - window.drawn[i][1]) / (point[0] - window.drawn[i][0]) * 1000] : []));
+      });
+      assert.ok(slowest > .3, `it slowed to ${slowest.toFixed(2)} screens a second on the way to ${end}`);
+    }
+  }, { motion: true });
+
   await scenario("nothing moves while the visitor is on the box or its button", async (page) => {
     await page.viewport(1440, 900);
     const moved = await page.evaluate(async () => {

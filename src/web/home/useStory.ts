@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef } from "react";
 import type { RefObject } from "react";
-import { ease, follow, restStop } from "./autopilot";
+import { carry, ease, follow, restStop } from "./autopilot";
 import { still } from "./motion";
 import { LAST, SNAPS } from "./timeline";
 
@@ -29,12 +29,12 @@ export function usePaint(paint: Paint) {
 export function useClock(track: RefObject<HTMLDivElement | null>, stage: RefObject<HTMLDivElement | null>): Story {
   const story = useRef<Story | null>(null);
   const run = useRef(() => {});
-  const glide = useRef((_at: number, _time?: number, _wait?: number) => {});
+  const glide = useRef((_at: number, _time?: number, _wait?: number, _pace?: (u: number) => number) => {});
   story.current ??= { painters: new Set(), wake: () => run.current(), goTo: (...to) => glide.current(...to) };
 
   useEffect(() => {
     let frame = 0, last = 0, shown: number | null = null, speed = 0;
-    let gliding = 0, waiting = 0, idle = 0, finger = false, seen = scrollY, direction = 1;
+    let gliding = 0, waiting = 0, idle = 0, finger = false, wheeled = false, seen = scrollY, direction = 1;
     const top = () => track.current!.getBoundingClientRect().top + scrollY;
     const unit = () => stage.current!.offsetHeight;
     const position = () => (scrollY - top()) / unit();
@@ -69,7 +69,7 @@ export function useClock(track: RefObject<HTMLDivElement | null>, stage: RefObje
       clearTimeout(idle);
       gliding = 0;
     }
-    glide.current = (at, time = 650, wait = 0) => {
+    glide.current = (at, time = 650, wait = 0, pace = ease) => {
       cancel();
       if (still()) return jump(top() + at * unit());
       waiting = window.setTimeout(() => {
@@ -78,7 +78,7 @@ export function useClock(track: RefObject<HTMLDivElement | null>, stage: RefObje
         const step = (now: number) => {
           start ||= now;
           const u = (now - start) / time;
-          jump(from + (to - from) * ease(u));
+          jump(from + (to - from) * pace(u));
           gliding = u < 1 ? requestAnimationFrame(step) : 0;
         };
         gliding = requestAnimationFrame(step);
@@ -86,14 +86,15 @@ export function useClock(track: RefObject<HTMLDivElement | null>, stage: RefObje
     };
     function settle() {
       // Never while they are in a message box or on one of its buttons: nothing moves as they type or send.
-      if (finger || still() || document.activeElement?.closest("form")) return;
+      // A turn of the wheel after that says they have moved on.
+      if (finger || still() || (!wheeled && document.activeElement?.closest("form"))) return;
       const rest = restStop(position(), direction, SNAPS);
-      if (rest) glide.current(rest.stop, rest.time);
+      if (rest) glide.current(rest.stop, rest.time, 0, carry);
     }
     const arm = () => {
       clearTimeout(idle);
-      // Long enough that it never pulls against a hand still on the wheel.
-      idle = window.setTimeout(settle, 260);
+      // The browser's own scroll has just ended. The drawing still trails it, so carrying on now shows no pause.
+      idle = window.setTimeout(settle, 60);
     };
     const scrolled = () => {
       run.current();
@@ -102,12 +103,13 @@ export function useClock(track: RefObject<HTMLDivElement | null>, stage: RefObje
       // A late event from the glide itself must not restart one the visitor just stopped.
       if (!gliding && scrollY !== placed) arm();
     };
-    const press = () => { cancel(); };
+    const press = () => { cancel(); wheeled = false; };
+    const turn = () => { cancel(); wheeled = true; };
     const touch = () => { cancel(); finger = true; };
     const lift = () => { finger = false; arm(); };
 
     run.current();
-    const listeners = [["scroll", scrolled], ["resize", run.current], ["wheel", press], ["keydown", press], ["pointerdown", press],
+    const listeners = [["scroll", scrolled], ["resize", run.current], ["wheel", turn], ["focusin", press], ["keydown", press], ["pointerdown", press],
       ["touchstart", touch], ["touchend", lift], ["touchcancel", lift]] as const;
     for (const [type, call] of listeners) addEventListener(type, call, { passive: true });
     void document.fonts.ready.then(() => run.current());

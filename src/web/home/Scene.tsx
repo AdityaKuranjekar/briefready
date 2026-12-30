@@ -1,3 +1,4 @@
+import { Wordmark } from "../Wordmark";
 import { useRef } from "react";
 import type { ReactNode } from "react";
 import { hero } from "../copy";
@@ -40,7 +41,7 @@ export function Scene({ index, stop, name, label, centre, links, children }: {
       if (event.target.matches(":focus-visible")) goTo(part ? Number(part.dataset.stop) : stop);
     }}>
     <header className="h-bar" aria-hidden={extra}>
-      <span className="wordmark">{hero.brand}</span>
+      <Wordmark />
       {/* The first screen is the paste box itself, so it needs no way to it. */}
       {extra && <button type="button" className="h-link" tabIndex={-1} onClick={paste}>{hero.paste}</button>}
       {links}

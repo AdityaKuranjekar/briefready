@@ -1,3 +1,4 @@
+import { Wordmark } from "../Wordmark";
 import { useRef } from "react";
 import { close as copy, hero } from "../copy";
 import { COLOURS } from "./drawJobs";
@@ -49,7 +50,7 @@ export function End({ message, fileBusy, onRead, onChange, centre }: PasteProps 
       </form>
     </div>
     <footer>
-      <span className="wordmark">{hero.brand}</span>
+      <Wordmark />
       <button type="button" className="h-link" data-stop={5} onClick={() => goTo(5)}>{copy.how}</button>
       <details id="privacy">
         <summary>{copy.privacy}</summary>

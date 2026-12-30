@@ -24,7 +24,12 @@ h1:focus, #doc-title:focus, .reading:focus { outline: none; }
 
 .night { background: var(--night); color: var(--w-cream); --soft: color-mix(in srgb, #fff 72%, var(--night)); --line: color-mix(in srgb, #fff 17%, var(--night)); }
 .night :focus-visible { outline-color: var(--glow); }
-.wordmark { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+/* Only the five letters of "Ready" are in this file. */
+@font-face { font-family: "Newsreader Ready"; src: url("./font/newsreader-ready.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+.wordmark { display: inline-block; font-size: 24px; line-height: 1.2; white-space: nowrap; }
+@media (max-width: 420px) { .wordmark { font-size: 20px; } }
+.wordmark b { font-weight: 800; letter-spacing: -.025em; }
+.wordmark span { font-family: "Newsreader Ready", Georgia, serif; font-size: 1.1em; font-weight: 400; letter-spacing: -.015em; }
 .quiet, .error { font-size: 17px; }
 .quiet { color: var(--soft); }
 .error { color: var(--warn); font-weight: 500; }
