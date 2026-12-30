@@ -1,3 +1,5 @@
+import { findDetected } from "./detectors";
+
 export type MaskKind =
   | "EMAIL"
   | "PHONE"
@@ -7,7 +9,10 @@ export type MaskKind =
   | "AADHAAR"
   | "BANK"
   | "ADDRESS"
-  | "NAME";
+  | "NAME"
+  | "CARD"
+  | "GSTIN"
+  | "SECRET";
 
 export interface MaskEntry {
   kind: MaskKind;
@@ -30,16 +35,21 @@ interface Candidate {
 }
 
 const PRIORITY: Record<MaskKind, number> = {
-  URL: 9,
+  URL: 11,
+  SECRET: 10,
+  GSTIN: 9,
   EMAIL: 8,
   UPI: 7,
   ADDRESS: 6,
+  CARD: 5.5,
   BANK: 5,
   PAN: 4,
   AADHAAR: 3,
   PHONE: 2,
   NAME: 1,
 };
+
+export const PLACEHOLDER = new RegExp(`\\[(?:${Object.keys(PRIORITY).join("|")})_\\d+\\]`, "g");
 
 const UPI_HANDLES = new Set([
   "upi", "okaxis", "okhdfcbank", "okicici", "oksbi", "okbizaxis",
@@ -529,6 +539,7 @@ export function mask(source: string): MaskResult {
     ...findAadhaar(numericSource),
     ...findPhones(numericSource),
     ...findNames(source),
+    ...findDetected(numericSource).map((found) => ({ ...found, priority: PRIORITY[found.kind] })),
   ];
 
   const chosen = resolveOverlaps(candidates);
