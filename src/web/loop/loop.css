@@ -24,3 +24,8 @@ html:has(.loop-page) { background: var(--w-cream); }
 .loop-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .loop-text { white-space: pre-wrap; }
 .loop .primary { display: inline-flex; align-items: center; justify-content: center; }
+.loop-points > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; align-items: baseline; line-height: 1.35; }
+.loop-points > li > .loop-status { grid-column: 2; grid-row: 1; } .loop-points > li > strong { grid-column: 1; grid-row: 1; font-weight: 600; } .loop-points > li > :last-child { grid-column: 1 / -1; color: var(--soft); }
+.loop > .txt { align-self: flex-start; }
+.loop-page h1 { font-size: 40px; letter-spacing: -.03em; } .loop-page h2 { font-size: 26px; }
+.loop-question { padding: 18px 20px; } .loop-question legend { font-size: 20px; line-height: 1.3; }

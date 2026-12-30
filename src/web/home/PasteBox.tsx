@@ -1,4 +1,5 @@
-import { Suspense, lazy, useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
+import { later } from "../later";
 import type { FormEvent, KeyboardEvent } from "react";
 import { Button } from "../Buttons";
 import { close, hero as copy, result } from "../copy";
@@ -6,7 +7,7 @@ import { ChatPicker, Dictate, appendDictated, type ChatExport } from "../bringin
 import { MESSAGE_LIMIT } from "../state";
 import { still } from "./motion";
 
-const Screens = lazy(() => import("../media/Screens").then((part) => ({ default: part.Screens })));
+const Screens = later(() => import("../media/Screens").then((part) => part.Screens));
 
 export interface PasteProps {
   message: string; error: { text: string; retry?: boolean } | null; file: string; fileBusy: boolean;

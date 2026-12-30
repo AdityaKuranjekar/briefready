@@ -11,7 +11,7 @@ export function Points({ points, lang = "en" }: { points: Snapshot["points"]; la
   const copy = CLIENT_COPY[lang];
   if (!points.length) return <p className="quiet">{copy.noPointsYet}</p>;
   return (
-    <ul className="loop-list">
+    <ul className="loop-list loop-points">
       {points.map((point) => (
         <li key={point.id}>
           <span className={"loop-status loop-" + point.status}>{copy.status[point.status]}</span>

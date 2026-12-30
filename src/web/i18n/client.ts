@@ -52,7 +52,7 @@ export interface ClientCopy {
 export const CLIENT_COPY: Record<ClientLang, ClientCopy> = {
   en: {
     switcherLabel: "Language",
-    intro: "No account needed. Check what we understood, then answer.",
+    intro: "No account needed. Answer the questions and see what we understood.",
     signedOffBy: (name, date) => `Signed off by ${name} on ${date}. Nothing more is needed.`,
     stopped: "The sender has stopped this. No more answers are needed.",
     understoodHeading: "What we understood",
@@ -98,7 +98,7 @@ export const CLIENT_COPY: Record<ClientLang, ClientCopy> = {
   },
   hi: {
     switcherLabel: "भाषा",
-    intro: "अकाउंट बनाने की जरूरत नहीं है। हमने जो समझा है उसे देख लें, फिर जवाब दें।",
+    intro: "अकाउंट बनाने की जरूरत नहीं है। सवालों के जवाब दें और देख लें कि हमने क्या समझा।",
     signedOffBy: (name, date) => `${name} ने ${date} को सहमति दे दी है। अब और कुछ करने की जरूरत नहीं है।`,
     stopped: "भेजने वाले ने इसे रोक दिया है। अब और जवाब देने की जरूरत नहीं है।",
     understoodHeading: "हमने क्या समझा",

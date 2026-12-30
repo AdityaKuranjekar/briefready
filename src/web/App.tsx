@@ -1,5 +1,6 @@
 import { flushSync } from "react-dom";
-import { useMemo, lazy, Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { useMemo, Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { later, Safe } from "./later";
 import type { FormEvent } from "react";
 import { buildBrief } from "../engine/buildBrief";
 import { answersFound } from "../assist/index";
@@ -24,14 +25,14 @@ import { briefText } from "../reply";
 import "./desk/theme.css";
 
 const CLARITY_ID = "1011nyag6ts";
-const Desk = lazy(() => import("./desk/Desk").then((part) => ({ default: part.Desk })));
-const Estimate = lazy(() => import("./estimate").then((part) => ({ default: part.Estimate })));
-const Agreement = lazy(() => import("./agree/Agreement").then((part) => ({ default: part.Agreement })));
-const Connect = lazy(() => import("./connect/Connect").then((part) => ({ default: part.Connect })));
-const Readers = lazy(() => import("./readers/Readers").then((part) => ({ default: part.Readers })));
-const TakeOut = lazy(() => import("./takeout/TakeOut").then((part) => ({ default: part.TakeOut })));
-const SettingsDialog = lazy(() => import("./settings/Settings").then((part) => ({ default: part.SettingsDialog })));
-const ClientLoop = lazy(() => import("./loop/ClientLoop").then((part) => ({ default: part.ClientLoop })));
+const Desk = later(() => import("./desk/Desk").then((part) => part.Desk));
+const Estimate = later(() => import("./estimate").then((part) => part.Estimate));
+const Agreement = later(() => import("./agree/Agreement").then((part) => part.Agreement));
+const Connect = later(() => import("./connect/Connect").then((part) => part.Connect));
+const Readers = later(() => import("./readers/Readers").then((part) => part.Readers));
+const TakeOut = later(() => import("./takeout/TakeOut").then((part) => part.TakeOut));
+const SettingsDialog = later(() => import("./settings/Settings").then((part) => part.SettingsDialog));
+const ClientLoop = later(() => import("./loop/ClientLoop").then((part) => part.ClientLoop));
 
 function loadDraft() {
   try {
@@ -305,17 +306,17 @@ export function App() {
   ];
   return <>
     {(!pending || pending.landing) && screen}
-    {!pending && brief && !home && !asking && (!brief.reading || brief.reading.kind === "request") && <Suspense fallback={null}>
+    {!pending && brief && !home && !asking && (!brief.reading || brief.reading.kind === "request") && <Safe key={brief.source} what="The next steps"><Suspense fallback={null}>
       <div className="next"><div className="next-side"><Desk brief={brief} commands={commands} />
         {mine.settings.workKind !== "general" && <div><h2>Also check for this kind of work</h2><ul>{kindHints(mine.settings.workKind).map((hint) => <li key={hint}>{hint}</li>)}</ul></div>}
         <Readers key={brief.source} brief={brief} /><Connect brief={brief} /><div className="take-out"><TakeOut brief={brief} settings={mine.settings} /><Button className="txt" onClick={() => setSettingUp(true)}>Settings</Button></div></div>
       <ClientLoop brief={brief} onAccept={(proposal) => dispatch({ type: "answer", id: proposal.decisionId, value: proposal.text })} />
         <div className="next-more"><details><summary>Work out your price</summary><Estimate key={brief.source} brief={brief} /></details>
           <details><summary>Write the agreement</summary><Agreement brief={brief} /></details></div></div>
-    </Suspense>}
-    {!pending && home && !typed && <Suspense fallback={null}><Desk brief={null} commands={commands} /></Suspense>}
-    {settingUp && <Suspense fallback={null}><SettingsDialog open settings={mine.settings} tabKey={mine.tabKey} onClose={() => setSettingUp(false)}
-      onSave={(next) => { saveSettings(next.settings); saveTabKey(next.tabKey); setMine(next); setSettingUp(false); }} /></Suspense>}
+    </Suspense></Safe>}
+    {!pending && home && !typed && <Safe what="Your saved briefs"><Suspense fallback={null}><Desk brief={null} commands={commands} /></Suspense></Safe>}
+    {settingUp && <Safe what="Settings"><Suspense fallback={null}><SettingsDialog open settings={mine.settings} tabKey={mine.tabKey} onClose={() => setSettingUp(false)}
+      onSave={(next) => { saveSettings(next.settings); saveTabKey(next.tabKey); setMine(next); setSettingUp(false); }} /></Suspense></Safe>}
     {!pending && home && !typed && <Consent projectId={CLARITY_ID} />}
     {pending && <Reading source={pending.source} arrived={pending.arrived} landing={pending.landing}
       onSkip={() => finish.current?.()} onReady={() => ready.current()} onDone={() => done.current()} />}

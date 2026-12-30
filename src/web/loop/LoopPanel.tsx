@@ -132,7 +132,7 @@ export function OwnerDashboard({ view, clientLink, busy, onAction, onDelete }: D
   const decide = (proposal: Proposal, decision: "accepted" | "kept-open") => onAction({ type: "decide", proposalId: proposal.id, decision });
   return (
     <>
-      <p role="status"><strong>{stateWords[view.state]}.</strong> Round {view.round}. Version {view.snapshot.version}. Stored until {day(view.expiresAt)}.</p>
+      <p role="status"><strong>{stateWords[view.state]}.</strong> {view.round > 0 && <>Round {view.round}. </>}Version {view.snapshot.version}. Stored until {day(view.expiresAt)}.</p>
       {view.signoff && <p className="notice">Signed off by {view.signoff.name} on {day(view.signoff.at)}.</p>}
       {clientLink
         ? <section aria-label="Client link">

@@ -35,6 +35,14 @@ export function ClientForm({ view, draft, name, busy, problem, notice, lang = "e
   const copy = CLIENT_COPY[lang];
   const open = snapshot.questions.filter((q) => !view.answered.includes(q.id));
   const closed = !!signoff || state === "stopped";
+  const asking = !closed && open.length > 0;
+  const understood = (
+    <section aria-labelledby="understood">
+      <h2 id="understood">{copy.understoodHeading}</h2>
+      <Points points={snapshot.points} lang={lang} />
+    </section>
+  );
+  // Questions come first while there are any: they are why the client opened the link.
   return (
     <>
       <h1>{snapshot.title}</h1>
@@ -42,10 +50,7 @@ export function ClientForm({ view, draft, name, busy, problem, notice, lang = "e
       {notice && <p role="status" className="notice">{notice}</p>}
       {signoff && <p role="status" className="notice">{copy.signedOffBy(signoff.name, day(signoff.at, lang))}</p>}
       {state === "stopped" && !signoff && <p role="status" className="notice">{copy.stopped}</p>}
-      <section aria-labelledby="understood">
-        <h2 id="understood">{copy.understoodHeading}</h2>
-        <Points points={snapshot.points} lang={lang} />
-      </section>
+      {!asking && understood}
       {!closed && (
         <form onSubmit={(event) => { event.preventDefault(); onSend(); }}>
           <fieldset className="loop-plain" disabled={busy}>
@@ -75,6 +80,7 @@ export function ClientForm({ view, draft, name, busy, problem, notice, lang = "e
           </fieldset>
         </form>
       )}
+      {asking && understood}
       {!closed && state === "ready" && (
         <form onSubmit={(event) => { event.preventDefault(); onSign(); }}>
           <h2>{copy.signOffHeading}</h2>
