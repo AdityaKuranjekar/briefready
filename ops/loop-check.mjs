@@ -45,10 +45,10 @@ check("the sign-off mail is prepared by itself", view.pending?.purpose === "sign
 if (view.pending) view = (await act({ type: "approve-email", draftId: view.pending.id, sentBy: "owner" })).body;
 const signed = await call("POST", `/api/client/${id}/signoff`, client, { version: view.snapshot.version, name: "Example Client" });
 check("the client signs", signed.status === 200 && signed.body.state === "signed" && signed.body.signoff.digest.length === 64, signed);
-const { key } = (await call("GET", "/api/receipt-key")).body ?? {};
-const receipt = signed.body.receipt, seen = await checkReceipt(JSON.stringify(receipt), key ?? null);
-check("the receipt is intact, and signed by this site when it has a key", !seen.problems.length && seen.signature === (key ? "ours" : "unsigned"), seen);
-const edited = await checkReceipt(JSON.stringify({ ...receipt, points: receipt.points.map((point) => ({ ...point, title: point.title + " and an app" })) }), key ?? null);
+const siteKey = (await call("GET", "/api/receipt-key")).body?.key ?? null;
+const receipt = signed.body.receipt, proof = await checkReceipt(JSON.stringify(receipt), siteKey);
+check("the receipt is intact, and signed by this site when it has a key", !proof.problems.length && proof.signature === (siteKey ? "ours" : "unsigned"), proof);
+const edited = await checkReceipt(JSON.stringify({ ...receipt, points: receipt.points.map((point) => ({ ...point, title: point.title + " and an app" })) }), siteKey);
 check("an edited receipt is caught", edited.problems.length === 1 && edited.signature !== "ours", edited);
 check("everything is erased", (await call("DELETE", `/api/projects/${id}`, owner)).status === 200);
 check("nothing is left", [404, 410].includes((await call("GET", `/api/client/${id}`, client)).status));
