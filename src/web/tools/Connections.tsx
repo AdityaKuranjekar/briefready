@@ -1,3 +1,4 @@
+import { AddToChrome } from "./AddToChrome";
 import { CopyButton } from "./CopyButton";
 import { mcpAddress } from "./mcp";
 import "./tools.css";
@@ -14,9 +15,8 @@ export function Connections() {
     </section>
     <section aria-label="Chrome extension">
       <h3>Chrome extension</h3>
-      <p>Not in the Chrome store yet. You add it by hand.</p>
-      <a href="/briefready-extension.zip" download>Download the extension (zip)</a>
-      <a href="#tools">How to add it</a>
+      <p>Check a message without leaving the chat.</p>
+      <AddToChrome href="#tools" />
     </section>
   </div>;
 }

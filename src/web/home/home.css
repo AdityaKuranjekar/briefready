@@ -23,7 +23,8 @@
 .home .quiet { color: inherit; }
 .home button:not(:disabled) { cursor: pointer; }
 .home .h-link { min-height: 44px; min-width: 44px; border: 0; background: none; text-decoration: underline 1.5px rgb(from currentColor r g b / 0); text-underline-offset: 6px; transition: text-decoration-color var(--w-fast) var(--w-ease), transform var(--w-fast) var(--w-ease); }
-.home .h-bar nav { display: flex; gap: 20px; } .home .h-bar a.h-link { display: inline-flex; align-items: center; color: inherit; }
+.home .h-bar nav { display: flex; align-items: center; gap: 20px; }
+@media (max-width: 899px) { .home .add-chrome { display: none; } } .home .h-bar a.h-link { display: inline-flex; align-items: center; color: inherit; }
 .home .h-bar .h-link, .home footer .h-link { font-weight: 600; }
 .home .h-link:hover, .home .h-link:focus-visible { text-decoration-color: currentColor; }
 .home .button:active, .home .h-link:active, .home .h-pick:active { scale: .97; }

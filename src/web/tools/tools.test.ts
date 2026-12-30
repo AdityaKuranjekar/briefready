@@ -2,8 +2,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkText, handleMcp } from "../../server/mcp";
+import { SHOWN } from "./Extension";
 import { Connections } from "./Connections";
-import { APPS, EXAMPLE, TOOLS, setup, tryIt } from "./mcp";
+import { APPS, TOOLS, setup, tryIt } from "./mcp";
 import { ToolsPage } from "./ToolsPage";
 
 const origin = "https://example.test";
@@ -32,10 +33,10 @@ describe("tools page", () => {
   it("shows an example panel that matches the checker", () => {
     vi.stubGlobal("location", { origin });
     const html = renderToStaticMarkup(createElement(ToolsPage, { onBack: () => {} })).replaceAll("&#x27;", "'");
-    const found = checkText(EXAMPLE);
-    expect(html).toContain(`${found.confirmed.length} confirmed, ${found.unclear.length} unclear, ${found.missing.length} missing`);
-    for (const point of [...found.confirmed, ...found.unclear, ...found.missing]) expect(html).toContain(`<li>${point.title}`);
-    expect(html).toContain(found.questions[0]);
+    const found = checkText(SHOWN);
+    const shown = html.slice(html.indexOf("tools-window"), html.indexOf("</figure>"));
+    expect(shown.split("<dd>").length - 1).toBe(found.confirmed.length + found.unclear.length + found.missing.length);
+    for (const point of [...found.confirmed, ...found.unclear, ...found.missing]) expect(html).toContain(`<dd>${point.title}</dd>`);
     expect(html).toContain(origin + "/mcp");
   });
 

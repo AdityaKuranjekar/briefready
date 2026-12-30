@@ -26,6 +26,8 @@ h1:focus, #doc-title:focus, .reading:focus { outline: none; }
 .night :focus-visible { outline-color: var(--glow); }
 .wordmark { display: inline-block; font-size: 24px; line-height: 1.2; white-space: nowrap; }
 @media (max-width: 420px) { .wordmark { font-size: 20px; } }
+.add-chrome { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 0 18px; border-radius: 22px; background: #2b0703; color: #fff6f0; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.add-chrome:active { scale: .97; }
 .wordmark { letter-spacing: -.03em; }
 .wordmark b { font-weight: 800; }
 .wordmark span { font-weight: 300; }
