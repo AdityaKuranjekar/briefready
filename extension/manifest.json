@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "BriefReady",
+  "version": "1.0.0",
+  "description": "Select a client's message and see what is confirmed, unclear and missing. Checked on your device.",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "scripting", "contextMenus", "sidePanel", "storage"],
+  "background": { "service_worker": "background.js" },
+  "side_panel": { "default_path": "panel.html" },
+  "action": { "default_title": "Check selected text with BriefReady" },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+B" },
+      "description": "Check the selected text"
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  }
+}

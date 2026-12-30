@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BriefReady</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <main>
+    <h1>BriefReady</h1>
+    <p id="note" role="status">Select a client's message, then right-click it and pick "Check with BriefReady". Or press Alt+Shift+B.</p>
+    <div id="found" hidden>
+      <p id="counts"></p>
+      <p id="private"></p>
+      <div id="items"></div>
+      <section id="ask">
+        <h2>Questions to ask</h2>
+        <ol id="questions"></ol>
+        <button type="button" id="copy">Copy questions</button>
+      </section>
+      <button type="button" id="open">Open full brief</button>
+      <p class="small">Checked on this device with fixed rules. No AI, nothing sent. "Open full brief" opens our website with this text.</p>
+    </div>
+  </main>
+  <script type="module" src="panel.js"></script>
+</body>
+</html>
