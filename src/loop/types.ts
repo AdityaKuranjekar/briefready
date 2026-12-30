@@ -2,6 +2,8 @@
  * Shared contract for the client loop: ask, wait, remind, read the answer, update, sign off.
  * A fixed table in code decides every step. No model output can move a project to another state.
  */
+import type { Receipt } from "./ledger";
+
 export type LoopState = "draft" | "needs-approval" | "waiting" | "answered" | "ready" | "signed" | "stopped";
 
 /** What the freelancer chose to share. Never the raw message, private notes or masked values. */
@@ -65,6 +67,8 @@ export interface OwnerView {
   comments: { at: number; text: string }[];
   events: LoopEvent[];
   signoff?: Signoff;
+  /** Made at sign-off. Projects from before the record have none. */
+  receipt?: Receipt;
   expiresAt: number;
   /** Answers to this version the owner has not reviewed yet. */
   toReview: number;
@@ -78,6 +82,7 @@ export interface ClientView {
   /** Question ids this client has already answered in this version. */
   answered: string[];
   signoff?: Signoff;
+  receipt?: Receipt;
   expiresAt: number;
 }
 
@@ -102,6 +107,8 @@ export type OwnerAction =
   GET    /api/client/:id               X-Client-Key        -> ClientView
   POST   /api/client/:id/reply         X-Client-Key        ClientReply -> ClientView
   POST   /api/client/:id/signoff       X-Client-Key        { version, name } -> ClientView
+
+  GET    /api/receipt-key                                  -> { key: public JWK or null }
 
   Errors: { error: code } with 400 invalid, 403 wrong-key, 404 not-found, 409 out-of-date, 410 gone, 413, 429.
   Client link: /#c=<id>.<clientKey>     Owner link: /#p=<id>.<ownerKey>

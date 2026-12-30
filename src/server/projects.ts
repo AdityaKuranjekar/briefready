@@ -1,4 +1,5 @@
 import { answerKind } from "../loop/answers";
+import { type Added, append, type Entry, type EntryKind, makeReceipt, publicKeyOf, type Receipt, signedData } from "../loop/ledger";
 import { decide, move, type LoopSignal } from "../loop/machine";
 import {
   DEFAULT_RULES, LIMITS, type ClientReply, type ClientView, type EmailDraft, type LoopEvent, type LoopState,
@@ -13,6 +14,8 @@ const MINUTE = 60_000;
 const MAX_BODY_BYTES = 128 * 1024;
 const REQUESTS_PER_MINUTE = 60;
 const KEPT = { proposals: 300, comments: 50, events: 200, clientKeys: 60 };
+/** The record is never trimmed, so a project that reaches this takes no more changes except stop and sign-off. */
+const MAX_ENTRIES = 2_000;
 
 export interface RoomBinding {
   idFromName(name: string): unknown;
@@ -22,6 +25,8 @@ export interface RoomBinding {
 export interface ProjectsEnv extends MailEnv {
   PROJECTS?: RoomBinding;
   GEMINI_API_KEY?: string;
+  /** Private ECDSA P-256 key as JWK. Without it receipts are unsigned. */
+  RECEIPT_KEY?: string;
 }
 
 export interface ProjectsDeps {
@@ -53,6 +58,9 @@ interface Room {
   comments: { at: number; text: string }[];
   events: LoopEvent[];
   signoff?: Signoff;
+  /** Missing on projects made before the record existed. They go on without one. */
+  chain?: Entry[];
+  receipt?: Receipt;
   expiresAt: number;
 }
 
@@ -108,9 +116,13 @@ export class ProjectRoom {
   private queue: Promise<unknown> = Promise.resolve();
   private readonly deps: RoomDeps;
   private readonly secret: string;
+  private readonly receiptKey?: string;
+  /** Entries noted during this call, hashed into the record when it is saved. */
+  private readonly unsealed = new WeakMap<Room, Added[]>();
 
-  constructor(private readonly state: { storage: RoomStorage }, env: MailEnv & { COUNTERS?: CounterBinding; GEMINI_API_KEY?: string }, deps?: RoomDeps) {
+  constructor(private readonly state: { storage: RoomStorage }, env: MailEnv & { COUNTERS?: CounterBinding; GEMINI_API_KEY?: string; RECEIPT_KEY?: string }, deps?: RoomDeps) {
     this.secret = secretOf(env);
+    this.receiptKey = env.RECEIPT_KEY;
     this.deps = deps ?? {
       mailer: createMailer(env), counter: createCloudflareCounter(env.COUNTERS!), now: Date.now,
       logger: (line) => console.log(line),
@@ -150,7 +162,18 @@ export class ProjectRoom {
     return due ? room.askedAt! + room.rules.remindAfterDays * DAY : Infinity;
   }
 
+  private record(room: Room, who: Added["who"], kind: EntryKind, data?: unknown): void {
+    if (!room.chain) return;
+    this.unsealed.set(room, [...this.unsealed.get(room) ?? [], { at: this.deps.now(), who, kind, data }]);
+  }
+
+  private async seal(room: Room): Promise<void> {
+    for (const added of this.unsealed.get(room) ?? []) room.chain = await append(room.chain!, added);
+    this.unsealed.delete(room);
+  }
+
   private async save(room: Room): Promise<void> {
+    await this.seal(room);
     await this.state.storage.put("project", room);
     await this.state.storage.setAlarm(Math.min(room.expiresAt, this.reminderAt(room)));
   }
@@ -170,8 +193,9 @@ export class ProjectRoom {
         id: call.id, origin: call.origin, ownerHash: await sha256(call.key), clientHashes: [await sha256(clientKey)],
         state: "draft", back: "draft", snapshot: { version: 1, ...check.snapshot(call.body) }, rules: { ...DEFAULT_RULES },
         round: 0, mailed: false, emails: { day: 0, count: 0 }, proposals: [], comments: [],
-        events: [{ at: now, by: "owner", what: "Project created" }], expiresAt: now + LIMITS.days * DAY,
+        events: [{ at: now, by: "owner", what: "Project created" }], expiresAt: now + LIMITS.days * DAY, chain: [],
       };
+      this.record(room, "owner", "project-created", room.snapshot);
       await this.save(room);
       return this.ownerView(room, call);
     }
@@ -188,16 +212,25 @@ export class ProjectRoom {
         return { ok: true };
       }
       if (call.op === "action") {
-        await this.act(room, check.action(call.body), call);
+        const action = check.action(call.body);
+        if (action.type !== "stop") this.checkRoom(room);
+        await this.act(room, action, call);
         await this.save(room);
       }
       return this.ownerView(room, call);
     }
     if (!room.clientHashes.map((known) => sameHash(known, hash)).includes(true)) throw wrongKey();
-    if (call.op === "reply") await this.reply(room, check.reply(call.body));
+    if (call.op === "reply") {
+      this.checkRoom(room);
+      await this.reply(room, check.reply(call.body));
+    }
     if (call.op === "signoff") await this.sign(room, check.signature(call.body));
     if (call.op !== "client") await this.save(room);
     return this.clientView(room);
+  }
+
+  private checkRoom(room: Room): void {
+    if ((room.chain?.length ?? 0) >= MAX_ENTRIES) throw tooMany();
   }
 
   private step(room: Room, signal: LoopSignal, by: LoopEvent["by"], what: string): void {
@@ -222,26 +255,32 @@ export class ProjectRoom {
         if (JSON.stringify(current) === JSON.stringify(action.snapshot)) return;
         this.step(room, "publish", "owner", "New version published");
         room.snapshot = { version: version + 1, ...action.snapshot };
+        this.record(room, "owner", "version-published", room.snapshot);
+        delete room.receipt;
         delete room.pending;
         delete room.signoff;
         return;
       }
       case "set-rules":
         room.rules = action.rules;
+        this.record(room, "owner", "rules-changed", action.rules);
         return this.note(room, "owner", "Rules changed");
       case "set-client-email":
         if (room.mailed && action.email !== room.clientEmail) throw outOfDate();
         room.clientEmail = action.email;
+        this.record(room, "owner", "client-email-set");
         return this.note(room, "owner", "Client email set");
       case "draft-email": {
         const { purpose } = action;
         const before = room.state === "needs-approval" ? room.back : room.state;
         if (purpose === "questions" && (room.round >= room.rules.maxRounds || !room.snapshot.questions.length)) throw outOfDate();
         if (purpose === "reminder" && (before !== "waiting" || room.askedAt === undefined)) throw outOfDate();
+        this.record(room, "owner", "email-drafted", purpose);
         return this.draft(room, purpose, "owner", "Email drafted");
       }
       case "reject-email":
         if (room.pending?.id !== action.draftId) throw outOfDate();
+        this.record(room, "owner", "email-rejected", room.pending.purpose);
         delete room.pending;
         room.state = room.back;
         this.note(room, "owner", "Draft rejected");
@@ -264,6 +303,8 @@ export class ProjectRoom {
         }
         this.step(room, draft.purpose === "signoff" ? "sent-signoff" : "sent", "owner",
           action.sentBy === "service" ? "Email sent" : "Owner sent the email");
+        this.record(room, "owner", `${draft.purpose}-sent`,
+          [draft.subject, draft.body, action.sentBy]);
         delete room.pending;
         room.askedAt = this.deps.now();
         if (draft.purpose === "questions") room.round++;
@@ -275,6 +316,8 @@ export class ProjectRoom {
         if (proposal.kind === "open" && action.decision === "accepted") throw invalid();
         const fresh = !proposal.decided && proposal.version === room.snapshot.version;
         proposal.decided = action.decision;
+        this.record(room, "owner", action.decision === "accepted" ? "answer-accepted" : "answer-kept-open",
+          [proposal.questionId, proposal.text, proposal.version]);
         this.note(room, "owner", "Answer reviewed");
         this.reviewed(room);
         if (fresh && !this.toReview(room)) this.prepare(room);
@@ -282,6 +325,7 @@ export class ProjectRoom {
       }
       case "stop":
         this.step(room, "stop", "owner", "Stopped");
+        this.record(room, "owner", "stopped");
         delete room.pending;
     }
   }
@@ -364,6 +408,8 @@ export class ProjectRoom {
       if (sent) {
         room.mailed = true;
         this.note(room, "system", "Reminder sent");
+        // Sent by our service under the rule the owner set.
+        this.record(room, "owner", "reminder-sent", [draft.subject, draft.body, "service"]);
       }
     } catch (cause) {
       if (!(cause instanceof Refused)) outcome = "failed";
@@ -397,9 +443,11 @@ export class ProjectRoom {
       room.proposals.push({
         id: randomKey(12), questionId: question.id, decisionId: question.decisionId, text, kind: answerKind(text), version,
       });
+      this.record(room, "client", "answer-given", [question.id, text, version]);
     }
     room.proposals = room.proposals.slice(-KEPT.proposals);
     if (newComment) room.comments = [...room.comments, { at: this.deps.now(), text: comment }].slice(-KEPT.comments);
+    if (newComment) this.record(room, "client", "comment-added", comment);
     // A comment alone can ask for anything, even to stop, so the owner reads it first.
     if (fresh.length) this.prepare(room);
   }
@@ -409,21 +457,27 @@ export class ProjectRoom {
     if (room.signoff?.name === name) return;
     this.step(room, "sign", "client", "Signed off");
     room.signoff = { name, version, at: this.deps.now(), digest: await sha256(JSON.stringify(room.snapshot)) };
+    if (!room.chain) return;
+    const { title, points } = room.snapshot;
+    const confirmed = points.filter((point) => point.status === "confirmed");
+    this.record(room, "client", "signed", signedData(title, confirmed));
+    await this.seal(room);
+    room.receipt = await makeReceipt(title, confirmed, room.chain, this.receiptKey);
   }
 
   private async ownerView(room: Room, { key: ownerKey, visitor }: Call): Promise<OwnerView> {
-    const { id, state, snapshot, rules, round, clientEmail, pending, comments, events, signoff, expiresAt } = room;
+    const { id, state, snapshot, rules, round, clientEmail, pending, comments, events, signoff, receipt, expiresAt } = room;
     return {
       id, state, snapshot, rules, round, clientEmail, canEmail: this.deps.mailer.ready,
       ...(pending ? { pending: { ...pending, body: withLink(pending.body, room, await firstClientKey(ownerKey)) } } : {}),
       proposals: room.proposals.map(({ version: _, ...proposal }) => proposal),
-      comments, events, signoff, expiresAt, toReview: this.toReview(room), emailsLeft: await this.emailsLeft(room, visitor),
+      comments, events, signoff, receipt, expiresAt, toReview: this.toReview(room), emailsLeft: await this.emailsLeft(room, visitor),
     };
   }
 
   private clientView(room: Room): ClientView {
-    const { state, snapshot, signoff, expiresAt } = room;
-    return { state, snapshot, answered: this.answered(room), signoff, expiresAt };
+    const { state, snapshot, signoff, receipt, expiresAt } = room;
+    return { state, snapshot, answered: this.answered(room), signoff, receipt, expiresAt };
   }
 }
 
@@ -472,7 +526,7 @@ function operation(method: string, match: RegExpExecArray): Call["op"] | undefin
   return path === "/api/projects" && method === "POST" ? "create" : undefined;
 }
 
-/** Serves /api/projects* and /api/client*. */
+/** Serves /api/projects*, /api/client* and /api/receipt-key. */
 export async function handleProjects(request: Request, env: ProjectsEnv, deps: ProjectsDeps): Promise<Response> {
   const now = deps.now ?? Date.now;
   const started = now();
@@ -485,6 +539,9 @@ export async function handleProjects(request: Request, env: ProjectsEnv, deps: P
     const site = request.headers.get("Sec-Fetch-Site");
     if ((origin !== null && origin !== url.origin) || site === "cross-site" || site === "same-site" ||
       (origin === null && request.method !== "GET")) throw new Refused("forbidden-origin", 403);
+    if (url.pathname === "/api/receipt-key" && request.method === "GET") {
+      return Response.json({ key: await publicKeyOf(env.RECEIPT_KEY) }, { headers: { "Cache-Control": "no-store" } });
+    }
     const match = PATH.exec(url.pathname);
     op = match ? operation(request.method, match) : undefined;
     if (!match || !op) throw new Refused("not-found", 404);
