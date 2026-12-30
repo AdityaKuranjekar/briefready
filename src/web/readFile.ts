@@ -1,8 +1,12 @@
+import { parseEml } from "./bringin/eml";
+import { parseWhatsApp, pickChatMessages, type ChatExport } from "./bringin/whatsapp";
+import { ZipError, findChatTxtEntry, listZipEntries, readZipEntry } from "./bringin/zip";
 import { MESSAGE_LIMIT } from "./state";
 
 const FILE_LIMIT = 5 * 1024 * 1024;
 // Word's XML is many times longer than its text, but a message never needs this much.
 const UNPACKED_LIMIT = 10 * 1024 * 1024;
+const CHAT_UNPACKED_LIMIT = 5 * 1024 * 1024;
 
 /** An error whose message is written for the person who chose the file. */
 class FileProblem extends Error {}
@@ -12,17 +16,41 @@ const NO_TEXT = "This file has no text in it. Choose another file, or paste the 
 const TOO_LONG = `This file has more than ${MESSAGE_LIMIT.toLocaleString("en-US")} characters. Copy the part you need and paste it.`;
 const DAMAGED_DOCX = "This Word file looks damaged. Open it in Word, save a new copy, or paste the text.";
 const LOCKED_DOCX = "This Word file is password-protected or in the old format. Save it as .docx without a password, or paste the text.";
+const DAMAGED_ZIP = "This zip file looks damaged. Export the chat again, or paste the messages.";
+const NO_CHAT_TXT = "No chat text file was found inside this zip. Export the chat from WhatsApp, or paste the messages.";
+const NO_CHAT_MESSAGES = "No readable text messages were found in this chat export.";
 
-export async function readMessageFile(file: File): Promise<{ text: string } | { error: string }> {
+export type ReadFileResult =
+  | { text: string; chat?: ChatExport; trimmed?: boolean }
+  | { error: string };
+
+export async function readMessageFile(file: File): Promise<ReadFileResult> {
   try {
-    const kind = /\.(docx|pdf|txt|doc)$/i.exec(file.name)?.[1]?.toLowerCase();
+    const kind = /\.(docx|pdf|txt|doc|zip|eml)$/i.exec(file.name)?.[1]?.toLowerCase();
     if (kind === "doc") throw new FileProblem("Old .doc files can't be read. Save it as .docx, or paste the text.");
-    if (!kind) throw new FileProblem("Choose a .docx, .pdf or .txt file, or paste the message.");
+    if (!kind) throw new FileProblem("Choose a .docx, .pdf, .txt, .zip or .eml file, or paste the message.");
     if (file.size === 0) throw new FileProblem(EMPTY);
     if (file.size > FILE_LIMIT) throw new FileProblem("This file is over 5 MB. Choose a smaller one, or paste the message.");
 
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const raw = kind === "pdf" ? await readPdf(bytes) : kind === "docx" ? await readDocx(bytes) : readPlain(bytes);
+    if (kind === "zip") return await readChatZip(bytes);
+    if (kind === "eml") {
+      const text = tidy(parseEml(readPlain(bytes)));
+      if (!text) throw new FileProblem(NO_TEXT);
+      if (text.length > MESSAGE_LIMIT) throw new FileProblem(TOO_LONG);
+      return { text };
+    }
+    if (kind === "txt") {
+      const raw = readPlain(bytes);
+      const chat = parseWhatsApp(raw);
+      if (chat) return finishChat(chat);
+      const text = tidy(raw);
+      if (!text) throw new FileProblem(NO_TEXT);
+      if (text.length > MESSAGE_LIMIT) throw new FileProblem(TOO_LONG);
+      return { text };
+    }
+
+    const raw = kind === "pdf" ? await readPdf(bytes) : await readDocx(bytes);
     const text = tidy(raw);
     if (!text) throw new FileProblem(NO_TEXT);
     if (text.length > MESSAGE_LIMIT) throw new FileProblem(TOO_LONG);
@@ -30,6 +58,37 @@ export async function readMessageFile(file: File): Promise<{ text: string } | { 
   } catch (problem) {
     return { error: problem instanceof FileProblem ? problem.message : "Could not open this file. Choose it again, or paste the message." };
   }
+}
+
+function finishChat(chat: ChatExport): { text: string; chat: ChatExport; trimmed: boolean } {
+  if (!chat.lines.length) throw new FileProblem(NO_CHAT_MESSAGES);
+  const picked = pickChatMessages(chat, { limit: MESSAGE_LIMIT });
+  if (!picked.text) throw new FileProblem(NO_CHAT_MESSAGES);
+  return { text: picked.text, chat, trimmed: picked.trimmed };
+}
+
+async function readChatZip(bytes: Uint8Array<ArrayBuffer>): Promise<{ text: string; chat?: ChatExport; trimmed?: boolean }> {
+  let entryBytes: Uint8Array;
+  try {
+    const entries = listZipEntries(bytes);
+    const target = findChatTxtEntry(entries);
+    if (!target) throw new FileProblem(NO_CHAT_TXT);
+    entryBytes = await readZipEntry(bytes, target, CHAT_UNPACKED_LIMIT);
+  } catch (problem) {
+    if (problem instanceof FileProblem) throw problem;
+    if (problem instanceof ZipError) {
+      if (problem.code === "too_large") throw new FileProblem("This zip file is too large to unpack. Export without media, or paste the messages.");
+      if (problem.code === "locked") throw new FileProblem("This zip file is password-protected. Unpack it first, or paste the messages.");
+    }
+    throw new FileProblem(DAMAGED_ZIP);
+  }
+  const raw = readPlain(entryBytes);
+  const chat = parseWhatsApp(raw);
+  if (chat) return finishChat(chat);
+  const text = tidy(raw);
+  if (!text) throw new FileProblem(NO_TEXT);
+  if (text.length > MESSAGE_LIMIT) throw new FileProblem(TOO_LONG);
+  return { text };
 }
 
 function tidy(text: string): string {
@@ -51,55 +110,17 @@ async function readDocx(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   // Word wraps a password-protected .docx, like an old .doc, in a different container.
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) throw new FileProblem(LOCKED_DOCX);
   try {
-    return documentText(new TextDecoder().decode(await unzipEntry(bytes, "word/document.xml")));
+    const entry = listZipEntries(bytes).find((item) => item.name === "word/document.xml");
+    if (!entry) throw new FileProblem(DAMAGED_DOCX);
+    return documentText(new TextDecoder().decode(await readZipEntry(bytes, entry, UNPACKED_LIMIT)));
   } catch (problem) {
-    throw problem instanceof FileProblem ? problem : new FileProblem(DAMAGED_DOCX);
-  }
-}
-
-/** Unpacks one file from a zip, found through the directory at the end of the archive. */
-async function unzipEntry(bytes: Uint8Array<ArrayBuffer>, wanted: string): Promise<Uint8Array> {
-  // Reads past the end throw, which the caller reports as a damaged file.
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let end = bytes.length - 22;
-  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
-  if (end < 0) throw new FileProblem(DAMAGED_DOCX);
-
-  let at = view.getUint32(end + 16, true);
-  for (let left = view.getUint16(end + 10, true); left > 0; left--) {
-    if (view.getUint32(at, true) !== 0x02014b50) break;
-    const nameLength = view.getUint16(at + 28, true);
-    if (new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength)) === wanted) {
-      if (view.getUint16(at + 8, true) & 1) throw new FileProblem(LOCKED_DOCX);
-      const method = view.getUint16(at + 10, true);
-      const size = view.getUint32(at + 20, true);
-      const header = view.getUint32(at + 42, true);
-      const start = header + 30 + view.getUint16(header + 26, true) + view.getUint16(header + 28, true);
-      if (start + size > bytes.length) break;
-      const packed = bytes.subarray(start, start + size);
-      if (method === 0) return packed;
-      if (method === 8) return inflate(packed);
-      break;
+    if (problem instanceof FileProblem) throw problem;
+    if (problem instanceof ZipError) {
+      if (problem.code === "locked") throw new FileProblem(LOCKED_DOCX);
+      if (problem.code === "too_large") throw new FileProblem("This Word file is too large to unpack. Copy the part you need and paste it.");
     }
-    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+    throw new FileProblem(DAMAGED_DOCX);
   }
-  throw new FileProblem(DAMAGED_DOCX);
-}
-
-/** Counts the bytes as they come out, because a zip can lie about how big they will be. */
-async function inflate(packed: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
-  const reader = new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
-  const chunks: Uint8Array<ArrayBuffer>[] = [];
-  let total = 0;
-  for (let part = await reader.read(); !part.done; part = await reader.read()) {
-    total += part.value.length;
-    if (total > UNPACKED_LIMIT) {
-      await reader.cancel();
-      throw new FileProblem("This Word file is too large to unpack. Copy the part you need and paste it.");
-    }
-    chunks.push(part.value);
-  }
-  return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
