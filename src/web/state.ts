@@ -20,7 +20,9 @@ type ItemEdit =
   | { type: "add"; itemType: ItemType; title: string };
 
 /** `mine` marks the user's own suggestion, which the client has not agreed to. */
-type AnswerEdit = { type: "answer"; id: string; value: string | null; mine?: boolean };
+type AnswerEdit = { type: "answer"; id: string; value: string | null; mine?: boolean;
+  /** The client gave this answer and the user accepted it, so it settles the question in their words. */
+  accepted?: boolean };
 /** What goes into the suggested reply: a question the user left out, or an extra one they tapped to add. */
 type ReplyEdit = { type: "leave"; id: string } | { type: "ask"; id: string; question: string };
 type Edit = ItemEdit | AnswerEdit | ReplyEdit;
@@ -90,9 +92,9 @@ export function applyItemEdit(brief: Brief, edit: ItemEdit): Brief {
 /** A guess at a date or an amount is never suggested to the client. Only what they said counts. */
 export const NO_GUESS = new Set(["deadline.date", "budget.range"]);
 
-function applyAnswer(brief: Brief, { id, value, mine }: AnswerEdit): Brief {
+function applyAnswer(brief: Brief, { id, value, mine, accepted }: AnswerEdit): Brief {
   if (mine || value === null) return suggestDecision(brief, id, mine && NO_GUESS.has(id) ? null : value);
-  return answerDecision(brief, id, value);
+  return answerDecision(brief, id, value, accepted);
 }
 
 /** An answer that settled one item while the same question waits on another is spent, not "too open". */

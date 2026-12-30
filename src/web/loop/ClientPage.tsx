@@ -53,13 +53,25 @@ export function ClientForm({ view, draft, name, busy, problem, notice, lang = "e
   const open = snapshot.questions.filter((q) => !view.answered.includes(q.id));
   const closed = !!signoff || state === "stopped";
   const asking = !closed && open.length > 0;
+  const something = view.agreed.length > 0 || snapshot.points.some(({ status }) => status === "confirmed");
   const understood = (
     <section aria-labelledby="understood">
       <h2 id="understood">{copy.understoodHeading}</h2>
       <Points points={snapshot.points} lang={lang} />
+      {view.agreed.length > 0 && <>
+        <h3>{copy.agreedHeading}</h3>
+        <dl className="loop-agreed">{view.agreed.map(({ ask, answer }) => <div key={ask}><dt>{ask}</dt><dd>{answer}</dd></div>)}</dl>
+      </>}
     </section>
   );
   // Questions come first while there are any: they are why the client opened the link.
+  const comment = (
+    <label>{copy.commentOptional}
+      <textarea rows={3} maxLength={LIMITS.comment} value={draft.comment}
+        onChange={(e) => onDraft({ ...draft, comment: e.target.value })} />
+    </label>
+  );
+  const send = <Button variant="primary" type="submit" disabled={busy || !buildReply(view, draft)}>{busy ? copy.sending : copy.send}</Button>;
   return (
     <>
       <h1>{snapshot.title}</h1>
@@ -72,8 +84,9 @@ export function ClientForm({ view, draft, name, busy, problem, notice, lang = "e
       {!closed && (
         <form onSubmit={(event) => { event.preventDefault(); onSend(); }}>
           <fieldset className="loop-plain" disabled={busy}>
-            <legend><h2>{copy.questionsHeading}</h2></legend>
-            {!open.length && <p className="quiet">{copy.noQuestions}</p>}
+            <legend><h2>{open.length ? copy.questionsHeading : copy.noQuestions}</h2></legend>
+            {!open.length && state !== "ready" && <p className="quiet">{copy.waiting}</p>}
+            {open.length > 0 && lang !== "en" && <p className="quiet">{copy.asWritten}</p>}
             {open.map((q) => (
               <fieldset key={q.id} className="loop-question">
                 <legend>{q.ask}</legend>
@@ -90,16 +103,12 @@ export function ClientForm({ view, draft, name, busy, problem, notice, lang = "e
                 </label>
               </fieldset>
             ))}
-            <label>{copy.commentOptional}
-              <textarea rows={3} maxLength={LIMITS.comment} value={draft.comment}
-                onChange={(e) => onDraft({ ...draft, comment: e.target.value })} />
-            </label>
-            <Button variant="primary" type="submit" disabled={busy || !buildReply(view, draft)}>{busy ? copy.sending : copy.send}</Button>
+            {open.length ? <>{comment}{send}</> : <details><summary>{copy.addComment}</summary>{comment}{send}</details>}
           </fieldset>
         </form>
       )}
       {asking && understood}
-      {!closed && state === "ready" && (
+      {!closed && state === "ready" && something && (
         <form onSubmit={(event) => { event.preventDefault(); onSign(); }}>
           <h2>{copy.signOffHeading}</h2>
           <p>{copy.signOffMeaning}</p>
@@ -109,7 +118,7 @@ export function ClientForm({ view, draft, name, busy, problem, notice, lang = "e
           <Button variant="primary" type="submit" disabled={busy || !name.trim()}>{copy.signOffButton}</Button>
         </form>
       )}
-      {!closed && state !== "ready" && <p className="quiet">{copy.signOffLater}</p>}
+      {!closed && asking && <p className="quiet">{copy.signOffLater}</p>}
       {problem && <p role="alert" className="error">{problem}</p>}
       {!closed && <Button className="txt" onClick={onRefresh} disabled={busy}>{copy.checkUpdates}</Button>}
       <p className="quiet">{kept(view.expiresAt, lang)}</p>

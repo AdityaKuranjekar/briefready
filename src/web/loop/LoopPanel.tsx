@@ -158,6 +158,7 @@ interface DashboardProps {
 export function OwnerDashboard({ view, clientLink, busy, onAction, onDelete }: DashboardProps) {
   const [email, setEmail] = useState(view.clientEmail ?? "");
   const [sure, setSure] = useState(false);
+  const agreed = view.agreed.length > 0 || view.snapshot.points.some(({ status }) => status === "confirmed");
   const live = view.state !== "stopped" && view.state !== "signed";
   const events = [
     ...view.events.map((e) => ({ at: e.at, text: `${e.by === "owner" ? "You" : e.by === "client" ? "Client" : "BriefReady"}: ${e.what}` })),
@@ -182,10 +183,11 @@ export function OwnerDashboard({ view, clientLink, busy, onAction, onDelete }: D
       {live && !view.pending && (
         <div className="loop-actions">
           {(["questions", "reminder", "signoff"] as const).map((purpose) => (
-            <Button key={purpose} className="line" disabled={busy} onClick={() => onAction({ type: "draft-email", purpose })}>
+            <Button key={purpose} className="line" disabled={busy || purpose === "signoff" && !agreed} onClick={() => onAction({ type: "draft-email", purpose })}>
               {{ questions: "Write questions email", reminder: "Write reminder", signoff: "Write sign off email" }[purpose]}
             </Button>
           ))}
+          {!agreed && <p className="quiet">Sign off opens once a point is confirmed or you accept an answer.</p>}
         </div>
       )}
       {live && (

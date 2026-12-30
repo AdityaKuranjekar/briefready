@@ -80,6 +80,23 @@ const rules = { freedom: 2, dailyEmails: 3, remindAfterDays: 3, maxRounds: 4 };
 const linkKey = (text: string) => /#c=[\w-]+\.([\w-]+)/.exec(text)![1]!;
 
 describe("the loop", () => {
+  it("signs the accepted answers, and refuses to sign when nothing is agreed", async () => {
+    const t = setup();
+    const p = await t.create();
+    await p.send("questions");
+    await p.reply({ version: 1, answers: [{ questionId: "q1", text: "Home and contact" }, { questionId: "q2", text: "Online" }] });
+    const [first, second] = (await p.owner()).proposals;
+    await p.act({ type: "decide", proposalId: first!.id, decision: "kept-open" });
+    const sign = () => t.call<ClientView>("POST", `/api/client/${p.id}/signoff`, p.clientKey, { version: 1, name: "Asha" });
+    expect((await p.act({ type: "draft-email", purpose: "signoff" })).status).toBe(400);
+    expect((await sign()).status).toBe(400);
+    const view = (await p.act({ type: "decide", proposalId: second!.id, decision: "accepted" })).body;
+    expect(view.pending?.purpose).toBe("signoff");
+    await p.act({ type: "approve-email", draftId: view.pending!.id, sentBy: "owner" });
+    const signed = (await sign()).body;
+    expect(signed.receipt).toMatchObject({ points: [], agreed: [{ ask: "Pay online or on delivery?", answer: "Online" }] });
+  });
+
   it("goes from publish to signed", async () => {
     const t = setup();
     const p = await t.create();
@@ -104,7 +121,7 @@ describe("the loop", () => {
     view = (await p.act({ type: "decide", proposalId: open.id, decision: "kept-open" })).body;
     expect(view).toMatchObject({ state: "needs-approval", pending: { purpose: "signoff" } });
 
-    view = (await p.act({ type: "publish", snapshot: { ...snapshot, title: "Shop site, agreed" } })).body;
+    view = (await p.act({ type: "publish", snapshot: { ...snapshot, title: "Shop site, agreed", questions: [] } })).body;
     expect(view).toMatchObject({ state: "draft", snapshot: { version: 2 } });
     expect((await p.send("signoff")).body.state).toBe("ready");
 

@@ -239,3 +239,6 @@
     padding: 26px 28px;
   }
 }
+.trust-short table { width: 100%; border-collapse: collapse; margin-block: 12px; }
+.trust-short :is(th, td) { padding: 10px 16px 10px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.trust-short tbody th { font-weight: 500; }

@@ -18,6 +18,11 @@ export interface ClientCopy {
   readonly send: string;
   readonly signOffHeading: string;
   readonly signOffMeaning: string;
+  readonly agreedHeading: string;
+  readonly waiting: string;
+  readonly addComment: string;
+  /** Said when the questions are not in the chosen language. */
+  readonly asWritten: string;
   readonly yourName: string;
   readonly signOffButton: string;
   readonly signOffLater: string;
@@ -64,7 +69,11 @@ export const CLIENT_COPY: Record<ClientLang, ClientCopy> = {
     sending: "Sending",
     send: "Send",
     signOffHeading: "Sign off",
-    signOffMeaning: "Signing means you agree with the points above.",
+    signOffMeaning: "Signing means you agree with the confirmed points and the agreed answers above. Anything unclear or missing stays open.",
+    agreedHeading: "What you agreed",
+    waiting: "Nothing to answer right now. The sender will check what you sent.",
+    addComment: "Add a comment",
+    asWritten: "The questions are in the language the sender used.",
     yourName: "Your name",
     signOffButton: "Sign off",
     signOffLater: "You can sign off here once the open points are settled.",
@@ -111,7 +120,11 @@ export const CLIENT_COPY: Record<ClientLang, ClientCopy> = {
     sending: "भेजा जा रहा है",
     send: "भेजें",
     signOffHeading: "अंतिम सहमति",
-    signOffMeaning: "सहमति देने का मतलब है कि आप ऊपर लिखी बातों से सहमत हैं।",
+    signOffMeaning: "सहमति देने का मतलब है कि आप ऊपर लिखी पक्की बातों और तय जवाबों से सहमत हैं। जो बातें साफ नहीं हैं या बाकी हैं, वे खुली रहेंगी।",
+    agreedHeading: "क्या तय हुआ",
+    waiting: "अभी आपको कुछ नहीं करना है। भेजने वाला आपके जवाब देखेगा।",
+    addComment: "टिप्पणी लिखें",
+    asWritten: "सवाल उसी भाषा में हैं जिसमें भेजने वाले ने लिखे हैं।",
     yourName: "आपका नाम",
     signOffButton: "सहमति दें",
     signOffLater: "बाकी बातें तय हो जाने के बाद आप यहीं से अंतिम सहमति दे सकते हैं।",

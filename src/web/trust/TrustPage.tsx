@@ -83,7 +83,7 @@ export function TrustPage({ result, onBack }: TrustPageProps) {
                   {metCount} of {sorted.length} targets met
                 </h2>
                 <p className="quiet">
-                  Ran on {formatDate(result.ranAt)} on {result.cases} messages, using {result.mode}, {result.model}.
+                  Ran on {formatDate(result.ranAt)} on {result.cases} messages, using {result.mode}{result.model === "none" ? "" : ", " + result.model}.
                 </p>
               </div>
               <p className="trust-meta">

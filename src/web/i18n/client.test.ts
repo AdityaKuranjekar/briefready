@@ -54,7 +54,7 @@ const snapshot: Snapshot = {
 const waitingView: ClientView = {
   state: "waiting",
   snapshot,
-  answered: [],
+  answered: [], agreed: [],
   expiresAt: Date.UTC(2027, 0, 13),
 };
 

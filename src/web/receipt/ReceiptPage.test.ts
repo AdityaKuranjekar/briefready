@@ -12,7 +12,7 @@ describe("ReceiptPage", () => {
   });
 
   it("says intact and unsigned in plain words", async () => {
-    const chain = await append([], { at: 0, who: "client", kind: "signed", data: ["Shop site", []] });
+    const chain = await append([], { at: 0, who: "client", kind: "signed", data: ["Shop site", [], []] });
     const html = await show(JSON.stringify(await makeReceipt("Shop site", [], chain)));
     expect(html).toContain("The record is intact");
     expect(html).toContain("This receipt is unsigned");

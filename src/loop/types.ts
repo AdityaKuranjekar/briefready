@@ -17,6 +17,9 @@ export interface Snapshot {
   questions: SharedQuestion[];
 }
 
+/** A question and the client's own answer to it, accepted by the owner. */
+export interface Agreed { ask: string; answer: string }
+
 export interface ClientAnswer { questionId: string; text: string }
 export interface ClientReply {
   /** The snapshot version the client was looking at. */
@@ -64,6 +67,7 @@ export interface OwnerView {
   canEmail: boolean;
   pending?: EmailDraft;
   proposals: Proposal[];
+  agreed: Agreed[];
   comments: { at: number; text: string }[];
   events: LoopEvent[];
   signoff?: Signoff;
@@ -81,6 +85,8 @@ export interface ClientView {
   snapshot: Snapshot;
   /** Question ids this client has already answered in this version. */
   answered: string[];
+  /** Answers the owner has accepted. Signing covers these too. */
+  agreed: Agreed[];
   signoff?: Signoff;
   receipt?: Receipt;
   expiresAt: number;

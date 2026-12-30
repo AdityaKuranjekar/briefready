@@ -48,6 +48,10 @@ export function ReceiptResult({ checked }: { checked: Checked }) {
           {receipt.points.length
             ? <ul>{receipt.points.map((point) => <li key={point.id}>{point.title}{point.quote && <span className="quiet"> “{point.quote}”</span>}</li>)}</ul>
             : <p>No point was confirmed.</p>}
+          {receipt.agreed.length > 0 && <>
+            <h3>Agreed answers</h3>
+            <ul>{receipt.agreed.map(({ ask, answer }) => <li key={ask}>{ask} <b>{answer}</b></li>)}</ul>
+          </>}
           <h3>What happened, as written in the file</h3>
           <ol>
             {receipt.chain.map((entry, index) => (

@@ -96,7 +96,7 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
   const pull = draft.reply === null && !added.has("both") ? contradictions(brief.source)[0] : undefined;
   const count = composed.questions.length;
   // The title names what is in front of them, so it follows the tab.
-  const heading = shown === "Changes" ? changesCopy.heading : shown ? copy.docTitle[shown]
+  const heading = client?.state === "signed" && !shown ? copy.signed : shown === "Changes" ? changesCopy.heading : shown ? copy.docTitle[shown]
     : count ? copy.heading(count) : left.size && open.length ? copy.asksNothing(open.length) : copy.nothingLeft;
   const busy = draft.reason === "AI is busy" || draft.reason === "AI took too long";
   const note = draft.mode === "ai" ? copy.byAi

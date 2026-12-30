@@ -331,7 +331,7 @@ export function App() {
       <div className="next"><Finish key={brief.source}
         ready={<><Desk brief={brief} commands={commands} />{mine.settings.workKind !== "general" && <div><h3>Also check for this kind of work</h3><ul>{kindHints(mine.settings.workKind).map((hint) => <li key={hint}>{hint}</li>)}</ul></div>}</>}
         readers={<Readers brief={brief} />} estimate={<Estimate brief={brief} />}
-        client={<ClientLoop brief={brief} onView={setClient} onAccept={(proposal) => dispatch({ type: "answer", id: proposal.decisionId, value: proposal.text })} />}
+        client={<ClientLoop brief={brief} onView={setClient} onAccept={(proposal) => dispatch({ type: "answer", id: proposal.decisionId, value: proposal.text, accepted: true })} />}
         connect={<Connect brief={brief} />} agreement={<Agreement brief={brief} />}
         takeOut={<div className="take-out"><TakeOut brief={brief} settings={mine.settings} /><Button className="txt" onClick={() => setSettingUp(true)}>Settings</Button></div>} /></div>
     </Suspense></Safe>}

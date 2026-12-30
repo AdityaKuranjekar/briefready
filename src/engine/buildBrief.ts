@@ -460,9 +460,9 @@ function choose(brief: Brief, items: Item[], candidates: Question[], fixed: Read
   });
   const ahead = own.filter((question, index) => own.findIndex(({ id }) => id === question.id) === index).slice(0, 3);
   // "ASAP" is not a date, and a rush changes the price, so it is always asked about.
-  const rush = fromModel && /\b(?:asap|urgent(?:ly)?|quickly|soon|jaldi|turant)\b/iu.test(brief.source) &&
+  const rush = /\b(?:asap|urgent(?:ly)?|quickly|soon|jaldi|turant)\b/iu.test(brief.source) &&
     !ahead.some(({ ask }) => /\b(?:when|by what|what date|which date|kab)\b/iu.test(ask.replace(/\bwhen you say\b/iu, "")));
-  const must = candidates.filter(({ id }) => fixed.has(id) || rush && id === "deadline.date");
+  const must = candidates.filter(({ id }) => fixed.has(id) || fromModel && rush && id === "deadline.date");
   // Three things change a price more than anything else and are easy to miss. If they named one and the model did
   // not ask about it, we do. If it did, its question goes first, so adding a date never pushes it out. In every other trade the model's own questions fit better than ours.
   const newLogo = !/\b(?:animat\w*|have (?:the|a|our|my) logo|logo files?|existing logo)\b/iu.test(brief.source);
@@ -505,6 +505,9 @@ function choose(brief: Brief, items: Item[], candidates: Question[], fixed: Read
     if (picked.length >= enough) break;
     if (!picked.some(({ id }) => id === question.id)) picked.push(question);
   }
+  // Our own rules ask about the work first, then the rush.
+  const date = !fromModel && rush && candidates.find(({ id }) => id === "deadline.date");
+  if (date && !picked.includes(date)) picked.splice(Math.min(1, picked.length), picked.length > 2 ? 2 : 0, date, ...(picked.length > 2 ? [picked[1]!] : []));
   // The model's fourth is offered to the user, never put in the reply by us.
   const extra = brief.also && unanswered(brief.also.question, brief.source);
   return {
@@ -746,6 +749,13 @@ export function settlesDecision(decisionId: string, text: string): boolean {
   return names || (!NEEDS_VALUE.has(decisionId) && !onlyAWish.test(answer));
 }
 
+/** Looser than settlesDecision: both people have agreed on these words, so they only need to be an answer at all. */
+function saysSomething(text: string): boolean {
+  const answer = text.trim();
+  return /[\p{L}\p{N}]/u.test(answer) && !notAnAnswer.test(answer) && !/\?\s*$/u.test(answer) &&
+    !onlyVague({ start: 0, end: answer.length, quote: answer }, vagueSpans({ start: 0, end: answer.length, quote: answer }));
+}
+
 /** Free-text replies can fill individual parts too. Bare numbers need a count-only question. */
 function matchedAnswerParts(id: string, text: string): string[] {
   const patterns = DECISION_PARTS[id as keyof typeof DECISION_PARTS];
@@ -775,8 +785,8 @@ export function suggestDecision(brief: Brief, decisionId: string, text: string |
   return { ...brief, suggestions: { ...brief.suggestions, [decisionId]: text.trim() } };
 }
 
-export function answerDecision(brief: Brief, decisionId: string, text: string): Brief {
-  if (!settlesDecision(decisionId, text)) return brief;
+export function answerDecision(brief: Brief, decisionId: string, text: string, accepted = false): Brief {
+  if (!settlesDecision(decisionId, text) && !(accepted && saysSomething(text))) return brief;
   if (isOwn(decisionId)) {
     const asked = [...brief.questions, ...brief.laterQuestions].find(({ id }) => id === decisionId);
     if (!asked) return brief;
@@ -795,7 +805,7 @@ export function answerDecision(brief: Brief, decisionId: string, text: string): 
     const answer = text.trim();
     const explicit = matchedAnswerParts(decisionId, answer);
     if (pending?.length === 1 && pending[0] === "count" && /^[1-9]\d*$/u.test(answer)) explicit.push("count");
-    const remaining = pending?.filter((part) => !explicit.includes(part));
+    const remaining = accepted ? pending && [] : pending?.filter((part) => !explicit.includes(part));
     if (pending && remaining?.length === pending.length) return item;
     changed = true;
     return {

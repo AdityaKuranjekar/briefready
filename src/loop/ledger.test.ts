@@ -23,7 +23,7 @@ beforeAll(async () => {
   privateKey = await newKey();
   publicKey = (await publicKeyOf(privateKey))!;
   for (const [who, kind] of [["owner", "project-created"], ["owner", "questions-sent"], ["client", "answer-given"], ["owner", "answer-accepted"], ["client", "signed"]] as const) {
-    chain = await append(chain, { at: chain.length + 1, who, kind, data: kind === "signed" ? ["Shop site", [["p1", "Five pages", "confirmed", "five pages"]]] : "secret words" });
+    chain = await append(chain, { at: chain.length + 1, who, kind, data: kind === "signed" ? ["Shop site", [["p1", "Five pages", "confirmed", "five pages"]], []] : "secret words" });
   }
   receipt = await makeReceipt("Shop site", points, chain, privateKey);
 });
@@ -54,7 +54,7 @@ describe("receipt", () => {
 
   it("notices one changed character in the title or a point", async () => {
     for (const change of [(copy: Receipt) => { copy.title = "Shop sitf"; }, (copy: Receipt) => { copy.points[0]!.quote = "nine pages"; }]) {
-      expect(await tampered(change)).toMatchObject({ problems: ["The title or a confirmed point was changed after sign-off."], signature: "not-ours" });
+      expect(await tampered(change)).toMatchObject({ problems: ["The title, a confirmed point or an agreed answer was changed after sign-off."], signature: "not-ours" });
     }
   });
 

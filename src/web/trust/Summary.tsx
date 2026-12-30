@@ -1,3 +1,4 @@
+import "./trust.css";
 import result from "./result.json";
 import { formatDate, isMet, type TrustResult } from "./TrustPage";
 

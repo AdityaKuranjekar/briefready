@@ -49,6 +49,7 @@ const siteKey = (await call("GET", "/api/receipt-key")).body?.key ?? null;
 const receipt = signed.body.receipt, proof = await checkReceipt(JSON.stringify(receipt), siteKey);
 check("the receipt is intact, and signed by this site when it has a key", !proof.problems.length && proof.signature === (siteKey ? "ours" : "unsigned"), proof);
 const edited = await checkReceipt(JSON.stringify({ ...receipt, points: receipt.points.map((point) => ({ ...point, title: point.title + " and an app" })) }), siteKey);
+check("the receipt holds the accepted answer", receipt.agreed.length === 1, receipt.agreed);
 check("an edited receipt is caught", edited.problems.length === 1 && edited.signature !== "ours", edited);
 check("everything is erased", (await call("DELETE", `/api/projects/${id}`, owner)).status === 200);
 check("nothing is left", [404, 410].includes((await call("GET", `/api/client/${id}`, client)).status));

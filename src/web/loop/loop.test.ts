@@ -20,9 +20,9 @@ const snapshot: Snapshot = {
   ],
   questions: [{ id: "q1", decisionId: "q1", ask: "Which pages?", options: ["Home", "Menu"] }],
 };
-const clientView: ClientView = { state: "waiting", snapshot, answered: [], expiresAt: Date.UTC(2027, 0, 13) };
+const clientView: ClientView = { state: "waiting", snapshot, answered: [], agreed: [], expiresAt: Date.UTC(2027, 0, 13) };
 const ownerView: OwnerView = {
-  id: "p1", state: "needs-approval", snapshot, round: 1, canEmail: false, comments: [{ at: 1, text: "Soon please" }],
+  id: "p1", agreed: [], state: "needs-approval", snapshot, round: 1, canEmail: false, comments: [{ at: 1, text: "Soon please" }],
   rules: { freedom: 1, dailyEmails: 3, remindAfterDays: 3, maxRounds: 4 },
   pending: { id: "d1", purpose: "questions", subject: "A few questions", body: "Hello" },
   proposals: [{ id: "x", questionId: "q1", decisionId: "q1", text: "not sure yet", kind: "open" }],

@@ -132,6 +132,7 @@ export const reading = {
 
 export const result = {
   heading: (count: number) => (count === 1 ? "Ask this one thing" : "Ask these " + (words[count] ?? count) + " things") + " before you send a price.",
+  signed: "Your client signed off. Start with what you both agreed.",
   nothingLeft: "Nothing left to ask. Now decide your price.",
   asksNothing: (count: number) => "Your reply has no questions now, but " + points(count) + " still open.",
   nothingClear: "Nothing in their message was clear enough. Read it once more, or add a point yourself.",

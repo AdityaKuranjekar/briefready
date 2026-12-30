@@ -3,7 +3,7 @@ import { type Added, append, type Entry, type EntryKind, makeReceipt, publicKeyO
 import { decide, move, type LoopSignal } from "../loop/machine";
 import {
   DEFAULT_RULES, LIMITS, type ClientReply, type ClientView, type EmailDraft, type LoopEvent, type LoopState,
-  type OwnerAction, type OwnerView, type Proposal, type Rules, type Signoff, type Snapshot,
+  type Agreed, type OwnerAction, type OwnerView, type Proposal, type Rules, type Signoff, type Snapshot,
 } from "../loop/types";
 import * as check from "../loop/validate";
 import { createCloudflareCounter, hashVisitor, type Counter, type CounterBinding } from "./counter";
@@ -54,7 +54,7 @@ interface Room {
   askedAt?: number;
   emails: { day: number; count: number };
   pending?: EmailDraft;
-  proposals: (Proposal & { version: number })[];
+  proposals: (Proposal & { version: number; /** The question as the client saw it. */ ask?: string })[];
   comments: { at: number; text: string }[];
   events: LoopEvent[];
   signoff?: Signoff;
@@ -271,6 +271,7 @@ export class ProjectRoom {
         this.record(room, "owner", "client-email-set");
         return this.note(room, "owner", "Client email set");
       case "draft-email": {
+        if (action.purpose === "signoff" && !this.anythingAgreed(room)) throw invalid();
         const { purpose } = action;
         const before = room.state === "needs-approval" ? room.back : room.state;
         if (purpose === "questions" && (room.round >= room.rules.maxRounds || !room.snapshot.questions.length)) throw outOfDate();
@@ -346,6 +347,19 @@ export class ProjectRoom {
     room.pending = { id: randomKey(12), ...draftEmail(purpose, room.snapshot, room.expiresAt, this.answered(room)) };
   }
 
+  /** The last accepted answer to each question. One that is asked again in a newer version no longer counts. */
+  private agreed(room: Room): Agreed[] {
+    const { version, questions } = room.snapshot;
+    const last = new Map(room.proposals.filter((entry) => entry.version === version || !questions.some(({ id }) => id === entry.questionId))
+      .map((entry) => [entry.questionId, entry]));
+    return [...last.values()].flatMap(({ ask, text, decided }) => ask && decided === "accepted" ? [{ ask, answer: text }] : []);
+  }
+
+  /** Nobody can sign for nothing: a confirmed point or an accepted answer comes first. */
+  private anythingAgreed(room: Room): boolean {
+    return room.snapshot.points.some(({ status }) => status === "confirmed") || this.agreed(room).length > 0;
+  }
+
   /** Writes the next email and leaves it for the owner. Nothing is sent, accepted or signed here. */
   private prepare(room: Room): void {
     if (room.pending || (room.state !== "answered" && room.state !== "ready")) return;
@@ -354,6 +368,7 @@ export class ProjectRoom {
     // Sign-off waits until the owner has reviewed every answer.
     if (!ask && this.toReview(room)) return;
     const purpose = ask ? "questions" : "signoff";
+    if (purpose === "signoff" && !this.anythingAgreed(room)) return;
     if (decide(room.rules.freedom, purpose) !== "refuse") this.draft(room, purpose, "system", "Next email prepared");
   }
 
@@ -441,7 +456,7 @@ export class ProjectRoom {
     for (const { question, text, last } of fresh) {
       if (last && !last.decided) room.proposals.splice(room.proposals.indexOf(last), 1);
       room.proposals.push({
-        id: randomKey(12), questionId: question.id, decisionId: question.decisionId, text, kind: answerKind(text), version,
+        id: randomKey(12), questionId: question.id, decisionId: question.decisionId, ask: question.ask, text, kind: answerKind(text), version,
       });
       this.record(room, "client", "answer-given", [question.id, text, version]);
     }
@@ -455,14 +470,16 @@ export class ProjectRoom {
   private async sign(room: Room, { version, name }: { version: number; name: string }): Promise<void> {
     if (version !== room.snapshot.version) throw outOfDate();
     if (room.signoff?.name === name) return;
+    if (!this.anythingAgreed(room)) throw invalid();
     this.step(room, "sign", "client", "Signed off");
-    room.signoff = { name, version, at: this.deps.now(), digest: await sha256(JSON.stringify(room.snapshot)) };
+    room.signoff = { name, version, at: this.deps.now(), digest: await sha256(JSON.stringify([room.snapshot, this.agreed(room)])) };
     if (!room.chain) return;
     const { title, points } = room.snapshot;
+    const agreed = this.agreed(room);
     const confirmed = points.filter((point) => point.status === "confirmed");
-    this.record(room, "client", "signed", signedData(title, confirmed));
+    this.record(room, "client", "signed", signedData(title, confirmed, agreed));
     await this.seal(room);
-    room.receipt = await makeReceipt(title, confirmed, room.chain, this.receiptKey);
+    room.receipt = await makeReceipt(title, confirmed, room.chain, this.receiptKey, agreed);
   }
 
   private async ownerView(room: Room, { key: ownerKey, visitor }: Call): Promise<OwnerView> {
@@ -470,14 +487,14 @@ export class ProjectRoom {
     return {
       id, state, snapshot, rules, round, clientEmail, canEmail: this.deps.mailer.ready,
       ...(pending ? { pending: { ...pending, body: withLink(pending.body, room, await firstClientKey(ownerKey)) } } : {}),
-      proposals: room.proposals.map(({ version: _, ...proposal }) => proposal),
+      proposals: room.proposals.map(({ version: _, ask: __, ...proposal }) => proposal), agreed: this.agreed(room),
       comments, events, signoff, receipt, expiresAt, toReview: this.toReview(room), emailsLeft: await this.emailsLeft(room, visitor),
     };
   }
 
   private clientView(room: Room): ClientView {
     const { state, snapshot, signoff, receipt, expiresAt } = room;
-    return { state, snapshot, answered: this.answered(room), signoff, receipt, expiresAt };
+    return { state, snapshot, answered: this.answered(room), agreed: this.agreed(room), signoff, receipt, expiresAt };
   }
 }
 

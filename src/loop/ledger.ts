@@ -2,7 +2,7 @@
  * The record of a project as a hash chain, and the receipt made at sign-off. See docs/LEDGER.md.
  * Web Crypto only, so the Worker and the browser get the same answers. The chain holds hashes and kinds, never text.
  */
-import type { SharedPoint } from "./types";
+import type { Agreed, SharedPoint } from "./types";
 
 const KINDS = [
   "project-created", "version-published", "rules-changed", "client-email-set", "email-drafted", "email-rejected",
@@ -29,9 +29,11 @@ export interface Receipt {
   title: string;
   /** The confirmed points, as the client saw them. */
   points: SharedPoint[];
+  /** The client's answers that the owner accepted. */
+  agreed: Agreed[];
   chain: Entry[];
   head: string;
-  /** ECDSA P-256 over the format, title, points and head. Null when the server had no key. */
+  /** ECDSA P-256 over the format, title, points, answers and head. Null when the server had no key. */
   signature: string | null;
 }
 
@@ -52,8 +54,10 @@ const entryHash = ({ seq, at, who, kind, content, prev }: Omit<Entry, "hash">) =
 
 const pointList = (points: SharedPoint[]) => points.map(({ id, title, status, quote }) => [id, title, status, quote ?? null]);
 
+const answerList = (agreed: Agreed[]) => agreed.map(({ ask, answer }) => [ask, answer]);
+
 /** What the "signed" entry commits to, so the words in a receipt can be checked even without a signature. */
-export const signedData = (title: string, points: SharedPoint[]) => [title, pointList(points)];
+export const signedData = (title: string, points: SharedPoint[], agreed: Agreed[] = []) => [title, pointList(points), answerList(agreed)];
 
 export async function append(chain: Entry[], { at, who, kind, data }: Added): Promise<Entry[]> {
   const body = {
@@ -63,8 +67,8 @@ export async function append(chain: Entry[], { at, who, kind, data }: Added): Pr
   return [...chain, { ...body, hash: await entryHash(body) }];
 }
 
-const signedBytes = ({ format, title, points, head }: Omit<Receipt, "signature" | "chain">) =>
-  encoder.encode(JSON.stringify([format, title, pointList(points), head]));
+const signedBytes = ({ format, title, points, agreed, head }: Omit<Receipt, "signature" | "chain">) =>
+  encoder.encode(JSON.stringify([format, title, pointList(points), answerList(agreed), head]));
 
 const toBase64 = (bytes: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 const fromBase64 = (text: string) => Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
@@ -82,9 +86,9 @@ export async function publicKeyOf(privateKey: string | undefined): Promise<JsonW
 }
 
 /** A missing or broken key gives an unsigned receipt. It never stops a sign-off. */
-export async function makeReceipt(title: string, points: SharedPoint[], chain: Entry[], privateKey?: string): Promise<Receipt> {
+export async function makeReceipt(title: string, points: SharedPoint[], chain: Entry[], privateKey?: string, agreed: Agreed[] = []): Promise<Receipt> {
   const body = {
-    format: "briefready-receipt-1" as const, title, points: points.filter((point) => point.status === "confirmed"),
+    format: "briefready-receipt-1" as const, title, points: points.filter((point) => point.status === "confirmed"), agreed,
     head: chain.at(-1)?.hash ?? START,
   };
   let signature: string | null = null;
@@ -120,6 +124,7 @@ const RECEIPT: Fields = {
   format: (value) => value === "briefready-receipt-1",
   title: text,
   points: listOf({ id: text, title: text, status: text, quote: text }, ["quote"]),
+  agreed: listOf({ ask: text, answer: text }),
   chain: listOf({ seq: whole, at: whole, who: text, kind: text, content: text, prev: text, hash: text }),
   head: text,
   signature: (value) => value === null || typeof value === "string",
@@ -174,8 +179,8 @@ export async function checkReceipt(file: string, publicKey: JsonWebKey | null): 
   const signed = [...receipt.chain].reverse().find((entry) => entry.kind === "signed");
   if (!signed) {
     problems.push("There is no sign-off entry in the record.");
-  } else if (signed.content !== await sha256(JSON.stringify(signedData(receipt.title, receipt.points)))) {
-    problems.push("The title or a confirmed point was changed after sign-off.");
+  } else if (signed.content !== await sha256(JSON.stringify(signedData(receipt.title, receipt.points, receipt.agreed)))) {
+    problems.push("The title, a confirmed point or an agreed answer was changed after sign-off.");
   }
   return { problems, signature: await signatureState(receipt, publicKey), receipt };
 }

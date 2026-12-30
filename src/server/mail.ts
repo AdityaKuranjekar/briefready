@@ -38,7 +38,7 @@ export const LINK = "{{link}}";
 const wording = {
   questions: ["A few questions about your project", "There are a few questions before the work can go ahead."],
   reminder: ["Reminder: questions about your project", "This is a reminder. These questions are still waiting for your answer."],
-  signoff: ["Please check and sign off your project brief", "The brief is ready. Please check it and sign it off."],
+  signoff: ["Please check and sign off your project brief", "Please check what is agreed and what is still open. If it is right, sign it off."],
 } as const;
 
 /** One line, with no web address: the only link in our mail is ours. */

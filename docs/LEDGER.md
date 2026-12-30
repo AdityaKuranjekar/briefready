@@ -17,13 +17,13 @@ open, stopped, signed. Each entry has:
 The record holds hashes and kinds, never message text. A reminder is sent by our service under the owner's
 rule and is written as the owner's. The app's own steps that send nothing are not written.
 
-The receipt holds the brief title, the confirmed points as the client saw them, the record, its last hash and
-an ECDSA P-256 signature over the title, points and last hash.
+The receipt holds the brief title, the confirmed points as the client saw them, the answers the owner accepted, the record, its last hash and
+an ECDSA P-256 signature over the title, points, answers and last hash.
 
 ## What it proves
 
 - No entry in the file was changed, removed, added or moved without the check saying so.
-- The title and confirmed points match the sign-off entry.
+- The title, confirmed points and agreed answers match the sign-off entry.
 - If the check says the signature is ours, this site's key signed this title, these points and this last hash,
   so the record behind them has not been rewritten since.
 

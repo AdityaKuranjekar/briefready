@@ -36,7 +36,7 @@ export function placeCard(target: { top: number; bottom: number; left: number; r
   const bottom = view.height - card.height - GAP;
   if (view.width < 600) {
     // The top edge only when the element is low and the card fits above where it starts.
-    const lower = target.bottom > bottom && target.top >= card.height + GAP * 2;
+    const lower = target.top >= card.height + GAP * 2;
     return { left: GAP, top: lower ? GAP : bottom };
   }
   if (target.right !== undefined && target.right + GAP * 2 + card.width <= view.width) {
