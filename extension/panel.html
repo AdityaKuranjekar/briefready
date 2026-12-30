@@ -10,6 +10,10 @@
   <main>
     <h1>BriefReady</h1>
     <p id="note" role="status">Select a client's message, then right-click it and pick "Check with BriefReady". Or press Alt+Shift+B.</p>
+    <section id="pinned-box" hidden>
+      <p id="pinned-note" class="small"></p>
+      <button type="button" id="unpin">Unpin</button>
+    </section>
     <div id="found" hidden>
       <p id="counts"></p>
       <p id="private"></p>
@@ -19,9 +23,15 @@
         <ol id="questions"></ol>
         <button type="button" id="copy">Copy questions</button>
       </section>
+      <button type="button" id="pin">Pin this brief</button>
       <button type="button" id="open">Open full brief</button>
       <p class="small">Checked on this device with fixed rules. No AI, nothing sent. "Open full brief" opens our website with this text.</p>
     </div>
+    <section id="diff" hidden>
+      <p id="against" role="status"></p>
+      <div id="changes"></div>
+      <button type="button" id="copy-reply">Copy reply</button>
+    </section>
   </main>
   <script type="module" src="panel.js"></script>
 </body>

@@ -10,7 +10,7 @@ function selectedText() {
   return String(window.getSelection() ?? "");
 }
 
-async function check(tab, target, fallback = "") {
+async function check(tab, target, fallback = "", mode = "check") {
   // The panel may only be opened straight from the click or the shortcut, so nothing is awaited before this.
   const opened = chrome.sidePanel.open({ tabId: tab.id });
   let text = "";
@@ -20,16 +20,19 @@ async function check(tab, target, fallback = "") {
   } catch {
     // Some pages, such as the Chrome Web Store, refuse scripts.
   }
-  await chrome.storage.session.set({ pending: { text: text || fallback, at: Date.now() } });
+  await chrome.storage.session.set({ pending: { text: text || fallback, at: Date.now(), mode } });
   await opened;
 }
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({ id: "check", title: "Check with BriefReady", contexts: ["selection"] });
+  chrome.contextMenus.create({ id: "compare", title: "Check against the pinned brief", contexts: ["selection"] });
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (tab) check(tab, { tabId: tab.id, frameIds: [info.frameId ?? 0] }, info.selectionText);
+  if (!tab) return;
+  const mode = info.menuItemId === "compare" ? "compare" : "check";
+  check(tab, { tabId: tab.id, frameIds: [info.frameId ?? 0] }, info.selectionText, mode);
 });
 
 // The toolbar button and the shortcut.
