@@ -23,7 +23,7 @@ async function readBakery(page) {
   await page.fill(message, bakery);
   await submit(page);
   await toReply(page);
-  await page.locate(by("heading", "Can I quote this?"));
+  await page.locate(by("heading", "Can I price this?"));
 }
 
 async function pressEscape(page) {
@@ -83,7 +83,7 @@ test("Light panel after the brief in Chrome", { timeout: 120_000 }, async (suite
 
   await scenario("quote check shows verdict, settled count and reasons, and updates when an open point is settled", async (page) => {
     await readBakery(page);
-    const quoteCheck = by("region", "Can I quote this?");
+    const quoteCheck = by("region", "Can I price this?");
     await expectText(page, quoteCheck, "Not yet");
     await expectText(page, quoteCheck, "decisions settled");
     const before = await page.evaluate(() => ({
@@ -169,7 +169,7 @@ test("Light panel after the brief in Chrome", { timeout: 120_000 }, async (suite
     await expectText(page, dialog, "Copy or download");
     await page.click(by("button", "Markdown", dialog));
     await until(() => page.evaluate(() => document.querySelector(".br-preview")?.textContent?.includes("#")), "markdown preview");
-    await page.click(by("button", "Copy", dialog));
+    await page.click(by("button", "Copy text", dialog));
     await expectText(page, dialog, "Copied to clipboard.");
 
     await pressEscape(page);
@@ -213,9 +213,9 @@ test("Light panel after the brief in Chrome", { timeout: 120_000 }, async (suite
   await scenario("Ctrl+K opens the command menu, filters commands, runs Settings and closes with Esc", async (page) => {
     await readBakery(page);
     await pressCtrlK(page);
-    const menu = by("dialog", "Command menu");
+    const menu = by("dialog", "Quick menu");
     await page.locate(menu);
-    const search = by("combobox", "Search commands", menu);
+    const search = by("combobox", "Search actions", menu);
     await page.locate(search);
     await pressEscape(page);
     await until(async () => !await page.exists(menu), "Command menu to close on Esc");
@@ -262,10 +262,10 @@ test("Light panel after the brief in Chrome", { timeout: 120_000 }, async (suite
       await until(async () => !await page.exists(by("dialog", "Settings")), "Settings to close");
 
       await pressCtrlK(page);
-      await page.locate(by("dialog", "Command menu"));
+      await page.locate(by("dialog", "Quick menu"));
       const menu = await auditScreen(page, width, `${width}px Command menu`);
       await pressEscape(page);
-      await until(async () => !await page.exists(by("dialog", "Command menu")), "Command menu to close");
+      await until(async () => !await page.exists(by("dialog", "Quick menu")), "Command menu to close");
 
       await page.click(by("button", "New message"));
       await page.locate(by("region", "Recent briefs"));

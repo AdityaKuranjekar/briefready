@@ -6,7 +6,7 @@
   gap: 0.75rem;
   padding: 0.75rem 1rem;
   border-top: 1px solid var(--line);
-  background: var(--paper, #fff6f0);
+  background: var(--w-cream);
   color: var(--ink);
   font-size: 0.875rem;
 }
