@@ -1,0 +1,26 @@
+html:has(.loop-page) { background: var(--w-cream); }
+.loop { display: flex; flex-direction: column; gap: 18px; min-width: 0; overflow-wrap: anywhere; }
+.loop-page { width: min(680px, 100% - 32px); margin-inline: auto; padding-block: 24px 48px; }
+.loop-page h1 { font-size: 30px; margin-bottom: 8px; }
+.loop h2 { font-size: 22px; }
+.loop h3 { font-size: 19px; font-weight: 600; margin-bottom: 8px; }
+.loop form, .loop section, .loop-page > div, .loop-plain { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.loop-page > div { align-items: stretch; gap: 18px; }
+.loop fieldset { border: 0; min-width: 0; }
+.loop form, .loop-plain, .loop-question, .loop label, .loop-list { width: 100%; }
+.loop-question { padding: 14px; border-radius: 14px; background: #fff; }
+.loop-question legend { float: left; width: 100%; font-weight: 600; margin-bottom: 8px; }
+.loop-question legend + * { clear: both; }
+.loop textarea { display: block; width: 100%; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 10px; background: #fff; resize: vertical; }
+.loop input[type="radio"], .loop input[type="checkbox"] { flex: none; width: 24px; height: 24px; min-height: 0; accent-color: var(--w-ink); }
+.loop-option { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.loop-option:has(:checked) span { font-weight: 650; }
+.loop-list > li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.loop-numbered { padding-left: 24px; list-style: decimal; }
+.loop-status { padding: 0 10px; border-radius: 12px; font-size: 16px; font-weight: 600; color: var(--w-ink); }
+.loop-confirmed { background: var(--w-mint); }
+.loop-unclear { background: var(--w-amber); }
+.loop-missing { background: var(--w-pink); }
+.loop-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.loop-text { white-space: pre-wrap; }
+.loop .primary { display: inline-flex; align-items: center; justify-content: center; }
