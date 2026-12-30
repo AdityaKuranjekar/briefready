@@ -1,3 +1,4 @@
+import { GuardDemo } from "./GuardDemo";
 import "./trust.css";
 
 export type TrustMeasure = {
@@ -137,6 +138,8 @@ export function TrustPage({ result, onBack }: TrustPageProps) {
             </section>
           </>
         )}
+
+        <GuardDemo />
 
         <section className="trust-card" aria-labelledby="trust-rerun">
           <h2 id="trust-rerun">Run this check again</h2>
