@@ -1,0 +1,13 @@
+.media-box, .media-hidden { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.media-box h3, .media-hidden h3 { font-size: 19px; font-weight: 600; }
+.media-head, .media-foot, .media-item, .media-hidden-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; }
+.media-list, .media-hidden-list { display: flex; flex-direction: column; gap: 8px; }
+.media-item, .media-hidden-item { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.media-item.on { border-color: var(--ink); background: var(--wash); }
+.media-row-actions, .media-tools, .media-toggle, .media-hidden-info { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.media-editor { display: flex; flex-direction: column; gap: 10px; }
+.media-stage { max-height: 60svh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--wash); padding: 8px; }
+.media-canvas { display: block; max-width: 100%; height: auto; touch-action: none; cursor: crosshair; }
+.media-tag { padding: 2px 10px; border-radius: 12px; background: var(--wash); font-size: 15px; font-weight: 600; }
+.media-val { font-size: 16px; word-break: break-word; }
+.media-locked { font-size: 15px; color: var(--soft); font-weight: 500; }
