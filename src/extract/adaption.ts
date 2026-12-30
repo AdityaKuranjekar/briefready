@@ -52,7 +52,7 @@ export function askAdaption(
   });
   return requestText(() => fetch(ENDPOINT, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey.trim()}`, "User-Agent": "BriefReady/1.0" },
     body,
     signal: budget.signal,
   }), pick, budget, retry);

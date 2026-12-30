@@ -101,6 +101,7 @@ interface RequestLog {
   costUsd?: number;
   ms: number;
   attempts: number;
+  refused?: string;
   characters: number;
   pointsKept: number;
   pointsDropped: Record<string, number>;
@@ -387,9 +388,16 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
       let usage: Usage | undefined;
       const metered = ({ model, price }: Provider) => meteredFetch({
         counter: deps.counter, model, price, day, ceiling,
-        fetch: (input, init) => {
+        fetch: async (input, init) => {
           log.attempts++;
-          return deps.fetch ? deps.fetch(input, init) : globalThis.fetch(input, init);
+          const response = await (deps.fetch ? deps.fetch(input, init) : globalThis.fetch(input, init));
+          // The reason a provider refused, as its short code only: its message could repeat their words.
+          if (!response.ok) {
+            const body = await response.clone().json().catch(() => null) as { error?: { code?: unknown; param?: unknown; type?: unknown } } | null;
+            const short = (value: unknown) => /^[\w.-]{1,40}$/.test(String(value ?? "")) ? String(value) : "";
+            log.refused = `${response.status} ${short(body?.error?.code)} ${short(body?.error?.param)} ${short(body?.error?.type)} ${body ? "" : "not-json"}`.trim();
+          }
+          return response;
         },
         onUsage: (used) => {
           usage = {
