@@ -5,5 +5,21 @@
     "split": "locked",
     "count": 60,
     "url": null
+  },
+  {
+    "timestamp": "2026-12-30T17:05:09.578Z",
+    "mode": "live",
+    "split": "locked",
+    "count": 60,
+    "url": "http://localhost:8812",
+    "provider": "adaption"
+  },
+  {
+    "timestamp": "2026-12-30T17:05:31.038Z",
+    "mode": "live",
+    "split": "locked",
+    "count": 60,
+    "url": "http://localhost:8812",
+    "provider": "gemini"
   }
 ]

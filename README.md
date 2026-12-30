@@ -4,7 +4,7 @@
 
 **Turn a vague client message into a brief you can price.**
 
-[**Try it live**](https://briefready.briefready.workers.dev) (no sign-in) · [Features](#features) · [Quick start](#quick-start) · [Docs](#docs)
+[**Try it live**](https://briefready.briefready.workers.dev) (no sign-in, no API key) · [Features](#features) · [Benchmarks](#benchmarks) · [Tools](#tools-we-use) · [Quick start](#quick-start) · [Docs](#docs)
 
 ![A client message is pasted, read, turned into one question, then a draft brief, a reply and a checklist](docs/images/demo.gif)
 
@@ -19,6 +19,12 @@ BriefReady reads a client message in English or Hinglish and keeps three things 
 - **Missing:** they never mentioned it, and it changes the job.
 
 Then it writes a short reply, a project brief and a checklist. AI only suggests. Plain code decides. It never offers a price or a date for you.
+
+## Who it is for
+
+Freelancers and small teams who get jobs as chat messages and must reply with a price. Paste the message, see what is settled and what isn't, then send a reply with at most three questions.
+
+> This is the Round 3 branch. The live site runs the [`main`](https://github.com/AdityaKuranjekar/briefready/tree/main) version, so some features below are not on it yet.
 
 ## Features
 
@@ -116,23 +122,54 @@ More detail is in [the architecture notes](docs/ARCHITECTURE.md).
 - A reading is not stored on our server. Your draft stays in your browser.
 - If you create a client link, the project is stored on our server so the client can answer. It is kept up to 14 days.
 
-## Accuracy
+## Benchmarks
 
-Copied from [`src/web/trust/result.json`](src/web/trust/result.json). Mode: rules only, without AI. Its 60 messages were kept locked while we built and used once. They are AI-written, with an AI-made answer key that people have not checked yet.
+Sixty messages were kept locked while we built. We ran them once with each reader on 30 December 2026.
 
-| Measure | Wrong | Most we allow | Met |
-|---|---:|---:|---|
-| Wrongly marked confirmed | 4 of 57 | 10% | Yes |
-| Unclear words we did not flag | 13 of 55 | 20% | **No** |
-| Missing decisions we did not list | 9 of 73 | 10% | **No** |
-| Private details left visible | 2 of 10 | 0.01% | **No** |
-| Quotes that do not match | 0 of 203 | 0% | Yes |
+![Mistakes on 60 locked messages for our rules, Gemini and Adaption. The table below has every number](docs/images/benchmark-r3.svg)
 
-The AI path has not been measured on this set. The targets were chosen after a first run on 60 other messages.
+| Kind of mistake | Our rules, no AI | Gemini | Adaption | Most we allow |
+|---|---:|---:|---:|---:|
+| Open points called settled | 7.0% (4 of 57) ✅ | 7.5% (5 of 67) ✅ | 4.6% (3 of 65) ✅ | 10% |
+| Unclear words missed | 23.6% (13 of 55) ❌ | 20.0% (11 of 55) ✅ | 12.7% (7 of 55) ✅ | 20% |
+| Missing decisions not listed | 12.3% (9 of 73) ❌ | 8.2% (6 of 73) ✅ | 5.5% (4 of 73) ✅ | 10% |
+| Quotes that don't match | 0.0% (0 of 203) ✅ | 0.0% (0 of 193) ✅ | 0.0% (0 of 207) ✅ | 0% |
+| Private details left visible | 20.0% (2 of 10) ❌ | 20.0% (2 of 10) ❌ | 20.0% (2 of 10) ❌ | 0.01% |
+| **Messages with no mistake in the first four rows** | 41 of 60 | 46 of 60 | 49 of 60 | |
+| **Typical wait** | instant | 2.9 s | 4.1 s | |
 
-## Tools used
+- Both AIs meet 4 of 5 limits. Our rules alone meet 2.
+- Gemini and Adaption tied on 55 of 60 messages, so the gap between them is too small to call.
+- The private details left visible are both website links.
+- AI wrote the messages and the answer key, and no person has checked them yet. It is one run each, on a laptop. The limits were chosen after a first run on 60 other messages.
+- Results: [rules](bench/r3/results/rules.json), [Gemini](bench/r3/results/live-gemini.json), [Adaption](bench/r3/results/live-adaption.json). Messages: [`cases.json`](bench/r3/cases.json).
 
-React, TypeScript, Vite, Vitest, Biome, pdf.js, Cloudflare Workers and Durable Objects, GitHub Actions, MCP, Docker and Terraform files for AWS.
+## Tools we use
+
+| Part | Tool | What it does here |
+|---|---|---|
+| Front end | React 19, TypeScript, Vite | The screens, in plain CSS with no UI kit |
+| Files | pdf.js | Reads a PDF inside your browser |
+| Server | Cloudflare Workers | Checks each request and holds the keys |
+| Storage | Durable Objects | Limits, AI budget and client project rooms |
+| First AI | Gemini 3.5 Flash-Lite | Suggests points, each with a quote |
+| Second AI | Adaption, `qwen4-35b-a3b` | Backup reader |
+| Assistants | MCP server | Lets an AI assistant use our rules |
+| Browser | Chrome extension | Side panel, checks on your device |
+| Tests | Vitest, real Chrome, Biome | Units, browser scenarios, code style |
+| Automatic checks | GitHub Actions | Runs the checks on each push |
+| Other hosting | Docker and Terraform for AWS | Written, not deployed |
+
+## Analytics
+
+| Tool | What it sees | What it never sees |
+|---|---|---|
+| Our own log line | Time, tokens, cost, points kept | The client's words |
+| Microsoft Clarity | The home page only, after you press Allow | Messages, files and results |
+| Sentry | Errors | Message text |
+| UptimeRobot | Whether the site answers, every 5 minutes | Anything a visitor does |
+
+More in [the analytics notes](docs/ANALYTICS.md).
 
 ## Needs a login or key to switch on
 

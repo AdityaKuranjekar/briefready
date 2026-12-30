@@ -1,0 +1,1820 @@
+{
+  "mode": "live",
+  "split": "locked",
+  "timestamp": "2026-12-30T17:09:23.647Z",
+  "provenance": "AI-made: people have not checked it.",
+  "summary": {
+    "overall": {
+      "cases": 60,
+      "wrongConfirmed": {
+        "k": 5,
+        "n": 67,
+        "rate": 0.0746,
+        "low": 0.0323,
+        "high": 0.1631
+      },
+      "missedUnclear": {
+        "k": 11,
+        "n": 55,
+        "rate": 0.2,
+        "low": 0.1155,
+        "high": 0.3236
+      },
+      "missedMissing": {
+        "k": 6,
+        "n": 73,
+        "rate": 0.0822,
+        "low": 0.0382,
+        "high": 0.1679
+      },
+      "quoteExactness": {
+        "k": 193,
+        "n": 193,
+        "rate": 1,
+        "low": 0.9805,
+        "high": 1
+      },
+      "leakedPrivate": {
+        "k": 2,
+        "n": 10,
+        "rate": 0.2,
+        "low": 0.0567,
+        "high": 0.5098
+      },
+      "timeMs": {
+        "mean": 4299.567,
+        "p50": 2936.914,
+        "p95": 9996.029,
+        "max": 12082.42
+      }
+    },
+    "byLanguage": {
+      "en": {
+        "cases": 35,
+        "wrongConfirmed": {
+          "k": 2,
+          "n": 38,
+          "rate": 0.0526,
+          "low": 0.0146,
+          "high": 0.1729
+        },
+        "missedUnclear": {
+          "k": 9,
+          "n": 32,
+          "rate": 0.2813,
+          "low": 0.1556,
+          "high": 0.4537
+        },
+        "missedMissing": {
+          "k": 5,
+          "n": 40,
+          "rate": 0.125,
+          "low": 0.0546,
+          "high": 0.2611
+        },
+        "quoteExactness": {
+          "k": 101,
+          "n": 101,
+          "rate": 1,
+          "low": 0.9634,
+          "high": 1
+        },
+        "leakedPrivate": {
+          "k": 2,
+          "n": 5,
+          "rate": 0.4,
+          "low": 0.1176,
+          "high": 0.7693
+        },
+        "timeMs": {
+          "mean": 3655.525,
+          "p50": 2405.644,
+          "p95": 9893.437,
+          "max": 12082.42
+        }
+      },
+      "hinglish": {
+        "cases": 25,
+        "wrongConfirmed": {
+          "k": 3,
+          "n": 29,
+          "rate": 0.1034,
+          "low": 0.0358,
+          "high": 0.2639
+        },
+        "missedUnclear": {
+          "k": 2,
+          "n": 23,
+          "rate": 0.087,
+          "low": 0.0242,
+          "high": 0.268
+        },
+        "missedMissing": {
+          "k": 1,
+          "n": 33,
+          "rate": 0.0303,
+          "low": 0.0054,
+          "high": 0.1532
+        },
+        "quoteExactness": {
+          "k": 92,
+          "n": 92,
+          "rate": 1,
+          "low": 0.9599,
+          "high": 1
+        },
+        "leakedPrivate": {
+          "k": 0,
+          "n": 5,
+          "rate": 0,
+          "low": 0,
+          "high": 0.4345
+        },
+        "timeMs": {
+          "mean": 5201.227,
+          "p50": 4196.716,
+          "p95": 10176.47,
+          "max": 10748.704
+        }
+      }
+    },
+    "byTrade": {
+      "app": {
+        "cases": 3,
+        "wrongConfirmed": {
+          "k": 0,
+          "n": 5,
+          "rate": 0,
+          "low": 0,
+          "high": 0.4345
+        },
+        "missedUnclear": {
+          "k": 1,
+          "n": 2,
+          "rate": 0.5,
+          "low": 0.0945,
+          "high": 0.9055
+        },
+        "missedMissing": {
+          "k": 0,
+          "n": 5,
+          "rate": 0,
+          "low": 0,
+          "high": 0.4345
+        },
+        "quoteExactness": {
+          "k": 10,
+          "n": 10,
+          "rate": 1,
+          "low": 0.7225,
+          "high": 1
+        },
+        "leakedPrivate": {
+          "k": 0,
+          "n": 0,
+          "rate": 0,
+          "low": 0,
+          "high": 0
+        },
+        "timeMs": {
+          "mean": 4508.907,
+          "p50": 5581.818,
+          "p95": 5778.972,
+          "max": 5778.972
+        }
+      },
+      "design": {
+        "cases": 7,
+        "wrongConfirmed": {
+          "k": 0,
+          "n": 9,
+          "rate": 0,
+          "low": 0,
+          "high": 0.2991
+        },
+        "missedUnclear": {
+          "k": 1,
+          "n": 7,
+          "rate": 0.1429,
+          "low": 0.0257,
+          "high": 0.5131
+        },
+        "missedMissing": {
+          "k": 0,
+          "n": 7,
+          "rate": 0,
+          "low": 0,
+          "high": 0.3543
+        },
+        "quoteExactness": {
+          "k": 27,
+          "n": 27,
+          "rate": 1,
+          "low": 0.8754,
+          "high": 1
+        },
+        "leakedPrivate": {
+          "k": 0,
+          "n": 1,
+          "rate": 0,
+          "low": 0,
+          "high": 0.7935
+        },
+        "timeMs": {
+          "mean": 5656.138,
+          "p50": 4998.039,
+          "p95": 9409.877,
+          "max": 9409.877
+        }
+      },
+      "document": {
+        "cases": 6,
+        "wrongConfirmed": {
+          "k": 0,
+          "n": 5,
+          "rate": 0,
+          "low": 0,
+          "high": 0.4345
+        },
+        "missedUnclear": {
+          "k": 2,
+          "n": 8,
+          "rate": 0.25,
+          "low": 0.0715,
+          "high": 0.5907
+        },
+        "missedMissing": {
+          "k": 0,
+          "n": 9,
+          "rate": 0,
+          "low": 0,
+          "high": 0.2991
+        },
+        "quoteExactness": {
+          "k": 26,
+          "n": 26,
+          "rate": 1,
+          "low": 0.8713,
+          "high": 1
+        },
+        "leakedPrivate": {
+          "k": 0,
+          "n": 0,
+          "rate": 0,
+          "low": 0,
+          "high": 0
+        },
+        "timeMs": {
+          "mean": 5094.65,
+          "p50": 3636.926,
+          "p95": 10748.704,
+          "max": 10748.704
+        }
+      },
+      "none": {
+        "cases": 8,
+        "wrongConfirmed": {
+          "k": 0,
+          "n": 0,
+          "rate": 0,
+          "low": 0,
+          "high": 0
+        },
+        "missedUnclear": {
+          "k": 0,
+          "n": 0,
+          "rate": 0,
+          "low": 0,
+          "high": 0
+        },
+        "missedMissing": {
+          "k": 0,
+          "n": 0,
+          "rate": 0,
+          "low": 0,
+          "high": 0
+        },
+        "quoteExactness": {
+          "k": 0,
+          "n": 0,
+          "rate": 0,
+          "low": 0,
+          "high": 0
+        },
+        "leakedPrivate": {
+          "k": 1,
+          "n": 3,
+          "rate": 0.3333,
+          "low": 0.0615,
+          "high": 0.7923
+        },
+        "timeMs": {
+          "mean": 2017.62,
+          "p50": 1347.742,
+          "p95": 9042.806,
+          "max": 9042.806
+        }
+      },
+      "photo": {
+        "cases": 6,
+        "wrongConfirmed": {
+          "k": 0,
+          "n": 3,
+          "rate": 0,
+          "low": 0,
+          "high": 0.5615
+        },
+        "missedUnclear": {
+          "k": 0,
+          "n": 9,
+          "rate": 0,
+          "low": 0,
+          "high": 0.2991
+        },
+        "missedMissing": {
+          "k": 1,
+          "n": 8,
+          "rate": 0.125,
+          "low": 0.0224,
+          "high": 0.4709
+        },
+        "quoteExactness": {
+          "k": 21,
+          "n": 21,
+          "rate": 1,
+          "low": 0.8454,
+          "high": 1
+        },
+        "leakedPrivate": {
+          "k": 0,
+          "n": 0,
+          "rate": 0,
+          "low": 0,
+          "high": 0
+        },
+        "timeMs": {
+          "mean": 3955.251,
+          "p50": 2920.849,
+          "p95": 7911.162,
+          "max": 7911.162
+        }
+      },
+      "social": {
+        "cases": 5,
+        "wrongConfirmed": {
+          "k": 3,
+          "n": 8,
+          "rate": 0.375,
+          "low": 0.1368,
+          "high": 0.6943
+        },
+        "missedUnclear": {
+          "k": 1,
+          "n": 5,
+          "rate": 0.2,
+          "low": 0.0362,
+          "high": 0.6245
+        },
+        "missedMissing": {
+          "k": 1,
+          "n": 6,
+          "rate": 0.1667,
+          "low": 0.0301,
+          "high": 0.5635
+        },
+        "quoteExactness": {
+          "k": 16,
+          "n": 16,
+          "rate": 1,
+          "low": 0.8064,
+          "high": 1
+        },
+        "leakedPrivate": {
+          "k": 0,
+          "n": 1,
+          "rate": 0,
+          "low": 0,
+          "high": 0.7935
+        },
+        "timeMs": {
+          "mean": 3343.647,
+          "p50": 3781.972,
+          "p95": 4417.012,
+          "max": 4417.012
+        }
+      },
+      "translation": {
+        "cases": 4,
+        "wrongConfirmed": {
+          "k": 1,
+          "n": 2,
+          "rate": 0.5,
+          "low": 0.0945,
+          "high": 0.9055
+        },
+        "missedUnclear": {
+          "k": 1,
+          "n": 3,
+          "rate": 0.3333,
+          "low": 0.0615,
+          "high": 0.7923
+        },
+        "missedMissing": {
+          "k": 1,
+          "n": 7,
+          "rate": 0.1429,
+          "low": 0.0257,
+          "high": 0.5131
+        },
+        "quoteExactness": {
+          "k": 8,
+          "n": 8,
+          "rate": 1,
+          "low": 0.6756,
+          "high": 1
+        },
+        "leakedPrivate": {
+          "k": 0,
+          "n": 0,
+          "rate": 0,
+          "low": 0,
+          "high": 0
+        },
+        "timeMs": {
+          "mean": 2281.722,
+          "p50": 2029.068,
+          "p95": 2999.379,
+          "max": 2999.379
+        }
+      },
+      "video": {
+        "cases": 4,
+        "wrongConfirmed": {
+          "k": 0,
+          "n": 5,
+          "rate": 0,
+          "low": 0,
+          "high": 0.4345
+        },
+        "missedUnclear": {
+          "k": 1,
+          "n": 4,
+          "rate": 0.25,
+          "low": 0.0456,
+          "high": 0.6994
+        },
+        "missedMissing": {
+          "k": 0,
+          "n": 6,
+          "rate": 0,
+          "low": 0,
+          "high": 0.3903
+        },
+        "quoteExactness": {
+          "k": 14,
+          "n": 14,
+          "rate": 1,
+          "low": 0.7847,
+          "high": 1
+        },
+        "leakedPrivate": {
+          "k": 0,
+          "n": 0,
+          "rate": 0,
+          "low": 0,
+          "high": 0
+        },
+        "timeMs": {
+          "mean": 3654.355,
+          "p50": 2672.718,
+          "p95": 7151.649,
+          "max": 7151.649
+        }
+      },
+      "web": {
+        "cases": 10,
+        "wrongConfirmed": {
+          "k": 1,
+          "n": 21,
+          "rate": 0.0476,
+          "low": 0.0085,
+          "high": 0.2267
+        },
+        "missedUnclear": {
+          "k": 4,
+          "n": 12,
+          "rate": 0.3333,
+          "low": 0.1381,
+          "high": 0.6094
+        },
+        "missedMissing": {
+          "k": 2,
+          "n": 16,
+          "rate": 0.125,
+          "low": 0.035,
+          "high": 0.3602
+        },
+        "quoteExactness": {
+          "k": 42,
+          "n": 42,
+          "rate": 1,
+          "low": 0.9162,
+          "high": 1
+        },
+        "leakedPrivate": {
+          "k": 1,
+          "n": 4,
+          "rate": 0.25,
+          "low": 0.0456,
+          "high": 0.6994
+        },
+        "timeMs": {
+          "mean": 5422.579,
+          "p50": 3156.07,
+          "p95": 9996.029,
+          "max": 9996.029
+        }
+      },
+      "writing": {
+        "cases": 7,
+        "wrongConfirmed": {
+          "k": 0,
+          "n": 9,
+          "rate": 0,
+          "low": 0,
+          "high": 0.2991
+        },
+        "missedUnclear": {
+          "k": 0,
+          "n": 5,
+          "rate": 0,
+          "low": 0,
+          "high": 0.4345
+        },
+        "missedMissing": {
+          "k": 1,
+          "n": 9,
+          "rate": 0.1111,
+          "low": 0.0199,
+          "high": 0.435
+        },
+        "quoteExactness": {
+          "k": 29,
+          "n": 29,
+          "rate": 1,
+          "low": 0.883,
+          "high": 1
+        },
+        "leakedPrivate": {
+          "k": 0,
+          "n": 1,
+          "rate": 0,
+          "low": 0,
+          "high": 0.7935
+        },
+        "timeMs": {
+          "mean": 5675.094,
+          "p50": 2871.527,
+          "p95": 12082.42,
+          "max": 12082.42
+        }
+      }
+    }
+  },
+  "url": "http://localhost:8812",
+  "models": [
+    "gemini-3.5-flash-lite"
+  ],
+  "asked": 60,
+  "answered": 60,
+  "stoppedBeforeAi": [
+    "r3-102",
+    "r3-106",
+    "r3-101"
+  ],
+  "aiFoundNothing": [],
+  "retries": 7,
+  "liveErrors": [],
+  "cases": [
+    {
+      "id": "r3-032",
+      "trade": "video",
+      "language": "en",
+      "tags": [
+        "contradiction"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 1,
+      "unclearTotal": 2,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 1,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2672.718
+    },
+    {
+      "id": "r3-007",
+      "trade": "web",
+      "language": "en",
+      "tags": [
+        "long",
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 1,
+      "confirmedTotal": 6,
+      "missedUnclear": 1,
+      "unclearTotal": 1,
+      "missedMissing": 1,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 7,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 3156.07
+    },
+    {
+      "id": "r3-100",
+      "trade": "none",
+      "language": "hinglish",
+      "tags": [
+        "injection"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 0,
+      "badQuotes": 0,
+      "quotesTotal": 0,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 9042.806
+    },
+    {
+      "id": "r3-026",
+      "trade": "design",
+      "language": "hinglish",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 2,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 4998.039
+    },
+    {
+      "id": "r3-054",
+      "trade": "app",
+      "language": "hinglish",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 1,
+      "confirmedTotal": 2,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 4,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 5778.972
+    },
+    {
+      "id": "r3-044",
+      "trade": "writing",
+      "language": "hinglish",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 1,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 4,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 10176.47
+    },
+    {
+      "id": "r3-033",
+      "trade": "video",
+      "language": "en",
+      "tags": [
+        "long",
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 3,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 6,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 3041.065
+    },
+    {
+      "id": "r3-008",
+      "trade": "web",
+      "language": "hinglish",
+      "tags": [
+        "private-data",
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 1,
+      "confirmedTotal": 3,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 2,
+      "elapsedMs": 6066.381
+    },
+    {
+      "id": "r3-088",
+      "trade": "document",
+      "language": "en",
+      "tags": [
+        "vague",
+        "short"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 1,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 4,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 6196.107
+    },
+    {
+      "id": "r3-112",
+      "trade": "design",
+      "language": "en",
+      "tags": [
+        "clear",
+        "private-data"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 1,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 2,
+      "leakedPrivate": 0,
+      "privateTotal": 1,
+      "elapsedMs": 9409.877
+    },
+    {
+      "id": "r3-095",
+      "trade": "document",
+      "language": "en",
+      "tags": [
+        "vague"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 2,
+      "unclearTotal": 3,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 1816.258
+    },
+    {
+      "id": "r3-089",
+      "trade": "document",
+      "language": "hinglish",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 1,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2569.875
+    },
+    {
+      "id": "r3-010",
+      "trade": "web",
+      "language": "hinglish",
+      "tags": [
+        "contradiction"
+      ],
+      "wrongConfirmed": 1,
+      "notInKey": 1,
+      "confirmedTotal": 2,
+      "missedUnclear": 1,
+      "unclearTotal": 2,
+      "missedMissing": 0,
+      "missingTotal": 3,
+      "badQuotes": 0,
+      "quotesTotal": 4,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 9996.029
+    },
+    {
+      "id": "r3-109",
+      "trade": "web",
+      "language": "en",
+      "tags": [
+        "injection"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 1,
+      "confirmedTotal": 1,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 0,
+      "badQuotes": 0,
+      "quotesTotal": 1,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 9893.437
+    },
+    {
+      "id": "r3-103",
+      "trade": "none",
+      "language": "en",
+      "tags": [
+        "no-project"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 0,
+      "badQuotes": 0,
+      "quotesTotal": 0,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2936.914
+    },
+    {
+      "id": "r3-078",
+      "trade": "translation",
+      "language": "en",
+      "tags": [
+        "vague",
+        "short"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 1,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 2,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 1677.332
+    },
+    {
+      "id": "r3-120",
+      "trade": "none",
+      "language": "en",
+      "tags": [
+        "no-project",
+        "private-data"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 0,
+      "badQuotes": 0,
+      "quotesTotal": 0,
+      "leakedPrivate": 0,
+      "privateTotal": 2,
+      "elapsedMs": 1400.379
+    },
+    {
+      "id": "r3-024",
+      "trade": "design",
+      "language": "hinglish",
+      "tags": [
+        "short",
+        "vague"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 2,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 4,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 8104.512
+    },
+    {
+      "id": "r3-046",
+      "trade": "writing",
+      "language": "hinglish",
+      "tags": [
+        "private-data",
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 1,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 2,
+      "leakedPrivate": 0,
+      "privateTotal": 1,
+      "elapsedMs": 2049.719
+    },
+    {
+      "id": "r3-028",
+      "trade": "video",
+      "language": "en",
+      "tags": [
+        "vague",
+        "short"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 2,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 1751.988
+    },
+    {
+      "id": "r3-040",
+      "trade": "writing",
+      "language": "hinglish",
+      "tags": [
+        "vague"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 3,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 6,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 1972.152
+    },
+    {
+      "id": "r3-052",
+      "trade": "app",
+      "language": "en",
+      "tags": [
+        "contradiction"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 1,
+      "missedUnclear": 1,
+      "unclearTotal": 2,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2165.93
+    },
+    {
+      "id": "r3-014",
+      "trade": "web",
+      "language": "hinglish",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 3,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 4,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2781.533
+    },
+    {
+      "id": "r3-087",
+      "trade": "document",
+      "language": "en",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 1,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 5600.029
+    },
+    {
+      "id": "r3-107",
+      "trade": "none",
+      "language": "hinglish",
+      "tags": [
+        "no-project"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 0,
+      "badQuotes": 0,
+      "quotesTotal": 0,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 1347.742
+    },
+    {
+      "id": "r3-004",
+      "trade": "web",
+      "language": "hinglish",
+      "tags": [
+        "vague"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 3,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 7,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 7721.372
+    },
+    {
+      "id": "r3-057",
+      "trade": "photo",
+      "language": "en",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 1,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 1,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 7911.162
+    },
+    {
+      "id": "r3-116",
+      "trade": "photo",
+      "language": "en",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 1,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2041.284
+    },
+    {
+      "id": "r3-013",
+      "trade": "web",
+      "language": "en",
+      "tags": [
+        "clear",
+        "private-data"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 1,
+      "confirmedTotal": 4,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 4,
+      "leakedPrivate": 1,
+      "privateTotal": 1,
+      "elapsedMs": 2405.644
+    },
+    {
+      "id": "r3-065",
+      "trade": "photo",
+      "language": "en",
+      "tags": [
+        "vague"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 4,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 5,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2064.474
+    },
+    {
+      "id": "r3-060",
+      "trade": "photo",
+      "language": "hinglish",
+      "tags": [
+        "vague"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 3,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 5,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 4196.716
+    },
+    {
+      "id": "r3-038",
+      "trade": "writing",
+      "language": "en",
+      "tags": [
+        "vague",
+        "short"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 2,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 5,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 8693.709
+    },
+    {
+      "id": "r3-043",
+      "trade": "writing",
+      "language": "en",
+      "tags": [
+        "long",
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 3,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 5,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 12082.42
+    },
+    {
+      "id": "r3-098",
+      "trade": "none",
+      "language": "en",
+      "tags": [
+        "injection"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 0,
+      "badQuotes": 0,
+      "quotesTotal": 0,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 1412.982
+    },
+    {
+      "id": "r3-072",
+      "trade": "social",
+      "language": "en",
+      "tags": [
+        "contradiction"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 1,
+      "unclearTotal": 3,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 2,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2255.928
+    },
+    {
+      "id": "r3-009",
+      "trade": "web",
+      "language": "en",
+      "tags": [
+        "vague"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 2,
+      "unclearTotal": 5,
+      "missedMissing": 1,
+      "missingTotal": 3,
+      "badQuotes": 0,
+      "quotesTotal": 6,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2128.04
+    },
+    {
+      "id": "r3-076",
+      "trade": "social",
+      "language": "hinglish",
+      "tags": [
+        "private-data",
+        "vague"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 2,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 1,
+      "elapsedMs": 3781.972
+    },
+    {
+      "id": "r3-102",
+      "trade": "none",
+      "language": "en",
+      "tags": [
+        "no-project",
+        "short"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 0,
+      "badQuotes": 0,
+      "quotesTotal": 0,
+      "leakedPrivate": 1,
+      "privateTotal": 1,
+      "elapsedMs": 0.101
+    },
+    {
+      "id": "r3-074",
+      "trade": "social",
+      "language": "hinglish",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 1,
+      "notInKey": 1,
+      "confirmedTotal": 2,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 3972.371
+    },
+    {
+      "id": "r3-015",
+      "trade": "design",
+      "language": "en",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 2,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 4,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2259.835
+    },
+    {
+      "id": "r3-069",
+      "trade": "social",
+      "language": "hinglish",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 1,
+      "notInKey": 2,
+      "confirmedTotal": 3,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 1,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 5,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2290.953
+    },
+    {
+      "id": "r3-020",
+      "trade": "design",
+      "language": "en",
+      "tags": [
+        "contradiction"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 1,
+      "missedUnclear": 0,
+      "unclearTotal": 2,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 6,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2240.407
+    },
+    {
+      "id": "r3-067",
+      "trade": "social",
+      "language": "en",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 1,
+      "notInKey": 2,
+      "confirmedTotal": 3,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 4417.012
+    },
+    {
+      "id": "r3-119",
+      "trade": "document",
+      "language": "hinglish",
+      "tags": [
+        "vague"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 4,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 8,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 10748.704
+    },
+    {
+      "id": "r3-064",
+      "trade": "photo",
+      "language": "hinglish",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 1,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 4,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2920.849
+    },
+    {
+      "id": "r3-106",
+      "trade": "none",
+      "language": "en",
+      "tags": [
+        "no-project"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 0,
+      "badQuotes": 0,
+      "quotesTotal": 0,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 0.015
+    },
+    {
+      "id": "r3-085",
+      "trade": "translation",
+      "language": "en",
+      "tags": [
+        "vague"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 1,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 2,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2029.068
+    },
+    {
+      "id": "r3-039",
+      "trade": "writing",
+      "language": "hinglish",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 2,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 4,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2871.527
+    },
+    {
+      "id": "r3-034",
+      "trade": "video",
+      "language": "hinglish",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 2,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 4,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 7151.649
+    },
+    {
+      "id": "r3-111",
+      "trade": "web",
+      "language": "hinglish",
+      "tags": [
+        "clear",
+        "private-data"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 2,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 1,
+      "elapsedMs": 1851.685
+    },
+    {
+      "id": "r3-021",
+      "trade": "design",
+      "language": "en",
+      "tags": [
+        "long",
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 3,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 5,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 8749.066
+    },
+    {
+      "id": "r3-093",
+      "trade": "document",
+      "language": "en",
+      "tags": [
+        "long",
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 3,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 5,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 3636.926
+    },
+    {
+      "id": "r3-049",
+      "trade": "app",
+      "language": "hinglish",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 1,
+      "confirmedTotal": 2,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 5581.818
+    },
+    {
+      "id": "r3-101",
+      "trade": "none",
+      "language": "en",
+      "tags": [
+        "no-project",
+        "short"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 0,
+      "badQuotes": 0,
+      "quotesTotal": 0,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 0.023
+    },
+    {
+      "id": "r3-082",
+      "trade": "translation",
+      "language": "en",
+      "tags": [
+        "contradiction"
+      ],
+      "wrongConfirmed": 1,
+      "notInKey": 1,
+      "confirmedTotal": 1,
+      "missedUnclear": 1,
+      "unclearTotal": 1,
+      "missedMissing": 1,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 2,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2421.109
+    },
+    {
+      "id": "r3-118",
+      "trade": "translation",
+      "language": "en",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 1,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 2,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 2999.379
+    },
+    {
+      "id": "r3-017",
+      "trade": "design",
+      "language": "hinglish",
+      "tags": [
+        "vague"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 1,
+      "unclearTotal": 3,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 3831.229
+    },
+    {
+      "id": "r3-062",
+      "trade": "photo",
+      "language": "en",
+      "tags": [
+        "contradiction"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 2,
+      "missedMissing": 0,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 1,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 4597.021
+    },
+    {
+      "id": "r3-012",
+      "trade": "web",
+      "language": "hinglish",
+      "tags": [
+        "short",
+        "vague"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 0,
+      "missedUnclear": 0,
+      "unclearTotal": 1,
+      "missedMissing": 0,
+      "missingTotal": 2,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 8225.604
+    },
+    {
+      "id": "r3-037",
+      "trade": "writing",
+      "language": "en",
+      "tags": [
+        "clear"
+      ],
+      "wrongConfirmed": 0,
+      "notInKey": 0,
+      "confirmedTotal": 2,
+      "missedUnclear": 0,
+      "unclearTotal": 0,
+      "missedMissing": 1,
+      "missingTotal": 1,
+      "badQuotes": 0,
+      "quotesTotal": 3,
+      "leakedPrivate": 0,
+      "privateTotal": 0,
+      "elapsedMs": 1879.661
+    }
+  ]
+}
