@@ -1,3 +1,4 @@
+import { notAWish } from "../engine/vague";
 import { SCOPE_ANSWERS } from "../engine/decisions";
 import type { ExtractedPoint, ItemType } from "../engine/types";
 import { aboutSomeoneElse, checkSupport, clientDoesIt } from "../engine/support";
@@ -198,6 +199,7 @@ export function extractWithRules(source: string): ExtractedPoint[] {
     const candidates: { point: ExtractedPoint; start: number }[] = [];
     const unambiguous = !uncertain(text);
     const add = (type: ItemType, quote: string, index: number, decisionId?: string, title = capitalize(quote)) => {
+      if (type === "style" && notAWish(text, index)) return;
       const leadIn = text.slice(0, index).split(/[,;:]|\b(?:but|lekin|or)\b/i).pop() ?? "";
       if (/\b(?:skip|omit|exclude|drop|leave out|remove|forget)\s+(?:(?:any|all|the|an?|our)\s+)?$/i.test(leadIn)) return;
       const start = offset + index;

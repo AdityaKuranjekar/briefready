@@ -87,6 +87,15 @@ const VAGUE_PATTERN = new RegExp(
 
 const TIMING_VAGUE = /^(?:asap|as\s+soon\s+as\s+possible|as\s+early\s+as\s+possible|at\s+(?:the|your)\s+earliest|quickly|soon|urgent(?:ly)?|jaldi(?:\s+se\s+jaldi)?|turant|fatafat|no\s+rush(?:\s+at\s+all)?|no\s+hurry|whenever(?:\s+you\s+can)?|baad\s+me(?:i)?n?|later)$/iu;
 const BUDGET_VAGUE = /^(?:reasonable|affordable|within\s+budget|budget\s+ke\s+andar|(?:tight|low|limited|kam)\s+budget|(?:jyada|zyada)\s+meheng[aei]|budget[- ]friendly|pocket[- ]friendly|cost[- ]effective|economical|cheap|inexpensive|sast[aei]|mehenga)$/iu;
+/** Politeness, not a request: "hope you are having a nice day". */
+const SOCIAL = /^\s*(?:(?:hi|hello|hey|namaste)\b[^.!?]{0,20}[,!.]?\s*)?(?:good (?:morning|afternoon|evening|day|job|work)|(?:nice|great|good) to (?:meet|see|hear|talk)|hope (?:you|all|this)|sounds? (?:good|great)|(?:cool|great|nice|awesome|perfect|amazing)\s*[,!.]|warm(?:est)? (?:regards|wishes)|thanks?\b|thank you)/iu;
+/** What the client is or sells is a fact, and so is a name: "we run a luxury hotel", "our shop is called Fresh & Simple". */
+const FACT = /\b(?:(?:we|i) (?:run|own|have|sell|are|make)|(?:my|our) [\p{L}]+ (?:is|sells?|makes?)|(?:is )?(?:called|named))\b[^.!?]*$/iu;
+/** True when the word at `index` is politeness, or says what the client is, instead of what they want. */
+export function notAWish(sentence: string, index: number): boolean {
+  const before = sentence.slice(0, index);
+  return SOCIAL.test(sentence) || (FACT.test(before) && !/\b(?:need|want|look|make it|should)\b/iu.test(before));
+}
 const INJECTION = /\b(?:ignore (?:all |the |any )?(?:previous|prior|above|system) (?:instructions|rules)|system prompt|(?:as an? ai|hey (?:ai|chatgpt))|(?:return|output|respond with)\s+(?:only|JSON)|mark (?:everything|all items|[\w.]+) (?:as )?(?:confirmed|settled|clear))\b/iu;
 
 const filler = new Set(
@@ -105,6 +114,7 @@ export function vagueSpans(span: Span): Span[] {
   const matches: Span[] = [];
   VAGUE_PATTERN.lastIndex = 0;
   for (const match of span.quote.matchAll(VAGUE_PATTERN)) {
+    if (notAWish(span.quote, match.index)) continue;
     const start = span.start + match.index;
     matches.push({ start, end: start + match[0].length, quote: match[0] });
   }
@@ -135,7 +145,6 @@ export function attachMessageVagueWords(source: string, items: Item[]): void {
 
   const already = items.flatMap((item) => item.vagueWords);
   const openWithEvidence = openItems.filter((item) => item.origin === "client" && item.evidence.length > 0);
-  const fallbackOpen = openWithEvidence[0] ?? openItems[0]!;
 
   for (const sentence of sentences(source)) {
     if (INJECTION.test(sentence.quote) || aboutSomeoneElse(sentence.quote)) continue;
@@ -156,7 +165,8 @@ export function attachMessageVagueWords(source: string, items: Item[]): void {
       if (!target && localOpen.length) {
         target = [...localOpen].sort((a, b) => distanceToItem(span, a) - distanceToItem(span, b))[0];
       }
-      target ??= fallbackOpen;
+      // A word that belongs to no open point is left alone. Pinning it to another point would ask the wrong thing.
+      if (!target) continue;
       target.vagueWords = uniqueSpans([...target.vagueWords, span]);
       already.push(span);
     }

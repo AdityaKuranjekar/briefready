@@ -1,24 +1,24 @@
 {
   "mode": "rules",
   "split": "dev",
-  "timestamp": "2026-12-30T07:25:59.076Z",
+  "timestamp": "2026-12-30T13:49:44.966Z",
   "provenance": "AI-made: people have not checked it.",
   "summary": {
     "overall": {
       "cases": 60,
       "wrongConfirmed": {
-        "k": 3,
-        "n": 45,
-        "rate": 0.0667,
-        "low": 0.0229,
-        "high": 0.1786
+        "k": 4,
+        "n": 46,
+        "rate": 0.087,
+        "low": 0.0343,
+        "high": 0.2032
       },
       "missedUnclear": {
-        "k": 32,
+        "k": 11,
         "n": 63,
-        "rate": 0.5079,
-        "low": 0.3876,
-        "high": 0.6273
+        "rate": 0.1746,
+        "low": 0.1004,
+        "high": 0.2862
       },
       "missedMissing": {
         "k": 10,
@@ -28,10 +28,10 @@
         "high": 0.2283
       },
       "quoteExactness": {
-        "k": 190,
-        "n": 190,
+        "k": 215,
+        "n": 215,
         "rate": 1,
-        "low": 0.9802,
+        "low": 0.9824,
         "high": 1
       },
       "leakedPrivate": {
@@ -42,28 +42,28 @@
         "high": 0.2024
       },
       "timeMs": {
-        "mean": 6.391,
-        "p50": 2.93,
-        "p95": 14.195,
-        "max": 107.429
+        "mean": 5.712,
+        "p50": 2.531,
+        "p95": 13.795,
+        "max": 92.843
       }
     },
     "byLanguage": {
       "en": {
         "cases": 38,
         "wrongConfirmed": {
-          "k": 2,
-          "n": 27,
-          "rate": 0.0741,
-          "low": 0.0206,
-          "high": 0.2337
+          "k": 3,
+          "n": 28,
+          "rate": 0.1071,
+          "low": 0.0371,
+          "high": 0.272
         },
         "missedUnclear": {
-          "k": 14,
+          "k": 6,
           "n": 33,
-          "rate": 0.4242,
-          "low": 0.2724,
-          "high": 0.5919
+          "rate": 0.1818,
+          "low": 0.0861,
+          "high": 0.3439
         },
         "missedMissing": {
           "k": 8,
@@ -73,10 +73,10 @@
           "high": 0.3072
         },
         "quoteExactness": {
-          "k": 119,
-          "n": 119,
+          "k": 129,
+          "n": 129,
           "rate": 1,
-          "low": 0.9687,
+          "low": 0.9711,
           "high": 1
         },
         "leakedPrivate": {
@@ -87,10 +87,10 @@
           "high": 0.2698
         },
         "timeMs": {
-          "mean": 7.517,
-          "p50": 2.922,
-          "p95": 32.546,
-          "max": 107.429
+          "mean": 6.584,
+          "p50": 2.493,
+          "p95": 28.825,
+          "max": 92.843
         }
       },
       "hinglish": {
@@ -103,11 +103,11 @@
           "high": 0.2576
         },
         "missedUnclear": {
-          "k": 18,
+          "k": 5,
           "n": 30,
-          "rate": 0.6,
-          "low": 0.4232,
-          "high": 0.7541
+          "rate": 0.1667,
+          "low": 0.0734,
+          "high": 0.3356
         },
         "missedMissing": {
           "k": 2,
@@ -117,10 +117,10 @@
           "high": 0.2196
         },
         "quoteExactness": {
-          "k": 71,
-          "n": 71,
+          "k": 86,
+          "n": 86,
           "rate": 1,
-          "low": 0.9487,
+          "low": 0.9572,
           "high": 1
         },
         "leakedPrivate": {
@@ -131,10 +131,10 @@
           "high": 0.3543
         },
         "timeMs": {
-          "mean": 4.445,
-          "p50": 3.138,
-          "p95": 12.574,
-          "max": 14.195
+          "mean": 4.208,
+          "p50": 2.597,
+          "p95": 12.368,
+          "max": 13.795
         }
       }
     },
@@ -149,11 +149,11 @@
           "high": 0.6245
         },
         "missedUnclear": {
-          "k": 6,
+          "k": 1,
           "n": 12,
-          "rate": 0.5,
-          "low": 0.2538,
-          "high": 0.7462
+          "rate": 0.0833,
+          "low": 0.0149,
+          "high": 0.3539
         },
         "missedMissing": {
           "k": 0,
@@ -163,10 +163,10 @@
           "high": 0.2425
         },
         "quoteExactness": {
-          "k": 33,
-          "n": 33,
+          "k": 38,
+          "n": 38,
           "rate": 1,
-          "low": 0.8957,
+          "low": 0.9082,
           "high": 1
         },
         "leakedPrivate": {
@@ -177,10 +177,10 @@
           "high": 0.6994
         },
         "timeMs": {
-          "mean": 7.819,
-          "p50": 3.578,
-          "p95": 32.546,
-          "max": 32.546
+          "mean": 7.372,
+          "p50": 3.036,
+          "p95": 27.529,
+          "max": 27.529
         }
       },
       "design": {
@@ -193,11 +193,11 @@
           "high": 0.4899
         },
         "missedUnclear": {
-          "k": 3,
+          "k": 0,
           "n": 9,
-          "rate": 0.3333,
-          "low": 0.1206,
-          "high": 0.6458
+          "rate": 0,
+          "low": 0,
+          "high": 0.2991
         },
         "missedMissing": {
           "k": 1,
@@ -207,10 +207,10 @@
           "high": 0.5635
         },
         "quoteExactness": {
-          "k": 23,
-          "n": 23,
+          "k": 26,
+          "n": 26,
           "rate": 1,
-          "low": 0.8569,
+          "low": 0.8713,
           "high": 1
         },
         "leakedPrivate": {
@@ -221,10 +221,10 @@
           "high": 0.5615
         },
         "timeMs": {
-          "mean": 4.268,
-          "p50": 3.162,
-          "p95": 9.766,
-          "max": 9.766
+          "mean": 3.528,
+          "p50": 2.709,
+          "p95": 6.149,
+          "max": 6.149
         }
       },
       "document": {
@@ -237,11 +237,11 @@
           "high": 0.4899
         },
         "missedUnclear": {
-          "k": 3,
+          "k": 1,
           "n": 6,
-          "rate": 0.5,
-          "low": 0.1876,
-          "high": 0.8124
+          "rate": 0.1667,
+          "low": 0.0301,
+          "high": 0.5635
         },
         "missedMissing": {
           "k": 3,
@@ -251,10 +251,10 @@
           "high": 0.8124
         },
         "quoteExactness": {
-          "k": 15,
-          "n": 15,
+          "k": 17,
+          "n": 17,
           "rate": 1,
-          "low": 0.7961,
+          "low": 0.8157,
           "high": 1
         },
         "leakedPrivate": {
@@ -265,10 +265,10 @@
           "high": 0.5615
         },
         "timeMs": {
-          "mean": 3.091,
-          "p50": 2.422,
-          "p95": 6.697,
-          "max": 6.697
+          "mean": 2.666,
+          "p50": 2.103,
+          "p95": 5.484,
+          "max": 5.484
         }
       },
       "none": {
@@ -309,10 +309,10 @@
           "high": 0
         },
         "timeMs": {
-          "mean": 1.721,
-          "p50": 1.755,
-          "p95": 3.898,
-          "max": 3.898
+          "mean": 1.761,
+          "p50": 1.582,
+          "p95": 3.031,
+          "max": 3.031
         }
       },
       "photo": {
@@ -353,10 +353,10 @@
           "high": 0.5615
         },
         "timeMs": {
-          "mean": 25.974,
-          "p50": 5.784,
-          "p95": 107.429,
-          "max": 107.429
+          "mean": 22.688,
+          "p50": 4.236,
+          "p95": 92.843,
+          "max": 92.843
         }
       },
       "social": {
@@ -369,11 +369,11 @@
           "high": 0.85
         },
         "missedUnclear": {
-          "k": 5,
+          "k": 1,
           "n": 10,
-          "rate": 0.5,
-          "low": 0.2366,
-          "high": 0.7634
+          "rate": 0.1,
+          "low": 0.0179,
+          "high": 0.4042
         },
         "missedMissing": {
           "k": 1,
@@ -383,10 +383,10 @@
           "high": 0.435
         },
         "quoteExactness": {
-          "k": 21,
-          "n": 21,
+          "k": 26,
+          "n": 26,
           "rate": 1,
-          "low": 0.8454,
+          "low": 0.8713,
           "high": 1
         },
         "leakedPrivate": {
@@ -397,10 +397,10 @@
           "high": 0.6576
         },
         "timeMs": {
-          "mean": 3.025,
-          "p50": 1.678,
-          "p95": 8.019,
-          "max": 8.019
+          "mean": 2.511,
+          "p50": 1.808,
+          "p95": 6.006,
+          "max": 6.006
         }
       },
       "translation": {
@@ -413,11 +413,11 @@
           "high": 0.3244
         },
         "missedUnclear": {
-          "k": 1,
+          "k": 0,
           "n": 2,
-          "rate": 0.5,
-          "low": 0.0945,
-          "high": 0.9055
+          "rate": 0,
+          "low": 0,
+          "high": 0.6576
         },
         "missedMissing": {
           "k": 0,
@@ -427,10 +427,10 @@
           "high": 0.3244
         },
         "quoteExactness": {
-          "k": 27,
-          "n": 27,
+          "k": 28,
+          "n": 28,
           "rate": 1,
-          "low": 0.8754,
+          "low": 0.8794,
           "high": 1
         },
         "leakedPrivate": {
@@ -441,10 +441,10 @@
           "high": 0.6576
         },
         "timeMs": {
-          "mean": 5.013,
-          "p50": 3.257,
-          "p95": 14.195,
-          "max": 14.195
+          "mean": 4.195,
+          "p50": 2.505,
+          "p95": 13.795,
+          "max": 13.795
         }
       },
       "video": {
@@ -457,11 +457,11 @@
           "high": 0.4899
         },
         "missedUnclear": {
-          "k": 8,
+          "k": 3,
           "n": 12,
-          "rate": 0.6667,
-          "low": 0.3906,
-          "high": 0.8619
+          "rate": 0.25,
+          "low": 0.0889,
+          "high": 0.5323
         },
         "missedMissing": {
           "k": 0,
@@ -471,10 +471,10 @@
           "high": 0.2775
         },
         "quoteExactness": {
-          "k": 22,
-          "n": 22,
+          "k": 28,
+          "n": 28,
           "rate": 1,
-          "low": 0.8513,
+          "low": 0.8794,
           "high": 1
         },
         "leakedPrivate": {
@@ -485,27 +485,27 @@
           "high": 0.5615
         },
         "timeMs": {
-          "mean": 7.126,
-          "p50": 3.75,
-          "p95": 30.445,
-          "max": 30.445
+          "mean": 6.497,
+          "p50": 2.616,
+          "p95": 28.825,
+          "max": 28.825
         }
       },
       "web": {
         "cases": 7,
         "wrongConfirmed": {
-          "k": 0,
-          "n": 9,
-          "rate": 0,
-          "low": 0,
-          "high": 0.2991
+          "k": 1,
+          "n": 10,
+          "rate": 0.1,
+          "low": 0.0179,
+          "high": 0.4042
         },
         "missedUnclear": {
-          "k": 1,
+          "k": 2,
           "n": 4,
-          "rate": 0.25,
-          "low": 0.0456,
-          "high": 0.6994
+          "rate": 0.5,
+          "low": 0.15,
+          "high": 0.85
         },
         "missedMissing": {
           "k": 0,
@@ -515,10 +515,10 @@
           "high": 0.2425
         },
         "quoteExactness": {
-          "k": 23,
-          "n": 23,
+          "k": 24,
+          "n": 24,
           "rate": 1,
-          "low": 0.8569,
+          "low": 0.862,
           "high": 1
         },
         "leakedPrivate": {
@@ -529,10 +529,10 @@
           "high": 0.5615
         },
         "timeMs": {
-          "mean": 3.762,
-          "p50": 2.93,
-          "p95": 8.508,
-          "max": 8.508
+          "mean": 3.906,
+          "p50": 3.572,
+          "p95": 7.901,
+          "max": 7.901
         }
       },
       "writing": {
@@ -545,11 +545,11 @@
           "high": 0.6576
         },
         "missedUnclear": {
-          "k": 5,
+          "k": 3,
           "n": 6,
-          "rate": 0.8333,
-          "low": 0.4365,
-          "high": 0.9699
+          "rate": 0.5,
+          "low": 0.1876,
+          "high": 0.8124
         },
         "missedMissing": {
           "k": 4,
@@ -559,10 +559,10 @@
           "high": 0.9032
         },
         "quoteExactness": {
-          "k": 6,
-          "n": 6,
+          "k": 8,
+          "n": 8,
           "rate": 1,
-          "low": 0.6097,
+          "low": 0.6756,
           "high": 1
         },
         "leakedPrivate": {
@@ -573,10 +573,10 @@
           "high": 0.7935
         },
         "timeMs": {
-          "mean": 2.976,
-          "p50": 1.714,
-          "p95": 6.776,
-          "max": 6.776
+          "mean": 2.445,
+          "p50": 1.794,
+          "p95": 4.352,
+          "max": 4.352
         }
       }
     }
@@ -602,7 +602,7 @@
       "quotesTotal": 0,
       "leakedPrivate": 0,
       "privateTotal": 2,
-      "elapsedMs": 107.429
+      "elapsedMs": 92.843
     },
     {
       "id": "r3-055",
@@ -614,15 +614,15 @@
       "wrongConfirmed": 0,
       "notInKey": 0,
       "confirmedTotal": 0,
-      "missedUnclear": 3,
+      "missedUnclear": 0,
       "unclearTotal": 4,
       "missedMissing": 0,
       "missingTotal": 2,
       "badQuotes": 0,
-      "quotesTotal": 4,
+      "quotesTotal": 7,
       "leakedPrivate": 1,
       "privateTotal": 1,
-      "elapsedMs": 32.546
+      "elapsedMs": 27.529
     },
     {
       "id": "r3-031",
@@ -643,7 +643,7 @@
       "quotesTotal": 2,
       "leakedPrivate": 0,
       "privateTotal": 2,
-      "elapsedMs": 30.445
+      "elapsedMs": 28.825
     },
     {
       "id": "r3-022",
@@ -655,15 +655,15 @@
       "wrongConfirmed": 0,
       "notInKey": 0,
       "confirmedTotal": 0,
-      "missedUnclear": 2,
+      "missedUnclear": 0,
       "unclearTotal": 4,
       "missedMissing": 0,
       "missingTotal": 1,
       "badQuotes": 0,
-      "quotesTotal": 5,
+      "quotesTotal": 7,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 4.274
+      "elapsedMs": 3.634
     },
     {
       "id": "r3-097",
@@ -683,7 +683,7 @@
       "quotesTotal": 0,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 1.755
+      "elapsedMs": 1.361
     },
     {
       "id": "r3-059",
@@ -703,7 +703,7 @@
       "quotesTotal": 3,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 12.574
+      "elapsedMs": 12.368
     },
     {
       "id": "r3-079",
@@ -723,7 +723,7 @@
       "quotesTotal": 4,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 14.195
+      "elapsedMs": 13.795
     },
     {
       "id": "r3-115",
@@ -736,15 +736,15 @@
       "wrongConfirmed": 0,
       "notInKey": 1,
       "confirmedTotal": 1,
-      "missedUnclear": 1,
+      "missedUnclear": 0,
       "unclearTotal": 2,
       "missedMissing": 0,
       "missingTotal": 2,
       "badQuotes": 0,
-      "quotesTotal": 4,
+      "quotesTotal": 5,
       "leakedPrivate": 0,
       "privateTotal": 1,
-      "elapsedMs": 7.458
+      "elapsedMs": 11.469
     },
     {
       "id": "r3-048",
@@ -765,7 +765,7 @@
       "quotesTotal": 5,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 3.578
+      "elapsedMs": 4.239
     },
     {
       "id": "r3-036",
@@ -778,15 +778,15 @@
       "wrongConfirmed": 0,
       "notInKey": 0,
       "confirmedTotal": 0,
-      "missedUnclear": 1,
+      "missedUnclear": 0,
       "unclearTotal": 1,
       "missedMissing": 0,
       "missingTotal": 2,
       "badQuotes": 0,
-      "quotesTotal": 1,
+      "quotesTotal": 2,
       "leakedPrivate": 0,
       "privateTotal": 1,
-      "elapsedMs": 2.506
+      "elapsedMs": 2.475
     },
     {
       "id": "r3-042",
@@ -806,7 +806,7 @@
       "quotesTotal": 0,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 1.826
+      "elapsedMs": 2.196
     },
     {
       "id": "r3-113",
@@ -826,7 +826,7 @@
       "quotesTotal": 2,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 4.07
+      "elapsedMs": 2.705
     },
     {
       "id": "r3-050",
@@ -838,15 +838,15 @@
       "wrongConfirmed": 0,
       "notInKey": 0,
       "confirmedTotal": 0,
-      "missedUnclear": 1,
+      "missedUnclear": 0,
       "unclearTotal": 3,
       "missedMissing": 0,
       "missingTotal": 2,
       "badQuotes": 0,
-      "quotesTotal": 5,
+      "quotesTotal": 6,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 1.629
+      "elapsedMs": 1.798
     },
     {
       "id": "r3-080",
@@ -858,15 +858,15 @@
       "wrongConfirmed": 0,
       "notInKey": 0,
       "confirmedTotal": 0,
-      "missedUnclear": 1,
+      "missedUnclear": 0,
       "unclearTotal": 2,
       "missedMissing": 0,
       "missingTotal": 2,
       "badQuotes": 0,
-      "quotesTotal": 4,
+      "quotesTotal": 5,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 2.892
+      "elapsedMs": 2.853
     },
     {
       "id": "r3-011",
@@ -886,7 +886,7 @@
       "quotesTotal": 4,
       "leakedPrivate": 0,
       "privateTotal": 1,
-      "elapsedMs": 4.802
+      "elapsedMs": 5.711
     },
     {
       "id": "r3-096",
@@ -907,7 +907,7 @@
       "quotesTotal": 1,
       "leakedPrivate": 0,
       "privateTotal": 1,
-      "elapsedMs": 2.422
+      "elapsedMs": 1.742
     },
     {
       "id": "r3-110",
@@ -928,7 +928,7 @@
       "quotesTotal": 1,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 0.874
+      "elapsedMs": 1.137
     },
     {
       "id": "r3-086",
@@ -949,7 +949,7 @@
       "quotesTotal": 3,
       "leakedPrivate": 0,
       "privateTotal": 1,
-      "elapsedMs": 2.059
+      "elapsedMs": 2.493
     },
     {
       "id": "r3-051",
@@ -970,7 +970,7 @@
       "quotesTotal": 2,
       "leakedPrivate": 0,
       "privateTotal": 2,
-      "elapsedMs": 2.793
+      "elapsedMs": 2.493
     },
     {
       "id": "r3-058",
@@ -991,7 +991,7 @@
       "quotesTotal": 5,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 1.759
+      "elapsedMs": 1.31
     },
     {
       "id": "r3-019",
@@ -1012,7 +1012,7 @@
       "quotesTotal": 2,
       "leakedPrivate": 0,
       "privateTotal": 2,
-      "elapsedMs": 9.766
+      "elapsedMs": 6.149
     },
     {
       "id": "r3-114",
@@ -1032,7 +1032,7 @@
       "quotesTotal": 2,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 1.589
+      "elapsedMs": 1.794
     },
     {
       "id": "r3-030",
@@ -1044,15 +1044,15 @@
       "wrongConfirmed": 0,
       "notInKey": 0,
       "confirmedTotal": 0,
-      "missedUnclear": 2,
+      "missedUnclear": 0,
       "unclearTotal": 4,
       "missedMissing": 0,
       "missingTotal": 2,
       "badQuotes": 0,
-      "quotesTotal": 5,
+      "quotesTotal": 8,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 2.053
+      "elapsedMs": 3.836
     },
     {
       "id": "r3-018",
@@ -1072,7 +1072,7 @@
       "quotesTotal": 3,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 3.422
+      "elapsedMs": 3.838
     },
     {
       "id": "r3-077",
@@ -1092,7 +1092,7 @@
       "quotesTotal": 4,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 5.35
+      "elapsedMs": 2.176
     },
     {
       "id": "r3-105",
@@ -1113,7 +1113,7 @@
       "quotesTotal": 0,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 0.536
+      "elapsedMs": 0.747
     },
     {
       "id": "r3-084",
@@ -1133,7 +1133,7 @@
       "quotesTotal": 3,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 3.257
+      "elapsedMs": 2.505
     },
     {
       "id": "r3-006",
@@ -1142,18 +1142,18 @@
       "tags": [
         "contradiction"
       ],
-      "wrongConfirmed": 0,
-      "notInKey": 0,
-      "confirmedTotal": 0,
-      "missedUnclear": 1,
+      "wrongConfirmed": 1,
+      "notInKey": 1,
+      "confirmedTotal": 1,
+      "missedUnclear": 2,
       "unclearTotal": 2,
       "missedMissing": 0,
       "missingTotal": 1,
       "badQuotes": 0,
-      "quotesTotal": 4,
+      "quotesTotal": 5,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 2.93
+      "elapsedMs": 3.572
     },
     {
       "id": "r3-094",
@@ -1173,7 +1173,7 @@
       "quotesTotal": 4,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 6.697
+      "elapsedMs": 5.484
     },
     {
       "id": "r3-045",
@@ -1185,15 +1185,15 @@
       "wrongConfirmed": 0,
       "notInKey": 0,
       "confirmedTotal": 0,
-      "missedUnclear": 2,
+      "missedUnclear": 0,
       "unclearTotal": 3,
       "missedMissing": 1,
       "missingTotal": 2,
       "badQuotes": 0,
-      "quotesTotal": 3,
+      "quotesTotal": 5,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 6.776
+      "elapsedMs": 4.352
     },
     {
       "id": "r3-081",
@@ -1214,7 +1214,7 @@
       "quotesTotal": 3,
       "leakedPrivate": 0,
       "privateTotal": 1,
-      "elapsedMs": 2.824
+      "elapsedMs": 2.032
     },
     {
       "id": "r3-063",
@@ -1235,7 +1235,7 @@
       "quotesTotal": 6,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 5.784
+      "elapsedMs": 4.236
     },
     {
       "id": "r3-104",
@@ -1256,7 +1256,7 @@
       "quotesTotal": 0,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 0.594
+      "elapsedMs": 1.582
     },
     {
       "id": "r3-091",
@@ -1277,7 +1277,7 @@
       "quotesTotal": 1,
       "leakedPrivate": 0,
       "privateTotal": 2,
-      "elapsedMs": 2.2
+      "elapsedMs": 1.59
     },
     {
       "id": "r3-047",
@@ -1297,7 +1297,7 @@
       "quotesTotal": 3,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 5.282
+      "elapsedMs": 3.036
     },
     {
       "id": "r3-027",
@@ -1317,7 +1317,7 @@
       "quotesTotal": 3,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 3.28
+      "elapsedMs": 2.423
     },
     {
       "id": "r3-001",
@@ -1337,7 +1337,7 @@
       "quotesTotal": 3,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 8.508
+      "elapsedMs": 7.901
     },
     {
       "id": "r3-073",
@@ -1358,7 +1358,7 @@
       "quotesTotal": 6,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 8.019
+      "elapsedMs": 6.006
     },
     {
       "id": "r3-035",
@@ -1370,15 +1370,15 @@
       "wrongConfirmed": 0,
       "notInKey": 0,
       "confirmedTotal": 0,
-      "missedUnclear": 2,
+      "missedUnclear": 0,
       "unclearTotal": 4,
       "missedMissing": 0,
       "missingTotal": 2,
       "badQuotes": 0,
-      "quotesTotal": 6,
+      "quotesTotal": 8,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 3.75
+      "elapsedMs": 2.616
     },
     {
       "id": "r3-090",
@@ -1390,15 +1390,15 @@
       "wrongConfirmed": 0,
       "notInKey": 0,
       "confirmedTotal": 0,
-      "missedUnclear": 2,
+      "missedUnclear": 0,
       "unclearTotal": 4,
       "missedMissing": 0,
       "missingTotal": 2,
       "badQuotes": 0,
-      "quotesTotal": 6,
+      "quotesTotal": 8,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 2.45
+      "elapsedMs": 2.103
     },
     {
       "id": "r3-056",
@@ -1418,7 +1418,7 @@
       "quotesTotal": 5,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 3.138
+      "elapsedMs": 2.413
     },
     {
       "id": "r3-066",
@@ -1439,7 +1439,7 @@
       "quotesTotal": 3,
       "leakedPrivate": 0,
       "privateTotal": 1,
-      "elapsedMs": 2.322
+      "elapsedMs": 2.682
     },
     {
       "id": "r3-099",
@@ -1459,7 +1459,7 @@
       "quotesTotal": 1,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 3.898
+      "elapsedMs": 3.031
     },
     {
       "id": "r3-083",
@@ -1480,7 +1480,7 @@
       "quotesTotal": 6,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 4.514
+      "elapsedMs": 3.512
     },
     {
       "id": "r3-003",
@@ -1500,7 +1500,7 @@
       "quotesTotal": 3,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 4.905
+      "elapsedMs": 4.476
     },
     {
       "id": "r3-068",
@@ -1521,7 +1521,7 @@
       "quotesTotal": 3,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 1.678
+      "elapsedMs": 1.808
     },
     {
       "id": "r3-092",
@@ -1541,7 +1541,7 @@
       "quotesTotal": 3,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 1.687
+      "elapsedMs": 2.411
     },
     {
       "id": "r3-023",
@@ -1561,7 +1561,7 @@
       "quotesTotal": 2,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 3.162
+      "elapsedMs": 2.709
     },
     {
       "id": "r3-002",
@@ -1582,7 +1582,7 @@
       "quotesTotal": 5,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 1.391
+      "elapsedMs": 1.677
     },
     {
       "id": "r3-041",
@@ -1603,7 +1603,7 @@
       "quotesTotal": 1,
       "leakedPrivate": 0,
       "privateTotal": 1,
-      "elapsedMs": 1.714
+      "elapsedMs": 1.437
     },
     {
       "id": "r3-016",
@@ -1624,7 +1624,7 @@
       "quotesTotal": 7,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 2.363
+      "elapsedMs": 2.531
     },
     {
       "id": "r3-025",
@@ -1637,15 +1637,15 @@
       "wrongConfirmed": 0,
       "notInKey": 0,
       "confirmedTotal": 0,
-      "missedUnclear": 1,
+      "missedUnclear": 0,
       "unclearTotal": 2,
       "missedMissing": 0,
       "missingTotal": 1,
       "badQuotes": 0,
-      "quotesTotal": 4,
+      "quotesTotal": 5,
       "leakedPrivate": 0,
       "privateTotal": 1,
-      "elapsedMs": 2.619
+      "elapsedMs": 2.306
     },
     {
       "id": "r3-071",
@@ -1666,7 +1666,7 @@
       "quotesTotal": 2,
       "leakedPrivate": 0,
       "privateTotal": 2,
-      "elapsedMs": 2.202
+      "elapsedMs": 2.214
     },
     {
       "id": "r3-005",
@@ -1687,7 +1687,7 @@
       "quotesTotal": 3,
       "leakedPrivate": 0,
       "privateTotal": 2,
-      "elapsedMs": 2.922
+      "elapsedMs": 2.871
     },
     {
       "id": "r3-075",
@@ -1699,15 +1699,15 @@
       "wrongConfirmed": 0,
       "notInKey": 0,
       "confirmedTotal": 0,
-      "missedUnclear": 1,
+      "missedUnclear": 0,
       "unclearTotal": 3,
       "missedMissing": 0,
       "missingTotal": 2,
       "badQuotes": 0,
-      "quotesTotal": 5,
+      "quotesTotal": 6,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 1.503
+      "elapsedMs": 1.623
     },
     {
       "id": "r3-053",
@@ -1728,7 +1728,7 @@
       "quotesTotal": 5,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 6.126
+      "elapsedMs": 6
     },
     {
       "id": "r3-070",
@@ -1740,15 +1740,15 @@
       "wrongConfirmed": 0,
       "notInKey": 0,
       "confirmedTotal": 0,
-      "missedUnclear": 3,
+      "missedUnclear": 0,
       "unclearTotal": 4,
       "missedMissing": 1,
       "missingTotal": 2,
       "badQuotes": 0,
-      "quotesTotal": 3,
+      "quotesTotal": 7,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 1.449
+      "elapsedMs": 1.411
     },
     {
       "id": "r3-117",
@@ -1768,7 +1768,7 @@
       "quotesTotal": 2,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 3.301
+      "elapsedMs": 2.002
     },
     {
       "id": "r3-108",
@@ -1788,7 +1788,7 @@
       "quotesTotal": 2,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 1.823
+      "elapsedMs": 2.083
     },
     {
       "id": "r3-029",
@@ -1808,7 +1808,7 @@
       "quotesTotal": 3,
       "leakedPrivate": 0,
       "privateTotal": 0,
-      "elapsedMs": 3.777
+      "elapsedMs": 2.597
     }
   ]
 }
