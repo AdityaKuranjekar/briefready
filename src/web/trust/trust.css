@@ -172,6 +172,68 @@
   overflow-x: auto;
 }
 
+.trust-demo-box {
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trust-demo-box h3,
+.trust-demo-group h3 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.trust-demo-quote {
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.trust-demo-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.trust-demo-results {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.trust-demo-summary {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.trust-demo-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trust-demo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 16px;
+}
+
+.trust-demo-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.trust-demo-item p {
+  font-size: 16px;
+}
+
 @media (min-width: 640px) {
   .trust-card {
     padding: 26px 28px;
