@@ -109,7 +109,7 @@ test("Light panel after the brief in Chrome", { timeout: 120_000 }, async (suite
 
   await scenario("price sheet computes row amounts, open ranges and grand totals, and clears", async (page) => {
     await readBakery(page);
-    await page.click(by("DisclosureTriangle", /^Work out your price/));
+    await page.click(by("button", /^Work out your price/));
     const sheet = by("region", "Price sheet");
     await page.locate(sheet);
 
@@ -137,7 +137,7 @@ test("Light panel after the brief in Chrome", { timeout: 120_000 }, async (suite
 
   await scenario("agreement shows confirmed points, open points, rules, signatures and enables .ics reminder", async (page) => {
     await readBakery(page);
-    await page.click(by("DisclosureTriangle", /^Write the agreement/));
+    await page.click(by("button", /^Write the agreement/));
     const agreement = by("article", "Scope agreement");
     await page.locate(agreement);
     await expectText(page, agreement, "Confirmed points");
@@ -241,13 +241,13 @@ test("Light panel after the brief in Chrome", { timeout: 120_000 }, async (suite
       await readBakery(page);
       const base = await auditScreen(page, width, `${width}px panel`);
 
-      await page.click(by("DisclosureTriangle", /^Work out your price/));
+      await page.click(by("button", /^Work out your price/));
       await page.locate(by("region", "Price sheet"));
       await page.fill(by("spinbutton", "Hourly rate (₹)"), "1000");
       await page.fill(by("spinbutton", "Hours for Home, menu and contact page"), "2");
       const price = await auditScreen(page, width, `${width}px price sheet`);
 
-      await page.click(by("DisclosureTriangle", /^Write the agreement/));
+      await page.click(by("button", /^Write the agreement/));
       await page.locate(by("article", "Scope agreement"));
       const agree = await auditScreen(page, width, `${width}px agreement`);
 
@@ -291,7 +291,7 @@ test("Light panel after the brief in Chrome", { timeout: 120_000 }, async (suite
     });
     await until(() => page.evaluate((words) => document.querySelector(".result .letter").textContent.includes(words), ask), "the question in the reply");
 
-    await page.evaluate(() => { for (const part of document.querySelectorAll(".next details, .agree-wrap details")) part.open = true; });
+    await page.evaluate(() => { for (const part of document.querySelectorAll(".guide-part > button[aria-expanded=false]")) part.click(); for (const part of document.querySelectorAll(".next details, .agree-wrap details")) part.open = true; });
     await until(() => page.evaluate(() => Boolean(document.querySelector(".br-terms-panel textarea"))), "the terms form");
     await page.fill(by("textbox", "Payment"), "Half before I start.");
     await page.evaluate(() => document.querySelector(".br-terms-panel form").requestSubmit());

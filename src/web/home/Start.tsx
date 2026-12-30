@@ -18,7 +18,7 @@ export function Start({ trade, own, dropping, onTrade, ...paste }: PasteProps & 
     return () => removeEventListener(WORDS_CHANGED, read);
   }, []);
   return <Scene index={0} stop={0} name="start" label={copy.title}
-    links={<nav aria-label="Page"><a className="h-link" href="#tools">Connect</a><button type="button" className="h-link" onClick={paste.onSettings}>Settings</button><AddToChrome href="#tools" /></nav>}>
+    links={<nav aria-label="Page"><button type="button" className="h-link" onClick={paste.onGuide}>Show me how</button><a className="h-link" href="#tools">Connect</a><button type="button" className="h-link" onClick={paste.onSettings}>Settings</button><AddToChrome href="#tools" /></nav>}>
     <div className="h-first-page">
       <h1>{copy.title}</h1>
       <p className="h-get">{copy.get}</p>

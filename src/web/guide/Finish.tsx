@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import "./guide.css";
 
 const GROUPS = [
@@ -19,19 +19,10 @@ const GROUPS = [
 
 export type FinishSlot = (typeof GROUPS)[number]["parts"][number][0];
 
-/** Opens one section and takes the person to it. */
-export function openFinish(slot: FinishSlot) {
-  const button = document.getElementById("finish-" + slot);
-  if (!button) return;
-  if (button.getAttribute("aria-expanded") === "false") button.click();
-  button.focus({ preventScroll: true });
-  button.scrollIntoView({ block: "start" });
-}
-
 /** Everything after the brief, by when it is needed. A slot that is not given is left out. */
 export function Finish(slots: Partial<Record<FinishSlot, ReactNode>>) {
-  // A part is built when first opened, then kept, so closing it loses nothing typed.
-  const [open, setOpen] = useState<Partial<Record<FinishSlot, boolean>>>({});
+  // The two that matter most start open. The others are built when first opened, then kept, so closing it loses nothing typed.
+  const [open, setOpen] = useState<Partial<Record<FinishSlot, boolean>>>({ ready: true, client: true });
   return <div className="guide-finish">
     {GROUPS.map((group) => {
       const parts = group.parts.filter(([slot]) => Boolean(slots[slot]));
@@ -44,7 +35,7 @@ export function Finish(slots: Partial<Record<FinishSlot, ReactNode>>) {
             <span aria-hidden="true">{open[slot] ? "Close" : "Open"}</span>
           </button>
           <p id={"finish-hint-" + slot}>{hint}</p>
-          <div id={"finish-panel-" + slot} className="guide-panel" hidden={!open[slot]}>{slot in open && slots[slot]}</div>
+          <div id={"finish-panel-" + slot} className="guide-panel" hidden={!open[slot]}>{slot in open && <Suspense fallback={null}>{slots[slot]}</Suspense>}</div>
         </div>)}
       </section>;
     })}

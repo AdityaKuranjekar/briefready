@@ -247,9 +247,10 @@ function restore(source?: string): SavedLink | null {
 
 const defaultApi = createLoopApi();
 
-export function LoopPanel({ brief, api = defaultApi, onAccept }: { brief?: Brief; api?: LoopApi; onAccept?(proposal: Proposal): void }) {
+export function LoopPanel({ brief, api = defaultApi, onAccept, onView }: { brief?: Brief; api?: LoopApi; onAccept?(proposal: Proposal): void; onView?(view: OwnerView | undefined): void }) {
   const [saved, setSaved] = useState(() => restore(brief?.source));
   const [view, setView] = useState<OwnerView>();
+  useEffect(() => onView?.(view), [view, onView]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [gone, setGone] = useState(false);

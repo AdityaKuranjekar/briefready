@@ -14,7 +14,7 @@ export type Doc = "Brief" | "Checklist";
 export type View = Doc | "Changes";
 const docNames = { Brief: copy.brief, Checklist: copy.checklist } as const;
 
-export function Reply({ state, brief, composed, stale, active, onSelect, view, onView, changes, dispatch, focus, onFollowUp, hot, onHot, unmentioned, tones, onUndo }: {
+export function Reply({ onCopied, state, brief, composed, stale, active, onSelect, view, onView, changes, dispatch, focus, onFollowUp, hot, onHot, unmentioned, tones, onUndo }: { onCopied?: () => void;
   state: State; brief: Brief; composed: ReturnType<typeof composedReply>; stale: boolean; active: string;
   onSelect: (id: string) => void; view: View | null; onView: (view: View | null) => void;
   /** Given only after a follow-up, when there is an earlier draft to compare with. */
@@ -63,7 +63,7 @@ export function Reply({ state, brief, composed, stale, active, onSelect, view, o
   }
   function copied() {
     setCopy("copied");
-    if (!doc) setSent(true);
+    if (!doc) { setSent(true); onCopied?.(); }
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setCopy(null), 2000);
   }

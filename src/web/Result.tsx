@@ -9,6 +9,9 @@ import { Changes } from "./changes/Changes";
 import { Lines } from "./Lines";
 import { later, Safe } from "./later";
 import { groupOf, marksFor, phraseFor, toneOf, type Group, type Mark } from "./marks";
+import { openFinish } from "./guide/open";
+import { NextStep } from "./guide/NextStep";
+import type { OwnerView } from "../loop/types";
 import { composedReply, replyChoices, replyNeedsReview, type Action, type State } from "./state";
 import { changes as changesCopy, point, result as copy } from "./copy";
 import "./home/world.css";
@@ -61,14 +64,17 @@ function Refusal({ brief, onBack }: { brief: Brief; onBack: () => void }) {
   </main>;
 }
 
-export function Result({ onAnswers, arriving, problem, state, brief, dispatch, onNew, onBack, onUndo, onFollowUp, focus }: {
+export function Result({ onAnswers, arriving, problem, state, brief, dispatch, onNew, onBack, onUndo, onFollowUp, focus, client, onGuide }: {
   onAnswers?: () => void; arriving?: boolean; problem?: string; state: State; brief: Brief; dispatch: (action: Action) => void; onNew: () => void; onBack: () => void;
   onUndo: () => void; onFollowUp: (text: string) => void; focus: (id: string) => void;
+  /** The client link of this message, once it has loaded. */
+  client?: OwnerView; onGuide: () => void;
 }) {
   const [picked, setPicked] = useState("");
   const [full, setFull] = useState(false);
   const [hot, setHot] = useState<number | null>(null);
   const [quoted, setQuoted] = useState("");
+  const [replyCopied, setReplyCopied] = useState(false);
   const [view, setView] = useState<View | null>(null);
   const { draft } = state;
   if (brief.reading && brief.reading.kind !== "request") return <Refusal brief={brief} onBack={onBack} />;
@@ -141,6 +147,7 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
     <header className="result-top">
       <Wordmark />
       <div>
+        <Button className="txt" onClick={onGuide}>Show me how</Button>
         {onAnswers && <Button className="txt" onClick={onAnswers}>{copy.changeAnswers}</Button>}
         {(state.previousDraft || draft.before || draft.edits.length > 0) && <Button id="undo" className="txt" onClick={() => {
           setQuoted("");
@@ -153,6 +160,8 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
       <h1 id="work-title" tabIndex={-1}>{heading}</h1>
       {!count && !clear.length && <p className="quiet">{copy.nothingClear}</p>}
       {problem && <p className="error" role="alert">{problem}</p>}
+      <NextStep state={{ openQuestions: count, replyCopied, clientLink: Boolean(client), answersWaiting: client?.toReview ?? 0, signed: client?.state === "signed" }}
+        onAct={(action) => action === "copy" ? document.querySelector<HTMLElement>(".answer .act .copy")?.focus() : openFinish(action === "handover" ? "agreement" : "client")} />
     </div>
     <div className="side">
       <section className="wrote" aria-labelledby="wrote-title">
@@ -197,7 +206,7 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
       <Reply state={state} brief={brief} composed={composed} stale={replyNeedsReview(state)} active={active?.id ?? ""} onSelect={pick}
         view={shown} onView={setView}
         changes={draft.before && <Changes before={draft.before} brief={brief} />} dispatch={change} hot={hot} onHot={setHot}
-        unmentioned={unmentioned} tones={tones} onUndo={onUndo} focus={focus} onFollowUp={onFollowUp} />
+        unmentioned={unmentioned} tones={tones} onUndo={onUndo} focus={focus} onFollowUp={onFollowUp} onCopied={() => setReplyCopied(true)} />
     </div>
   </main>;
 }

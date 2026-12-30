@@ -1,4 +1,5 @@
 import { flushSync } from "react-dom";
+import type { OwnerView } from "../loop/types";
 import { useMemo, Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { later, Safe } from "./later";
 import type { FormEvent } from "react";
@@ -10,7 +11,6 @@ import { Consent } from "./clarity/Consent";
 import { stopClarity } from "./clarity/clarity";
 import { Home } from "./Home";
 import type { ChatExport } from "./bringin";
-import { Button } from "./Buttons";
 import { wordAnswers } from "./state";
 import { learnFrom, loadLearned, saveLearned } from "./learn/order";
 import { saveDraft } from "./desk/drafts";
@@ -27,6 +27,8 @@ import { briefText } from "../reply";
 import "./desk/theme.css";
 
 const CLARITY_ID = "1011nyag6ts";
+const Finish = later(() => import("./guide/Finish").then((part) => part.Finish));
+const Tour = later(() => import("./guide/Tour").then((part) => part.Tour));
 const Desk = later(() => import("./desk/Desk").then((part) => part.Desk));
 const Estimate = later(() => import("./estimate").then((part) => part.Estimate));
 const Agreement = later(() => import("./agree/Agreement").then((part) => part.Agreement));
@@ -83,6 +85,8 @@ export function App() {
   const [pending, setPending] = useState<{ source: string; arrived: string | null; landing: boolean } | null>(null);
   const [file, setFile] = useState<{ name: string; source: string; before: string; chat?: ChatExport } | null>(null);
   const [settingUp, setSettingUp] = useState(false);
+  const [touring, setTouring] = useState(false);
+  const [client, setClient] = useState<OwnerView>();
   const [fileBusy, setFileBusy] = useState(false);
   const [fileError, setFileError] = useState("");
   const reading = useRef<ReturnType<typeof startReading> | null>(null);
@@ -298,7 +302,7 @@ export function App() {
     fileBusy={fileBusy} fileError={fileError} notice={state.notice}
     undo={state.previousDraft ? undo : undefined} onRead={read} onChange={changeMessage}
     onExample={(value) => { setFile(null); changeMessage(value); }}
-    chat={file?.chat} onChatDone={() => setFile(file && { ...file, chat: undefined })} onSettings={() => setSettingUp(true)}
+    chat={file?.chat} onChatDone={() => setFile(file && { ...file, chat: undefined })} onSettings={() => setSettingUp(true)} onGuide={() => setTouring(true)}
     onFile={addFile} onRemoveFile={() => {
       if (file && file.source === draft.message) changeMessage(file.before);
       setFile(null);
@@ -311,7 +315,7 @@ export function App() {
       dispatch({ type: "back" });
       window.scrollTo(0, 0);
       focus("message");
-    })} onNew={fresh} />;
+    })} onNew={fresh} client={client} onGuide={() => setTouring(true)} />;
 
   const commands = [
     { id: "new", name: "New message", run: fresh },
@@ -322,12 +326,12 @@ export function App() {
   return <>
     {(!pending || pending.landing) && screen}
     {!pending && brief && !home && !asking && (!brief.reading || brief.reading.kind === "request") && <Safe key={"next " + brief.source} what="The next steps"><Suspense fallback={null}>
-      <div className="next"><div className="next-side"><Desk brief={brief} commands={commands} />
-        {mine.settings.workKind !== "general" && <div><h2>Also check for this kind of work</h2><ul>{kindHints(mine.settings.workKind).map((hint) => <li key={hint}>{hint}</li>)}</ul></div>}
-        <Readers key={brief.source} brief={brief} /><Connect brief={brief} /><div className="take-out"><TakeOut brief={brief} settings={mine.settings} /><Button className="txt" onClick={() => setSettingUp(true)}>Settings</Button></div></div>
-      <ClientLoop brief={brief} onAccept={(proposal) => dispatch({ type: "answer", id: proposal.decisionId, value: proposal.text })} />
-        <div className="next-more"><details><summary>Work out your price</summary><Estimate key={brief.source} brief={brief} /></details>
-          <details><summary>Write the agreement</summary><Agreement brief={brief} /></details></div></div>
+      <div className="next"><Finish key={brief.source}
+        ready={<><Desk brief={brief} commands={commands} />{mine.settings.workKind !== "general" && <div><h3>Also check for this kind of work</h3><ul>{kindHints(mine.settings.workKind).map((hint) => <li key={hint}>{hint}</li>)}</ul></div>}</>}
+        readers={<Readers brief={brief} />} estimate={<Estimate brief={brief} />}
+        client={<ClientLoop brief={brief} onView={setClient} onAccept={(proposal) => dispatch({ type: "answer", id: proposal.decisionId, value: proposal.text })} />}
+        connect={<Connect brief={brief} />} agreement={<Agreement brief={brief} />}
+        takeOut={<div className="take-out"><TakeOut brief={brief} settings={mine.settings} /></div>} /></div>
     </Suspense></Safe>}
     {!pending && home && !typed && <Safe what="Your saved briefs"><Suspense fallback={null}><Desk brief={null} commands={commands} /></Suspense></Safe>}
     {settingUp && <Safe what="Settings"><Suspense fallback={null}><SettingsDialog open connections={<Connections />} accuracy={<AccuracySummary />} onDeleteAll={() => location.replace(location.pathname)} onForgetOrder={() => dispatch({ type: "forget" })} settings={mine.settings} tabKey={mine.tabKey} onClose={() => setSettingUp(false)}
@@ -335,5 +339,6 @@ export function App() {
     {!pending && home && !typed && <Consent projectId={CLARITY_ID} />}
     {pending && <Reading source={pending.source} arrived={pending.arrived} landing={pending.landing}
       onSkip={() => finish.current?.()} onReady={() => ready.current()} onDone={() => done.current()} />}
+    {touring && <Safe what="The guide"><Suspense fallback={null}><Tour open onClose={() => setTouring(false)} /></Suspense></Safe>}
   </>;
 }

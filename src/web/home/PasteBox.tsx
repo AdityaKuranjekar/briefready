@@ -15,7 +15,7 @@ export interface PasteProps {
   onRead: (event?: FormEvent<HTMLFormElement>) => void;
   onChange: (value: string) => void; onExample: (value: string) => void;
   onFile: (file: File) => void; onRemoveFile: () => void;
-  chat?: ChatExport | null; onChatDone: () => void; onSettings: () => void;
+  chat?: ChatExport | null; onChatDone: () => void; onSettings: () => void; onGuide: () => void;
 }
 
 const Arrow = () => <svg className="h-arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h13M11 5l5 5-5 5" /></svg>;
