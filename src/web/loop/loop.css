@@ -29,3 +29,6 @@ html:has(.loop-page) { background: var(--w-cream); }
 .loop > .txt { align-self: flex-start; }
 .loop-page h1 { font-size: 40px; letter-spacing: -.03em; } .loop-page h2 { font-size: 26px; }
 .loop-question { padding: 18px 20px; } .loop-question legend { font-size: 20px; line-height: 1.3; }
+.loop-agreed > div { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.loop-agreed dt { color: var(--soft); }
+.loop-agreed dd { margin: 2px 0 0; font-weight: 600; }
