@@ -1,0 +1,7 @@
+.changes ul { margin: 0 0 14px; padding: 0; list-style: none; }
+.changes li { padding: 12px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent); overflow-wrap: anywhere; }
+.changes li p { margin: 2px 0; }
+.changes .kind { display: inline-block; min-width: 92px; font-size: 14px; font-weight: 650; }
+.changes .unchanged { opacity: .75; }
+.changes label { display: block; margin: 16px 0 12px; font-weight: 650; }
+.changes label textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 8px; font-weight: 400; }

@@ -6,7 +6,7 @@ export interface LaterPoint { title: string; quote?: string; status?: SharedPoin
 export interface DriftItem { title: string; before?: string; after: string }
 export interface Drift { added: DriftItem[]; changed: DriftItem[]; removed: DriftItem[]; unclear: DriftItem[] }
 
-const cancel = /\b(?:no|drop|remove|cancel|skip|scrap|without|(?:don['’]?t|do\s+not|not)\s+(?:need|want)|not\s+needed|nahi+n?\s+chahiye|hata\s*(?:do|dijiye)|hatao|rehne\s+(?:do|dijiye))\b|नहीं चाहिए/iu;
+export const cancel = /\b(?:no|drop|remove|cancel|skip|scrap|without|(?:don['’]?t|do\s+not|not)\s+(?:need|want)|not\s+needed|nahi+n?\s+chahiye|hata\s*(?:do|dijiye)|hatao|rehne\s+(?:do|dijiye))\b|नहीं चाहिए/iu;
 
 const words = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []);
 const plain = (text: string) => [...words(text)].join(" ");

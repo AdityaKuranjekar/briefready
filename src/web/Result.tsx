@@ -3,11 +3,12 @@ import type { Brief, Item } from "../engine/types";
 import { contradictions } from "../assist/index";
 import { Button } from "./Buttons";
 import { ItemRow } from "./ItemRow";
-import { Reply, type Doc } from "./Reply";
+import { Reply, type View } from "./Reply";
+import { Changes } from "./changes/Changes";
 import { Lines } from "./Lines";
 import { groupOf, marksFor, phraseFor, toneOf, type Group, type Mark } from "./marks";
 import { composedReply, replyChoices, replyNeedsReview, type Action, type State } from "./state";
-import { hero, point, result as copy } from "./copy";
+import { changes as changesCopy, hero, point, result as copy } from "./copy";
 import "./home/world.css";
 import "./night.css";
 
@@ -64,10 +65,12 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
   const [full, setFull] = useState(false);
   const [hot, setHot] = useState<number | null>(null);
   const [quoted, setQuoted] = useState("");
-  const [doc, setDoc] = useState<Doc | null>(null);
+  const [view, setView] = useState<View | null>(null);
   const { draft } = state;
   if (brief.reading && brief.reading.kind !== "request") return <Refusal brief={brief} onBack={onBack} />;
 
+  // Undo can take the earlier draft away while its tab is open.
+  const shown = view === "Changes" && !draft.before ? null : view;
   const composed = composedReply(brief, draft.edits);
   const { left, added } = replyChoices(draft.edits);
   const active = composed.questions.find(({ id }) => id === picked) ?? composed.questions[0];
@@ -83,7 +86,7 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
   const pull = draft.reply === null && !added.has("both") ? contradictions(brief.source)[0] : undefined;
   const count = composed.questions.length;
   // The title names what is in front of them, so it follows the tab.
-  const heading = doc ? copy.docTitle[doc]
+  const heading = shown === "Changes" ? changesCopy.heading : shown ? copy.docTitle[shown]
     : count ? copy.heading(count) : left.size && open.length ? copy.asksNothing(open.length) : copy.nothingLeft;
   const busy = draft.reason === "AI is busy" || draft.reason === "AI took too long";
   const note = draft.mode === "ai" ? copy.byAi
@@ -92,7 +95,7 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
   function pick(id: string) {
     setPicked(id);
     setQuoted("");
-    setDoc(null);
+    setView(null);
   }
   function choose(mark: Mark) {
     const line = composed.questions[mark.questions.includes(activeAt) ? activeAt : mark.questions[0] ?? -1];
@@ -187,7 +190,8 @@ export function Result({ onAnswers, arriving, problem, state, brief, dispatch, o
     </div>
     <div className="answer">
       <Reply state={state} brief={brief} composed={composed} stale={replyNeedsReview(state)} active={active?.id ?? ""} onSelect={pick}
-        doc={doc} onDoc={setDoc} dispatch={change} hot={hot} onHot={setHot}
+        view={shown} onView={setView}
+        changes={draft.before && <Changes before={draft.before} brief={brief} />} dispatch={change} hot={hot} onHot={setHot}
         unmentioned={unmentioned} tones={tones} onUndo={onUndo} focus={focus} onFollowUp={onFollowUp} />
     </div>
   </main>;
