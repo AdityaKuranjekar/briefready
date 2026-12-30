@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -48,5 +49,14 @@ describe("Menu component", () => {
     expect(open).toContain("New brief");
     expect(open).toContain("Switch theme");
     expect(open).toContain("<kbd>Ctrl+C</kbd>");
+  });
+
+  it("ships menu.css with required classes, 560px width, and dark theme rules", () => {
+    const css = readFileSync(new URL("./menu.css", import.meta.url), "utf8");
+    for (const cls of [".desk-menu-backdrop", ".desk-menu", ".desk-menu-bar", ".desk-menu-list", ".desk-menu-empty"]) {
+      expect(css).toContain(cls);
+    }
+    expect(css).toContain("560px");
+    expect(css).toContain('[data-theme="dark"]');
   });
 });
