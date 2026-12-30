@@ -65,7 +65,8 @@ export function startClarity(projectId: string, screen?: string): boolean {
   const win = window as ClarityWindow;
   if (!win.clarity) {
     const queue: ClarityFn = (...args: unknown[]) => {
-      (queue.q = queue.q ?? []).push(args);
+      queue.q ??= [];
+      queue.q.push(args);
     };
     win.clarity = queue;
   }

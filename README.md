@@ -4,76 +4,47 @@
 
 **Turn a vague client message into a brief you can price.**
 
-[**Try it live**](https://briefready.briefready.workers.dev) (no sign-in) · [How it works](#how-it-works) · [Benchmarks](#benchmarks) · [Run it](#run-it-yourself) · [Docs](#docs)
+[**Try it live**](https://briefready.briefready.workers.dev) (no sign-in) · [Features](#features) · [Quick start](#quick-start) · [Docs](#docs)
 
 ![A client message is pasted, read, turned into one question, then a draft brief, a reply and a checklist](docs/images/demo.gif)
 
 </div>
 
-> "Build a modern website quickly."
+## What it does
 
-What is "modern"? Which pages? By when? A freelancer who guesses pays for the guess.
+BriefReady reads a client message in English or Hinglish and keeps three things apart:
 
-BriefReady reads the message and keeps three things apart:
+- **Confirmed:** the client clearly said it. Their exact words are shown.
+- **Unclear:** they said something that could mean many things.
+- **Missing:** they never mentioned it, and it changes the job.
 
-| | What it means | From the message above |
-|---|---|---|
-| 🟢 **Confirmed** | The client clearly said it. Their exact words are shown. | Nothing yet |
-| 🟠 **Unclear** | They said something, but it could mean many things. | "modern", "website", "quickly" |
-| 🔴 **Missing** | They never mentioned it, and it changes the job. | Who sends the text and photos, who approves, who updates the site later |
+Then it writes a short reply, a project brief and a checklist. AI only suggests. Plain code decides. It never offers a price or a date for you.
 
-Then it writes a **reply with at most three questions**, a **project brief** and a **deliverables checklist**. You can edit and copy all of it. It never offers a price or a date for you.
+## Features
 
-## Why not just ask a chatbot?
+| Feature | Where in the code |
+|---|---|
+| Reading, quote checks and decisions | `src/extract`, `src/engine` |
+| Hiding personal details | `src/privacy/mask.ts`, `src/privacy/detectors.ts` |
+| Second AI provider (Adaption) | `src/extract/adaption.ts` |
+| Extra readers that look for disagreements | `src/readers` |
+| Client loop: private link, answers, sign off, changes | `src/loop`, `src/server/projects.ts`, `src/web/loop` |
+| Email to the client (needs Resend) | `src/server/mail.ts` |
+| Bring in a file, email, WhatsApp export or dictation | `src/web/bringin`, `src/web/readFile.ts` |
+| Screenshots, with areas you can hide | `src/web/media`, `src/server/screens.ts` |
+| Copy or export to WhatsApp, email, Markdown, Jira, Linear, Notion | `src/web/takeout` |
+| Send to a Slack or Discord webhook | `src/server/push.ts` |
+| Your own AI key and other settings | `src/web/settings`, `src/server/ownkey.ts` |
+| Drafts, command menu, theme, readiness view | `src/web/desk` |
+| Landing page | `src/web/landing` |
+| Accuracy page | `src/web/trust` |
+| Analytics consent | `src/web/clarity` |
+| MCP server at `/mcp` | `src/server/mcp.ts` |
+| Chrome extension (not in the store) | `extension/` |
+| Benchmark | `bench/r3` |
+| AWS files (not deployed) | `infra/aws` |
 
-Because a chatbot fills the gaps for you, and a wrong "yes, that's settled" costs you the job. Here, **AI only suggests. Plain code decides.**
-
-![Of 276 open points, Gemini alone wrongly called 102 settled and BriefReady 8. Of 31 settled points, Gemini alone held back 3 and BriefReady 20](docs/images/accuracy.svg)
-
-We chose that trade on purpose. An extra question costs a minute.
-
-## How it works
-
-![The message is covered in the browser, passes limits on our server, Gemini suggests points, then our code finds each quote and decides: Confirmed, Unclear or Missing. If AI is down, our own rules read it](docs/images/flow.svg)
-
-The words around each quote matter as much as the quote:
-
-| The client writes | A quick reader hears | BriefReady |
-|---|---|---|
-| "Budget 5000. Actually 8000 max." | 5000 | Holds it: corrected later |
-| "My cousin's shop has online booking." | Add booking | Leaves it out: someone else's shop |
-| "2-3 options dikhana" | A fixed count | Does not fix a number: it is a range |
-| "I will do the order form myself" | Build a form | Sets it aside: the client does it |
-| "Take it over from 1 March" | Due 1 March | Does not call it a due date: work starts then |
-
-It reads English and Hinglish. More of these are in [how we test](docs/EVAL.md#what-each-fix-came-from).
-
-## Benchmarks
-
-**Reading accuracy.** 40 messages, 307 points, one run each.
-
-| Reading | Wrongly called settled, of 276 | Settled but held back, of 31 | Quotes not in the message |
-|---|---:|---:|---:|
-| Gemini 3.5 Flash-Lite, plain prompt | 102 | 3 | 1 of 181 |
-| **BriefReady, same model** | **8** | 20 | **0** |
-
-Read this with care. AI wrote the messages and the answer key, and we fixed bugs using them. The two rows differ in instructions as well as checks. An earlier build of ours scored 6 and 18, so a few points can be chance. [Full method, and a newer set](docs/EVAL.md).
-
-**A flood of requests.**
-
-![Of 20,000 simulated requests, 106 reached the AI](docs/images/flood.svg)
-
-**Everything else we check.**
-
-| Check | Result on 29 December 2026 | Run it |
-|---|---|---|
-| Unit tests | 1,587 pass | `npm test` |
-| Real Chrome: mouse, keyboard, phone width, offline | 63 pass | `npm run e2e` |
-| Failure drills: AI down, slow, over budget, bad requests | 24 of 24 | `npm run drills` |
-| Counting under load, fake AI and storage | 0 wrong counts | `npm run load` |
-| Secrets in files and history | none found | `npm run scan` |
-
-## Run it yourself
+## Quick start
 
 You need Node.js 22. No key is needed: without one, our own rules read the message.
 
@@ -82,48 +53,107 @@ npm ci
 npm run dev
 ```
 
-To use AI or put it on your own Cloudflare account, follow the [runbook](docs/RUNBOOK.md).
+To use AI or deploy to your own Cloudflare account, follow the [runbook](docs/RUNBOOK.md).
 
-## Privacy and limits
+## Scripts
 
-- Your browser hides the phone numbers, emails and ID numbers it finds before AI reads the message. It can miss some.
-- Our server stores no messages. Your draft stays in your browser.
-- Each network gets 10 readings a minute, 50 an hour and 100 a day. Everyone together gets 100 an hour and 500 a day. After that, our own rules read the message.
-- Messages can be up to 6,000 characters. Check the brief before you send it. Price, effort and dates are yours to decide.
-- Known gaps, such as a very large attack from many networks, are listed in the [threat model](docs/THREATS.md).
+| Command | What it does |
+|---|---|
+| `npm run dev` | Local development server |
+| `npm run build` | Type check and build |
+| `npm test` | Unit tests |
+| `npm run test:ops` | Platform and AWS adapter tests |
+| `npm run e2e` | Build, then browser tests |
+| `npm run typecheck` | TypeScript only |
+| `npm run lint`, `npm run format:check` | Biome checks |
+| `npm run drills` | Failure drills |
+| `npm run load` | Load simulation with fake AI and storage |
+| `npm run scan` | Secret scan |
+| `npm run budget`, `npm run licences`, `npm run smoke` | Size budget, licence check, smoke test |
 
-## What comes next
+## Architecture
 
-Three additions are planned. None of them is built yet.
-
-1. **The client answers through a private link.** Today you paste their answer back by hand.
-2. **Compare two versions of a brief.** See what was added, changed or dropped when a client changes their mind.
-3. **It learns your trade.** Your usual questions come first, kept only in your browser.
-
-## Find your way around
-
-```text
-src/engine    decides Confirmed, Unclear or Missing
-src/extract   reads the message, with AI or with rules
-src/privacy   hides personal details
-src/server    limits, budget and the call to Gemini
-src/web       the screens
-bench, e2e, ops   accuracy, browser tests, drills and load
+```mermaid
+flowchart LR
+  subgraph device[Your device]
+    UI[React app: mask, check quotes, decide] --- S[(Local storage)]
+    X[Chrome extension: checks on device]
+  end
+  subgraph cf[Cloudflare]
+    W[Worker: limits, budget, mask check]
+    D[(Durable Objects: counters, project rooms)]
+  end
+  UI -- masked text --> W
+  W --- D
+  W --> G[Gemini]
+  W -. second .-> A[Adaption]
+  W -. if set up .-> R[Resend]
+  UI -- webhook send --> W
+  W -.-> H[Slack or Discord]
+  M[MCP client] --> W
 ```
+
+More detail is in [the architecture notes](docs/ARCHITECTURE.md).
+
+## Privacy and data flow
+
+- Your browser hides the phone numbers, emails and ID numbers it finds before AI reads a typed message. It can miss some.
+- Screenshots are sent to AI as images, so automatic text hiding does not apply. Cover private areas before sending.
+- Gemini is the first AI provider and Adaption is the second. The extra readers try Adaption first.
+- With your own key, the reading goes only to that provider. The key passes through our server for that request and is not logged or kept there.
+- Microsoft Clarity loads only on the home page, and only after you consent.
+- A reading is not stored on our server. Your draft stays in your browser.
+- If you create a client link, the project is stored on our server so the client can answer. It is kept up to 14 days.
+
+## Accuracy
+
+Copied from [`src/web/trust/result.json`](src/web/trust/result.json). Mode: rules only, without AI. Its 60 cases are AI-written, with an AI-made answer key that people have not checked yet.
+
+| Measure | Wrong | Target |
+|---|---:|---:|
+| Wrongly marked confirmed | 3 of 45 | 10 |
+| Unclear words we did not flag | 32 of 63 | 20 |
+| Missing decisions we did not list | 10 of 75 | 10 |
+| Private details left visible | 1 of 24 | 0.01 |
+| Quotes that do not match | 0 of 190 | 0 |
+
+The AI path has not been measured on this set. The targets were chosen after the first run.
+
+## Tools used
+
+React, TypeScript, Vite, Vitest, Biome, pdf.js, Cloudflare Workers and Durable Objects, GitHub Actions, MCP, Docker and Terraform files for AWS.
+
+## Needs a login or key to switch on
+
+| Item | What it switches on |
+|---|---|
+| `GEMINI_API_KEY` | AI reading with Gemini |
+| `ADAPTION_API_KEY` | Second AI provider |
+| `RESEND_API_KEY` | Email |
+| AWS account | Deploying `infra/aws` |
+| Chrome Web Store account | Publishing the extension |
+| Slack or Discord webhook | Sending a brief to a channel. You paste your own. |
+
+## What is not live
+
+- The AWS files are written but not deployed.
+- The extension is not in the Chrome Web Store. You can load it unpacked: see [its notes](extension/README.md).
+- The Adaption call from our Cloudflare server currently gets HTTP 403 from an endpoint that is itself behind Cloudflare.
 
 ## AI assistance
 
-AI agents helped research the problem, plan the project, write and review code, and draw Tanka the tailorbird. People chose the scope, reviewed the work, and decided what shipped. See the [project disclosures](docs/DISCLOSURES.md).
+AI agents helped research, plan, write and review code, and draw the art. People chose the scope, reviewed the work and decided what shipped. See the [disclosures](docs/DISCLOSURES.md).
 
 ## Docs
 
 - [Architecture and data flow](docs/ARCHITECTURE.md)
 - [Deployment and incident runbook](docs/RUNBOOK.md)
 - [Threat model](docs/THREATS.md)
-- [How we test the reading, with results](docs/EVAL.md)
-- [Quality targets and measurements](docs/QUALITY.md)
+- [MCP](docs/MCP.md)
+- [How we test the reading](docs/EVAL.md)
+- [Quality targets](docs/QUALITY.md)
 - [Problem statement](docs/PROBLEM.md)
 
 ## Licence
 
-[MIT](LICENSE). Packages and fonts keep their own licences: see the [disclosures](docs/DISCLOSURES.md).
+[MIT](LICENSE). Packages and fonts keep their own licences.

@@ -19,7 +19,7 @@ export function Private() {
   return <section className="l-private" id="private" aria-labelledby="private-title"><div className="l-part">
     <div>
       <h2 id="private-title">Private details are hidden before the AI reads</h2>
-      <p className="l-lead">Phone numbers, emails, UPI IDs, cards and passwords we find are swapped for labels first. If we miss one, you can hide it yourself.</p>
+      <p className="l-lead">Phone numbers, emails, UPI IDs, cards and passwords we find are swapped for labels first. It happens in your browser.</p>
     </div>
     <div>
       <div className="l-switch" role="group" aria-label="Show">

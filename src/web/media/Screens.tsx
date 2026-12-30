@@ -46,6 +46,48 @@ function errorMessage(code: string | undefined, status: number): string {
   return "Could not read these screenshots. Try again or paste the text.";
 }
 
+function drawPreview(
+  canvas: HTMLCanvasElement | null,
+  img: HTMLImageElement,
+  boxes: readonly HideBox[],
+  selectedId: string | null,
+  draft: HideBox | null,
+) {
+  if (!canvas) return;
+  const width = img.naturalWidth || img.width;
+  const height = img.naturalHeight || img.height;
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  ctx.drawImage(img, 0, 0, width, height);
+  for (const box of boxes) {
+    const x = Math.round(box.x * width);
+    const y = Math.round(box.y * height);
+    const w = Math.round(box.w * width);
+    const h = Math.round(box.h * height);
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(x, y, w, h);
+    if (box.id === selectedId) {
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = Math.max(2, Math.round(width / 300));
+      ctx.strokeRect(x, y, w, h);
+    }
+  }
+  if (draft) {
+    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = Math.max(2, Math.round(width / 300));
+    const x = Math.round(draft.x * width);
+    const y = Math.round(draft.y * height);
+    const w = Math.round(draft.w * width);
+    const h = Math.round(draft.h * height);
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeRect(x, y, w, h);
+  }
+}
+
 export function Screens({ onText, disabled = false, endpoint = "/api/screens" }: ScreensProps) {
   const [items, setItems] = useState<ScreenItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -54,7 +96,7 @@ export function Screens({ onText, disabled = false, endpoint = "/api/screens" }:
   const [error, setError] = useState("");
   const pickerRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const imageRef = useRef<HTMLImageElement | null>(null);
+  const [loaded, setLoaded] = useState<{ url: string; img: HTMLImageElement } | null>(null);
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const urlsRef = useRef<string[]>([]);
 
@@ -69,69 +111,24 @@ export function Screens({ onText, disabled = false, endpoint = "/api/screens" }:
     for (const url of urlsRef.current) URL.revokeObjectURL(url);
   }, []);
 
+  const url = active?.url;
+  const boxes = active?.boxes;
+  const selectedBoxId = active?.selectedBoxId ?? null;
+
   useEffect(() => {
-    if (!active) {
-      imageRef.current = null;
-      return;
-    }
+    if (!url) return;
     let cancelled = false;
-    void loadImage(active.url).then((img) => {
-      if (cancelled) return;
-      imageRef.current = img;
-      drawPreview(img, active.boxes, active.selectedBoxId, null);
+    void loadImage(url).then((img) => {
+      if (!cancelled) setLoaded({ url, img });
     }).catch(() => {
       if (!cancelled) setError("Could not open that screenshot.");
     });
     return () => { cancelled = true; };
-  }, [active?.id, active?.url]);
+  }, [url]);
 
   useEffect(() => {
-    if (active && imageRef.current) {
-      drawPreview(imageRef.current, active.boxes, active.selectedBoxId, draftBox);
-    }
-  }, [active?.boxes, active?.selectedBoxId, draftBox]);
-
-  function drawPreview(
-    img: HTMLImageElement,
-    boxes: readonly HideBox[],
-    selectedId: string | null,
-    draft: HideBox | null,
-  ) {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const width = img.naturalWidth || img.width;
-    const height = img.naturalHeight || img.height;
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    ctx.drawImage(img, 0, 0, width, height);
-    for (const box of boxes) {
-      const x = Math.round(box.x * width);
-      const y = Math.round(box.y * height);
-      const w = Math.round(box.w * width);
-      const h = Math.round(box.h * height);
-      ctx.fillStyle = "#000000";
-      ctx.fillRect(x, y, w, h);
-      if (box.id === selectedId) {
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = Math.max(2, Math.round(width / 300));
-        ctx.strokeRect(x, y, w, h);
-      }
-    }
-    if (draft) {
-      ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = Math.max(2, Math.round(width / 300));
-      const x = Math.round(draft.x * width);
-      const y = Math.round(draft.y * height);
-      const w = Math.round(draft.w * width);
-      const h = Math.round(draft.h * height);
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeRect(x, y, w, h);
-    }
-  }
+    if (boxes && loaded && loaded.url === url) drawPreview(canvasRef.current, loaded.img, boxes, selectedBoxId, draftBox);
+  }, [loaded, url, boxes, selectedBoxId, draftBox]);
 
   function addFiles(chosen: FileList | null) {
     if (!chosen || !chosen.length) return;

@@ -22,12 +22,9 @@ export function Proof() {
     const measure = () => {
       const home = box.current!.getBoundingClientRect();
       setThreads([...box.current!.querySelectorAll<HTMLElement>(".l-word")].map((word) => {
-        const id = word.dataset.id!, from = word.getClientRects()[0]!, to = box.current!.querySelector(`[data-line="${id}"]`)!.getBoundingClientRect();
-        const x1 = from.left + from.width / 2 - home.left, y1 = from.bottom - home.top, x2 = to.left - home.left, y2 = to.top + to.height / 2 - home.top;
-        const across = x2 > x1 + 40;
-        return { id, label: word.dataset.label!, d: across
-          ? `M${x1} ${y1} C${x1} ${y1 + 46} ${x2 - 90} ${y2} ${x2} ${y2}`
-          : `M${x1} ${y1} C${x1} ${y1 + 60} ${x2 - 14} ${y2 - 60} ${x2} ${y2}` };
+        const id = word.dataset.id!, from = word.getClientRects()[0]!, to = box.current!.querySelector(`[data-line="${id}"]`)!.getBoundingClientRect(), edge = box.current!.querySelector(".l-sheet")!.getBoundingClientRect().left;
+        const x1 = from.left + from.width / 2 - home.left, y1 = from.bottom - home.top, x2 = edge - home.left, y2 = to.top + to.height / 2 - home.top;
+        return { id, label: word.dataset.label!, d: `M${x1} ${y1} C${x1} ${y1 + 50} ${x2 - 70} ${y1 + 40} ${x2 - 40} ${(y1 + y2) / 2} S${x2 - 30} ${y2} ${x2} ${y2}` };
       }));
     };
     const watch = new ResizeObserver(measure);

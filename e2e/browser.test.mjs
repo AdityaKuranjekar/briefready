@@ -178,17 +178,9 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     assert.equal(page.apiRequests().length, 0);
   });
 
-  const onStage = (page, at) => page.evaluate(async (step) => {
-    const stage = document.querySelector(".h-stage"), track = document.querySelector(".h-track");
-    scrollTo({ top: track.offsetTop + step * stage.offsetHeight, behavior: "instant" });
-    await new Promise((resolve) => setTimeout(resolve, 120));
-    return true;
-  }, at);
-
-  await scenario("scrolling alone ends in a reply that asks all three questions", async (page) => {
-    await onStage(page, 4);
-    assert.equal(await page.evaluate(() => document.querySelectorAll(".h-letter ol li").length), 3);
-    await page.locate(by("heading", "Ask these three things before you send a price. (example)"));
+  await scenario("the home page has one heading and its example needs no request", async (page) => {
+    assert.equal(await page.evaluate(() => document.querySelectorAll("h1").length), 1);
+    assert.equal(await page.evaluate(() => document.querySelectorAll(".l-proof .l-word").length > 0), true);
     assert.equal(page.apiRequests().length, 0);
   });
 
@@ -205,11 +197,8 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     await submit(page);
     await onQuestion(page, 1);
     const first = await heading(page);
-    const jobs = () => page.evaluate(() => Number(document.querySelector(".ask .h-count b")?.textContent));
-    const before = await jobs();
     await page.click(by("button", "An order form"));
     await onQuestion(page, 2);
-    assert.ok(await jobs() < before);
     await page.send("Page.reload");
     await onQuestion(page, 2);
     await page.click(by("button", "Back"));
@@ -226,7 +215,7 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     await page.fill(message, bakery);
     await submit(page);
     await onQuestion(page, 1);
-    const total = await page.evaluate(() => parseInt(document.querySelector(".ask-title p").textContent.split(" of ")[1]));
+    const total = await page.evaluate(() => parseInt(document.querySelector(".ask-title p").textContent.split(" of ")[1], 10));
     for (let number = 1; number <= total; number++) {
       await onQuestion(page, number);
       await page.click(unsure);
@@ -282,75 +271,72 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     });
   }
 
-  await scenario("answers count the jobs down, and unsure stays a question in the reply", async (page) => {
-    await onStage(page, 1);
-    await page.click(by("button", "A new symbol"));
-    await until(() => page.evaluate(() => document.querySelector(".h-count b").textContent === "9"), "9 jobs");
-    await onStage(page, 2);
-    await page.click(by("button", "I’m not sure. I’ll ask them.", by("group", "They wrote “our new gym”. Where will the logo go?")));
-    await onStage(page, 4);
-    assert.equal(await page.evaluate(() => document.querySelectorAll(".h-letter ol li").length), 2);
-    await page.click(copy);
-    await until(() => page.evaluate(() => /Copied/.test(document.querySelector(".h-copy").textContent)), "the tick");
-    const text = await page.evaluate(() => navigator.clipboard.readText());
-    assert.match(text, /As I understand it: a new symbol\./);
-    assert.match(text, /Where will you use it first/);
+  await scenario("hovering or focusing a marked word lights its line in the brief", async (page) => {
+    await page.viewport(1440, 900);
+    const lit = (index, how) => page.evaluate((at, action) => {
+      const word = document.querySelectorAll(".l-proof .l-word")[at];
+      word.scrollIntoView({ block: "center", behavior: "instant" });
+      if (action === "focus") word.focus();
+      const box = word.getClientRects()[0];
+      return { id: word.dataset.id, x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }, index, how);
+    const hot = (id) => until(() => page.evaluate((wanted) => {
+      const lines = [...document.querySelectorAll("li[data-line][data-hot]")];
+      return lines.length === 1 && lines[0].dataset.line === wanted;
+    }, id), "the lit line " + id);
+    const second = await lit(1, "hover");
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: second.x, y: second.y });
+    await hot(second.id);
+    const third = await lit(2, "focus");
+    await hot(third.id);
   });
 
-  await scenario("five prices for one message are listed from low to high, all shown at rest", async (page) => {
-    await onStage(page, 8);
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".h-amount b")].map((price) => price.textContent)),
-      ["₹7,000", "₹8,000", "₹10,000 to 15,000", "₹15,000", "₹1,00,000"]);
-    await page.locate(by("heading", "Five freelancers read one message. Look at their prices."));
+  await scenario("the client link demo goes from question to Accept to Agreed", async (page) => {
+    const demo = by("region", "The client answers. You both agree.");
+    const status = () => page.evaluate(() => document.querySelector(".l-status").textContent);
+    assert.equal(await status(), "Waiting for the client");
+    await page.evaluate(() => document.querySelector(".l-choice").click());
+    assert.equal(await status(), "One new answer");
+    await page.click(by("button", "Accept this answer", demo));
+    await page.click(by("button", "Yes, I agree", demo));
+    assert.equal(await status(), "Agreed");
+    assert.equal(page.apiRequests().length, 0);
   });
 
-  await scenario("arrow keys walk the five steps and name the one in front", async (page) => {
-    await onStage(page, 5);
-    await page.evaluate(() => document.querySelector(".h-sheet").focus({ preventScroll: true }));
-    await page.key("ArrowRight");
-    await until(() => page.evaluate(() => document.querySelector('.h-sheet[aria-current="step"] strong').textContent === "Private details hidden"), "the next sheet");
-    assert.match(await page.evaluate(() => document.querySelector(".h-say").textContent), /^Private details hidden\. /);
-    await page.key("ArrowLeft");
-    await until(() => page.evaluate(() => document.querySelector('.h-sheet[aria-current="step"] strong').textContent === "What they sent"), "the first sheet");
+  await scenario("the privacy switch hides and shows the private details", async (page) => {
+    const text = () => page.evaluate(() => document.querySelector(".l-private .l-bubble").textContent);
+    assert.doesNotMatch(await text(), /98765 43210|priya@example\.com/);
+    await page.click(by("button", "What you paste"));
+    assert.match(await text(), /98765 43210.*priya@example\.com/);
+    await page.click(by("button", "What the AI gets"));
+    assert.doesNotMatch(await text(), /98765 43210|priya@example\.com/);
   });
 
-  await scenario("with reduced motion every screen is complete at once and nothing keeps moving", async (page) => {
-    await onStage(page, 8);
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".h-rows li")].map((row) => [getComputedStyle(row).visibility, row.querySelector("b").style.clipPath])),
-      Array(5).fill(["visible", ""]));
+  await scenario("tabbing from the box shows where keyboard focus is", async (page) => {
+    await page.evaluate(() => document.querySelector("#message").focus());
+    for (let press = 0; press < 4; press++) {
+      await page.key("Tab");
+      assert.deepEqual(await page.evaluate(() => {
+        const at = document.activeElement;
+        return [at.matches(":focus-visible"), getComputedStyle(at).outlineStyle !== "none"];
+      }), [true, true], await page.evaluate(() => document.activeElement.outerHTML));
+    }
+  });
+
+  await scenario("with reduced motion the whole page is shown and nothing keeps moving", async (page) => {
     await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#home h2, #home h3, #home li, #home .l-bubble")]
+      .filter((part) => !part.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map((part) => part.textContent)), []);
     assert.equal(await page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === "running" && animation.effect.getTiming().duration > 1).length), 0);
   });
 
-  await scenario("wheel steps are drawn without jumps, and a screen left half way glides on", async (page) => {
-    await page.viewport(1440, 900);
-    await page.evaluate(() => {
-      window.drawn = [];
-      const read = () => { window.drawn.push(Number(document.querySelector(".h-stage").dataset.at)); if (window.drawn.length < 100) requestAnimationFrame(read); };
-      requestAnimationFrame(read);
+  for (const width of [360, 768, 1440]) {
+    await scenario(`the home page has no sideways scroll at ${width}px`, async (page) => {
+      await page.viewport(width, 900);
+      const layout = await page.evaluate(auditLayout);
+      assert.ok(layout.scrollWidth <= layout.clientWidth, JSON.stringify(layout));
     });
-    for (let step = 0; step < 4; step++) {
-      await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 600, y: 300, deltaX: 0, deltaY: 100 });
-      await new Promise((resolve) => setTimeout(resolve, 90));
-    }
-    await until(() => page.evaluate(() => window.drawn.length === 100 && document.querySelector(".h-stage").dataset.at === "1.0000"), "the next screen");
-    const moves = await page.evaluate(() => window.drawn.slice(1).map((at, i) => Math.abs(at - window.drawn[i])));
-    const jumps = moves.filter((move, i) => i > 0 && i < moves.length - 1 && move > .005 && move > 3 * Math.max(moves[i - 1], moves[i + 1]));
-    assert.deepEqual(jumps, [], moves.map((move) => move.toFixed(3)).join(" "));
-  }, { motion: true });
-
-  await scenario("nothing moves while the visitor is on the box or its button", async (page) => {
-    await page.viewport(1440, 900);
-    const moved = await page.evaluate(async () => {
-      // A third of a screen is far enough for the page to glide on by itself.
-      document.querySelector('form.paste button[type="submit"]').focus({ preventScroll: true, focusVisible: false });
-      const at = Math.round(document.querySelector(".h-stage").offsetHeight / 3);
-      scrollTo({ top: at, behavior: "instant" });
-      await new Promise((resolve) => setTimeout(resolve, 700));
-      return Math.round(scrollY) - at;
-    });
-    assert.equal(moved, 0);
-  }, { motion: true });
+  }
 
   await scenario("a file dropped on the page fills the box", async (page) => {
     await page.evaluate(() => {
@@ -361,26 +347,10 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     await until(async () => (await page.value(message)).includes("new clinic"), "the dropped words");
   });
 
-  await scenario("a key press stops the glide where it is", async (page) => {
-    await page.viewport(1440, 900);
-    const stopped = await page.evaluate(async () => {
-      const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
-      const unit = document.querySelector(".h-stage").offsetHeight;
-      scrollTo({ top: unit * .5, behavior: "instant" });
-      await wait(360);
-      dispatchEvent(new KeyboardEvent("keydown", { key: "Shift" }));
-      const at = scrollY / unit;
-      await wait(700);
-      return [at, scrollY / unit];
-    });
-    assert.ok(stopped[0] > .5 && stopped[0] < 1, "gliding: " + stopped);
-    assert.ok(Math.abs(stopped[1] - stopped[0]) < .01, "stayed: " + stopped);
-  }, { motion: true });
-
   for (const [width, height] of [[1440, 900], [360, 680]]) {
     await scenario(`${width}px end screen: privacy opens and every control is big enough`, async (page) => {
       await page.viewport(width, height);
-      await onStage(page, 9);
+      await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
       await page.click(by("DisclosureTriangle", "Privacy"));
       assert.match(await page.evaluate(() => document.querySelector("#privacy").textContent), /Google Gemini/);
       const layout = await page.evaluate(auditLayout);

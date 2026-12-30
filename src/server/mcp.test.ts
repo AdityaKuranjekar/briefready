@@ -14,9 +14,14 @@ const post = (body: unknown, headers: Record<string, string> = {}) => new Reques
   body: typeof body === "string" ? body : JSON.stringify(body),
 });
 
+type Reply = {
+  result: { protocolVersion: string; tools: { name: string; inputSchema: { type: string } }[]; content: { text: string }[]; structuredContent: Record<string, unknown>; isError?: boolean };
+  error: { code: number; message: string };
+};
+
 async function rpc(method: string, params?: unknown, d = deps()) {
   const response = await handleMcp(post({ jsonrpc: "2.0", id: 1, method, params }), {}, d);
-  return { status: response.status, body: await response.json() as any };
+  return { status: response.status, body: await response.json() as Reply };
 }
 
 const call = async (name: string, args: unknown, d = deps()) => (await rpc("tools/call", { name, arguments: args }, d)).body;
@@ -30,7 +35,7 @@ describe("protocol", () => {
   it("answers ping and lists three tools", async () => {
     expect((await rpc("ping")).body.result).toEqual({});
     const { tools } = (await rpc("tools/list")).body.result;
-    expect(tools.map((tool: any) => tool.name)).toEqual(["check_request", "mask_private_data", "check_change"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["check_request", "mask_private_data", "check_change"]);
     for (const tool of tools) expect(tool.inputSchema.type).toBe("object");
   });
   it("takes notifications and client responses with 202 and no body", async () => {
@@ -47,10 +52,10 @@ describe("protocol", () => {
   it("refuses bad JSON, batches and other shapes", async () => {
     const bad = await handleMcp(post("{nope"), {}, deps());
     expect(bad.status).toBe(400);
-    expect((await bad.json() as any).error.code).toBe(-32700);
+    expect((await bad.json() as Reply).error.code).toBe(-32700);
     for (const body of [[], 5, null, { id: 1, method: "ping" }]) {
       const response = await handleMcp(post(body), {}, deps());
-      expect((await response.json() as any).error.code).toBe(-32600);
+      expect((await response.json() as Reply).error.code).toBe(-32600);
     }
   });
   it("refuses more than 32 KB", async () => {
@@ -92,7 +97,7 @@ describe("tools", () => {
     const found = result.structuredContent;
     expect(found.private).toEqual({ PHONE: 1 });
     expect(found.questions.length).toBeGreaterThan(0);
-    const quotes = [...found.confirmed, ...found.unclear, ...found.missing].flatMap((item: any) => item.quotes);
+    const quotes = [...found.confirmed, ...found.unclear, ...found.missing].flatMap((item: { quotes: string[] }) => item.quotes);
     expect(quotes.length).toBeGreaterThan(0);
     for (const quote of quotes) expect(MESSAGE).toContain(quote);
     expect(JSON.parse(result.content[0].text)).toEqual(found);

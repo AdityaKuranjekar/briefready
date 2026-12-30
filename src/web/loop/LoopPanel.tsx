@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import type { Brief } from "../../engine/types";
 import { type EmailDraft, type OwnerAction, type OwnerView, type Proposal, type Rules, type Snapshot } from "../../loop/types";
 import { Button } from "../Buttons";
@@ -248,7 +248,12 @@ export function LoopPanel({ brief, api = defaultApi, onAccept }: { brief?: Brief
   }
   const refresh = () => void run(async () => setView(await api.owner(saved!.id, saved!.ownerKey)));
   // Load once for a project kept from before. A new one arrives with its view.
-  useEffect(() => { if (saved && !view) refresh(); }, []);
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (loaded.current) return;
+    loaded.current = true;
+    if (saved && !view) refresh();
+  }, [saved, view, refresh]);
 
   const create = () => run(async () => {
     const made = await api.create(snapshot!);

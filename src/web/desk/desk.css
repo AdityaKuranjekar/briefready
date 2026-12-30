@@ -1,0 +1,8 @@
+.take-out, .desk-drafts { max-width: 1180px; margin: 0 auto; padding: 24px 5vw; }
+.take-out { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
+.desk-ready { flex: 1 1 100%; padding: 22px 26px; border-radius: 14px; background: var(--w-paper); color: var(--ink); }
+.desk-heading { font-size: 24px; letter-spacing: -.02em; }
+.desk-ready-verdict { margin-top: 6px; font-size: 30px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; }
+.desk-ready-reasons { margin-top: 10px; columns: 2 320px; } .desk-ready-reasons li { padding: 4px 0; break-inside: avoid; }
+.desk-draft-list { display: grid; gap: 4px; margin-top: 12px; } .desk-draft-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 0; border-top: 1px solid var(--line); }
+.desk-undo { display: flex; align-items: center; gap: 12px; }

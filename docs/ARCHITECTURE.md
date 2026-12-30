@@ -4,25 +4,27 @@ BriefReady helps freelancers and small teams turn one client message into a scop
 
 ## The design at a glance
 
-This is what runs today. The client loop (ask, remind, sign off) is being built and is not in this picture: its shared types are in [types.ts](../src/loop/types.ts).
+This is what the code on this branch does. Shared types for the client loop are in [types.ts](../src/loop/types.ts).
 
 ```mermaid
 flowchart LR
   subgraph device[User's device]
     M[Mask private details] --> P[Page code: check quotes, decide, write]
-    S[(Draft in local storage)] --- P
+    S[(Drafts in local storage)] --- P
   end
   subgraph cf[Cloudflare]
     A[Static files]
-    L[Rate limit 60 a minute] --> W[Worker: check input, mask check, rules]
-    W --> C[(Durable Object counters)]
+    L[Rate limit 60 a minute] --> W[Worker]
+    W --> C[(Durable Objects: counters)]
+    W --> R[(Durable Objects: project rooms)]
   end
-  G[Google Gemini]
   A --> device
   P -- masked text --> L
-  W -- masked text --> G
-  G -- proposed points --> W
-  W -- points --> P
+  W -- masked text --> G[Google Gemini]
+  W -. second provider .-> AD[Adaption]
+  W -. if key set .-> E[Resend]
+  W -. user's webhook .-> H[Slack or Discord]
+  X[MCP client] --> W
 ```
 
 ## Containers
@@ -30,9 +32,12 @@ flowchart LR
 | Container | Job |
 |---|---|
 | React app in Chrome or another browser | Masks the message, asks for extraction candidates, verifies quotes, applies decisions, builds output, and stores the current draft locally. Vite builds the static files. |
-| Cloudflare Worker and static assets | Serve the site and handle `POST /api/extract` and `GET /api/health`. The Worker holds the Gemini key and applies input limits and security headers. |
-| Cloudflare Durable Objects | Keep atomic window counts in SQLite-backed storage, with one object per counter name. |
+| Cloudflare Worker and static assets | Serve the site and handle `/api/extract`, `/api/readers`, `/api/health`, `/api/screens`, `/api/push`, `/api/test-key`, the client loop (`/api/projects`, `/api/client`) and `/mcp`. Holds the provider keys and applies input limits and security headers. |
+| Cloudflare Durable Objects | Keep atomic window counts in SQLite-backed storage, one object per counter name. A second class, `ProjectRoom`, holds a shared client project for up to 14 days. |
 | Google Gemini | Returns candidate points through the Gemini API. The default model ID is `gemini-3.5-flash-lite`. The Worker can override it with `GEMINI_MODEL`. |
+| Adaption | Second provider when `ADAPTION_API_KEY` is set ([adaption.ts](../src/extract/adaption.ts)). The extra readers try it first. Calls from our Cloudflare server currently get HTTP 403. |
+| Resend, Slack, Discord | Email ([mail.ts](../src/server/mail.ts)) and webhook sends ([push.ts](../src/server/push.ts)), when set up. |
+| Chrome extension | Checks selected text on the device ([extension](../extension/README.md)). Not in the store. |
 
 ## Request path and trust boundaries
 
@@ -58,7 +63,10 @@ Masking finds known patterns. It can miss a detail, so masked text is still trea
 
 - Browser local storage holds one draft per origin under `briefready.draft.v1`. It contains the original message, extraction points, item and answer edits, and an optional hand-edited reply. Reload restores valid storage. Starting a new message keeps the previous draft in memory for undo. That undo state is lost on reload or a successful read of the next message. See [state.ts](../src/web/state.ts) and [App.tsx](../src/web/App.tsx).
 - Each Durable Object keeps its latest stored window start and count. The visitor object name is a keyed hash of Cloudflare's connecting IP header (IPv6 grouped by /64) and the UTC day, with an `unknown` bucket when the header is absent. An alarm deletes each count when its window ends. See [worker.ts](../src/server/worker.ts) and [counter.ts](../src/server/counter.ts).
-- The Worker code does not persist client messages, extraction results, drafts, or mask maps. API JSON responses use `Cache-Control: no-store`. Cloudflare and Google handle traffic under their own service settings and terms. The repository has no provider retention controls. See [handle.ts](../src/server/handle.ts).
+- A client link stores the project in a `ProjectRoom` object, including its points, answers, comments and the client's email if given. An alarm erases it after at most 14 days. See [projects.ts](../src/server/projects.ts).
+- A visitor's own AI key is sent with the request, used for that reading only, and not logged or stored by the Worker. See [ownkey.ts](../src/server/ownkey.ts).
+- Microsoft Clarity loads only on the home page after consent. See [clarity](../src/web/clarity/clarity.ts).
+- Outside client links, the Worker does not persist client messages, extraction results, drafts, or mask maps. API JSON responses use `Cache-Control: no-store`. Cloudflare and Google handle traffic under their own service settings and terms. The repository has no provider retention controls. See [handle.ts](../src/server/handle.ts).
 
 ## Failures
 
@@ -84,7 +92,7 @@ The Worker writes one log line for each request, with no message text. CI runs t
 
 ## Second host: AWS, not deployed
 
-[infra/aws](../infra/aws/README.md) holds a Node adapter, a container and Terraform for CloudFront, Lambda, DynamoDB and SES. It has run on one computer only. It does not include the client loop.
+[infra/aws](../infra/aws/README.md) holds a Node adapter, a container and Terraform for CloudFront, Lambda, DynamoDB and SES. It has run on one computer only. It does not include the client loop. It has not run on AWS.
 
 ## Scaling
 

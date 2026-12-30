@@ -35,7 +35,8 @@ function setup({ mail = true, deliver = true } = {}) {
           deleteAlarm: async () => { made.alarm = null; },
         },
       }, {}, { mailer, counter, now: () => time, logger: (line) => logs.push(line) });
-      rooms.set(id, entry = made);
+      rooms.set(id, made);
+      entry = made;
     }
     return entry;
   }
@@ -43,7 +44,7 @@ function setup({ mail = true, deliver = true } = {}) {
     PROJECTS: { idFromName: (name) => name, get: (id) => ({ fetch: (url, init) => open(id).room.fetch(new Request(url, init)) }) },
   };
   const deps = { counter, visitorKey: (r: Request) => r.headers.get("test-visitor") ?? "v", now: () => time, logger: (line: string) => logs.push(line) };
-  async function call<T = any>(method: string, path: string, key?: string, body?: unknown, headers: Record<string, string> = {}) {
+  async function call<T = unknown>(method: string, path: string, key?: string, body?: unknown, headers: Record<string, string> = {}) {
     const response = await handleProjects(new Request(base + path, {
       method,
       headers: {
@@ -222,7 +223,7 @@ describe("mail rules", () => {
     let last = 200;
     for (let i = 0; i < LIMITS.emailsPerDayAll; i++) {
       t.later(61_000);
-      const next = await t.call<any>("POST", "/api/projects", undefined, { snapshot }, { "test-visitor": `u${i}` });
+      const next = await t.call<{ id: string; ownerKey: string }>("POST", "/api/projects", undefined, { snapshot }, { "test-visitor": `u${i}` });
       const act = (a: object) => t.call<OwnerView>("POST", `/api/projects/${next.body.id}/actions`, next.body.ownerKey, a, { "test-visitor": `u${i}` });
       await act({ type: "set-client-email", email: "client@example.com" });
       const draft = await act({ type: "draft-email", purpose: "questions" });

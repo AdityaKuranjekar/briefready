@@ -28,5 +28,5 @@ export const pieces = (() => {
   return [...cut, { text: message.slice(at) }].filter((piece) => piece.text);
 })();
 
-export const privateMessage = "It’s Priya from the bakery. Call me on 98765 43210 or write to priya@example.com. You can send the bill to priya@okhdfc.";
+export const privateMessage = "It’s Priya from the bakery. Call me on 98765 43210 or write to priya@example.com. You can send the bill to priya@okhdfcbank.";
 export const hidden = mask(privateMessage);

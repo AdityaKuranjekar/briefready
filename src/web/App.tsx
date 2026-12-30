@@ -10,7 +10,8 @@ import { stopClarity } from "./clarity/clarity";
 import { Home } from "./Home";
 import type { ChatExport } from "./bringin";
 import { Button } from "./Buttons";
-import { loadSettings, loadTabKey, saveSettings, saveTabKey } from "./settings/store";
+import { saveDraft } from "./desk/drafts";
+import { applyTheme, loadSettings, loadTabKey, saveSettings, saveTabKey } from "./settings/store";
 import { readMessageFile } from "./readFile";
 import { Reading } from "./Reading";
 import { Result } from "./Result";
@@ -18,8 +19,11 @@ import { DRAFT_KEY, MESSAGE_LIMIT, asksFor, composedReply, initialState, reducer
 import "./styles.css";
 import { errors, notices, reading as readingCopy } from "./copy";
 import type { Brief } from "../engine/types";
+import { briefText } from "../reply";
+import "./desk/theme.css";
 
 const CLARITY_ID = "1011nyag6ts";
+const Desk = lazy(() => import("./desk/Desk").then((part) => ({ default: part.Desk })));
 const TakeOut = lazy(() => import("./takeout/TakeOut").then((part) => ({ default: part.TakeOut })));
 const SettingsDialog = lazy(() => import("./settings/Settings").then((part) => ({ default: part.SettingsDialog })));
 const ClientLoop = lazy(() => import("./loop/ClientLoop").then((part) => ({ default: part.ClientLoop })));
@@ -216,6 +220,13 @@ export function App() {
 
   const home = !brief || draft.home;
   const typed = Boolean(draft.message);
+  useEffect(() => applyTheme(mine.settings.theme), [mine.settings.theme]);
+  // The last few finished briefs stay on this device, one entry for each message.
+  useEffect(() => {
+    if (!brief || home || pending) return;
+    const id = draft.message.slice(0, 200);
+    saveDraft({ id, title: draft.message.trim().slice(0, 60), data: savedDraft(state) });
+  }, [state, home, pending]);
   // Recording ends before their words can be on the screen.
   useEffect(() => { if (typed || !home) stopClarity(); }, [typed, home]);
   // The browser extension passes the text after "#", which never reaches a server.
@@ -280,12 +291,19 @@ export function App() {
       focus("message");
     })} onNew={fresh} />;
 
+  const commands = [
+    { id: "new", name: "New message", run: fresh },
+    ...(brief ? [{ id: "copy", name: "Copy the brief", run: () => void navigator.clipboard.writeText(briefText(brief)).catch(() => {}) }] : []),
+    { id: "settings", name: "Settings", run: () => setSettingUp(true) },
+    { id: "accuracy", name: "See how accurate it is", run: () => { location.hash = "trust"; } },
+  ];
   return <>
     {(!pending || pending.landing) && screen}
     {!pending && brief && !home && !asking && (!brief.reading || brief.reading.kind === "request") && <Suspense fallback={null}>
-      <div className="take-out"><TakeOut brief={brief} settings={mine.settings} /><Button className="txt" onClick={() => setSettingUp(true)}>Settings</Button></div>
+      <div className="take-out"><Desk brief={brief} commands={commands} /><TakeOut brief={brief} settings={mine.settings} /><Button className="txt" onClick={() => setSettingUp(true)}>Settings</Button></div>
       <ClientLoop brief={brief} onAccept={(proposal) => dispatch({ type: "answer", id: proposal.decisionId, value: proposal.text })} />
     </Suspense>}
+    {!pending && home && !typed && <Suspense fallback={null}><Desk brief={null} commands={commands} /></Suspense>}
     {settingUp && <Suspense fallback={null}><SettingsDialog open settings={mine.settings} tabKey={mine.tabKey} onClose={() => setSettingUp(false)}
       onSave={(next) => { saveSettings(next.settings); saveTabKey(next.tabKey); setMine(next); setSettingUp(false); }} /></Suspense>}
     {!pending && home && !typed && <Consent projectId={CLARITY_ID} />}
