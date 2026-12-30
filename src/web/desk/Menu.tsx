@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import "./menu.css";
 
 export interface MenuCommand {
   id: string;
