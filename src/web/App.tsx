@@ -11,6 +11,7 @@ import { stopClarity } from "./clarity/clarity";
 import { Home } from "./Home";
 import type { ChatExport } from "./bringin";
 import { Button } from "./Buttons";
+import { wordAnswers } from "./state";
 import { saveDraft } from "./desk/drafts";
 import { applyTheme, loadSettings, loadTabKey, saveSettings, saveTabKey } from "./settings/store";
 import { applyWords, kindHints } from "./settings/words";
@@ -74,7 +75,7 @@ export function App() {
   const [state, dispatch] = useReducer(reducer, undefined, loadDraft);
   const [mine, setMine] = useState(() => ({ settings: loadSettings(), tabKey: loadTabKey() }));
   const { brief: plain, draft } = state;
-  const brief = useMemo(() => plain && applyWords(plain, mine.settings.extraUnclear), [plain, mine.settings.extraUnclear]);
+  const brief = useMemo(() => plain && applyWords(plain, mine.settings.extraUnclear, wordAnswers(draft.edits)), [plain, mine.settings.extraUnclear, draft.edits]);
   const [error, setError] = useState<{ text: string; retry?: boolean } | null>(null);
   const [pending, setPending] = useState<{ source: string; arrived: string | null; landing: boolean } | null>(null);
   const [file, setFile] = useState<{ name: string; source: string; before: string; chat?: ChatExport } | null>(null);
@@ -315,7 +316,7 @@ export function App() {
           <details><summary>Write the agreement</summary><Agreement brief={brief} /></details></div></div>
     </Suspense></Safe>}
     {!pending && home && !typed && <Safe what="Your saved briefs"><Suspense fallback={null}><Desk brief={null} commands={commands} /></Suspense></Safe>}
-    {settingUp && <Safe what="Settings"><Suspense fallback={null}><SettingsDialog open settings={mine.settings} tabKey={mine.tabKey} onClose={() => setSettingUp(false)}
+    {settingUp && <Safe what="Settings"><Suspense fallback={null}><SettingsDialog open onDeleteAll={() => location.replace(location.pathname)} settings={mine.settings} tabKey={mine.tabKey} onClose={() => setSettingUp(false)}
       onSave={(next) => { saveSettings(next.settings); saveTabKey(next.tabKey); setMine(next); setSettingUp(false); }} /></Suspense></Safe>}
     {!pending && home && !typed && <Consent projectId={CLARITY_ID} />}
     {pending && <Reading source={pending.source} arrived={pending.arrived} landing={pending.landing}

@@ -206,6 +206,22 @@ function askVision(
 
 const switchedOff = (env: ScreensEnv) => /^(?:1|true|on|yes)$/i.test(env.AI_OFF?.trim() ?? "");
 
+/** Counts bytes as they arrive, because a request may leave out its size. */
+async function readForm(request: Request): Promise<FormData> {
+  const reader = request.body?.getReader();
+  if (!reader) throw new Refused("invalid", 400);
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > SCREENS_LIMITS.maxTotalBytes) { void reader.cancel().catch(() => {}); throw new Refused("body-too-large", 413); }
+    parts.push(value);
+  }
+  return new Response(new Blob(parts), { headers: { "Content-Type": request.headers.get("Content-Type") ?? "" } }).formData();
+}
+
 /** Serves POST /api/screens. Reads 1 to 4 screenshots verbatim without storing anything. */
 export async function handleScreens(request: Request, env: ScreensEnv, deps: ScreensDeps): Promise<Response> {
   const now = deps.now ?? Date.now;
@@ -251,9 +267,9 @@ export async function handleScreens(request: Request, env: ScreensEnv, deps: Scr
 
     let form: FormData;
     try {
-      form = await request.formData();
-    } catch {
-      throw new Refused("invalid", 400);
+      form = await readForm(request);
+    } catch (cause) {
+      throw cause instanceof Refused ? cause : new Refused("invalid", 400);
     }
     const rawEntries = form.getAll("files");
     const entries = rawEntries.length ? rawEntries : form.getAll("file");
@@ -285,6 +301,8 @@ export async function handleScreens(request: Request, env: ScreensEnv, deps: Scr
       counter: deps.counter,
       model: provider.model,
       price: provider.price,
+      // Well above what a picture costs on these models, plus the instructions.
+      inputTokens: images.length * 3_000 + 1_000,
       day,
       ceiling,
       fetch: (input, init) => (deps.fetch ? deps.fetch(input, init) : globalThis.fetch(input, init)),

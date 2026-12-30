@@ -41,7 +41,7 @@ function escapeRegExp(value: string): string {
 function slugFor(word: string): string {
   const base = word
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
     .replace(/^-+|-+$/g, "");
   return base || "word";
 }
@@ -86,11 +86,14 @@ function mergeSpans(existing: Span[], added: Span[]): Span[] {
   return out.sort((a, b) => a.start - b.start || a.end - b.end);
 }
 
+/** Marks a question that comes from the words someone added in Settings. */
+export const WORD_ID = "word-";
+
 /**
  * Marks any item whose quote contains one of the user's extra unclear words
  * as unclear, and adds a question to clarify each matched word.
  */
-export function applyWords(brief: Brief, extraUnclear: string[]): Brief {
+export function applyWords(brief: Brief, extraUnclear: string[], answers: Readonly<Record<string, string>> = {}): Brief {
   const words = normalizeWords(extraUnclear);
   if (words.length === 0) return brief;
 
@@ -104,6 +107,7 @@ export function applyWords(brief: Brief, extraUnclear: string[]): Brief {
     const matchedSpans: Span[] = [];
     const matchedWords: string[] = [];
     const extraDecisionIds: string[] = [];
+    const answered: { decisionId: string; text: string }[] = [];
 
     for (const word of words) {
       const hits = matchWordInSpans(item.evidence, word);
@@ -111,7 +115,9 @@ export function applyWords(brief: Brief, extraUnclear: string[]): Brief {
       matchedSpans.push(...hits);
       const shown = hits[0]!.quote;
       matchedWords.push(shown);
-      const decisionId = `extra.${slugFor(word)}`;
+      const decisionId = WORD_ID + slugFor(word);
+      const told = answers[decisionId];
+      if (told) { answered.push({ decisionId, text: told }); continue; }
       extraDecisionIds.push(decisionId);
 
       const existingQuestion = addedQuestions.get(decisionId);
@@ -134,7 +140,9 @@ export function applyWords(brief: Brief, extraUnclear: string[]): Brief {
       }
     }
 
-    if (matchedSpans.length === 0) return item;
+    if (answered.length) changed = true;
+    const noted = answered.length ? { ...item, answers: [...(item.answers ?? []), ...answered] } : item;
+    if (matchedSpans.length === 0) return noted;
     changed = true;
 
     const openDecisions = [...item.openDecisions];
@@ -143,7 +151,7 @@ export function applyWords(brief: Brief, extraUnclear: string[]): Brief {
     }
 
     return {
-      ...item,
+      ...noted,
       label: "unclear",
       place: item.condition ? "clear-if" : "waiting",
       vagueWords: mergeSpans(item.vagueWords, matchedSpans),

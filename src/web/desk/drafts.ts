@@ -150,7 +150,7 @@ export function createDraftStore(storageOverride?: StorageLike | null): DraftSto
       const now = input.updatedAt ?? Date.now();
       const existing = input.id ? current.find((entry) => entry.id === input.id) : undefined;
       const item: SavedBrief = existing
-        ? { ...existing, title: input.title !== undefined ? cleanTitle(input.title) : existing.title, data: input.data, updatedAt: now }
+        ? { ...existing, data: input.data, updatedAt: now }
         : { id: input.id ?? makeId(now), title: cleanTitle(input.title), data: input.data, updatedAt: now };
       const next = normalize([item, ...current.filter((entry) => entry.id !== item.id)]);
       const persisted = persist(next);

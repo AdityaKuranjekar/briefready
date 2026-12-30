@@ -24,6 +24,9 @@ describe("handleTasks", () => {
     const fetch = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => Response.json({ key: "WEB-1" }));
     const good = await handleTasks(post("jira", "https://brief.test/api/tasks", "me@x.test:key"), {}, { ...deps(), fetch });
     expect(await good.json()).toEqual({ id: "WEB-1", url: "https://team.atlassian.net/browse/WEB-1" });
+    const sent = JSON.parse(fetch.mock.calls[0]![1]!.body as string);
+    expect(sent.fields).toMatchObject({ project: { key: "WEB" }, issuetype: { name: "Task" }, description: { type: "doc" } });
+    expect(sent.fields.description).not.toHaveProperty("issuetype");
     const request = post("jira", "https://brief.test/api/tasks");
     const bad = new Request(request.url, { method: "POST", headers: request.headers, body: JSON.stringify({ tool: "jira", title: "a", brief: "b", checklist: [], workspace: "evil.test/x.atlassian.net" }) });
     expect((await handleTasks(bad, {}, { ...deps(), fetch })).status).toBe(400);

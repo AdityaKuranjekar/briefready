@@ -52,6 +52,8 @@ function tokens(envelope: unknown): { input: number; output: number } | undefine
 export function meteredFetch(options: {
   fetch: FetchLike; counter: Counter; model: string; price?: { input: number; output: number };
   day: number; ceiling: number; onUsage: (usage: Usage) => void;
+  /** For pictures: a picture costs a fixed number of tokens, however many bytes it has. */
+  inputTokens?: number;
 }): FetchLike {
   const { fetch, counter, day, ceiling, onUsage } = options;
   const price = options.price ?? PRICES[options.model] ?? HIGHEST;
@@ -59,7 +61,8 @@ export function meteredFetch(options: {
   const cost = (input: number, output: number) => Math.ceil(input * price.input + output * price.output);
   return async (input, init) => {
     const bytes = new TextEncoder().encode(String(init?.body ?? "")).length;
-    const reserved = cost(Math.ceil(bytes / 3), MAX_OUTPUT_TOKENS);
+    const guess = options.inputTokens ?? Math.ceil(bytes / 3);
+    const reserved = cost(guess, MAX_OUTPUT_TOKENS);
     let allowed: boolean;
     try {
       allowed = await counter.take(SPEND_KEY, day, ceiling, day + DAY, reserved);
@@ -76,7 +79,7 @@ export function meteredFetch(options: {
       try { used = tokens(JSON.parse(answer ?? "")); } catch { used = undefined; }
       // Without token counts, charge for the bytes that went each way.
       actual = used ? cost(used.input, used.output)
-        : answer === undefined ? reserved : cost(Math.ceil(bytes / 3), Math.ceil(new TextEncoder().encode(answer).length / 3));
+        : answer === undefined ? reserved : cost(guess, Math.ceil(new TextEncoder().encode(answer).length / 3));
       if (used) onUsage({ inputTokens: used.input, outputTokens: used.output, costUsd: actual / 1_000_000 });
     }
     if (actual !== reserved) {

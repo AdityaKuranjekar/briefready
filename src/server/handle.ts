@@ -137,7 +137,7 @@ function providersOf(env: Env): Provider[] {
 export const securityHeaders = {
   "Content-Security-Policy": [
     "default-src 'none'", "script-src 'self' https://*.clarity.ms", "style-src 'self'",
-    "font-src 'self'", "img-src 'self' https://*.clarity.ms https://c.bing.com", "connect-src 'self' https://*.clarity.ms https://c.bing.com",
+    "font-src 'self'", "img-src 'self' blob: https://*.clarity.ms https://c.bing.com", "connect-src 'self' https://*.clarity.ms https://c.bing.com",
     "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'",
   ].join("; "),
   // Only Clarity loads from another site, on the home page and after consent. It gets no cookies.
@@ -372,7 +372,7 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
       }
       const minute = Math.floor(current / MINUTE) * MINUTE;
       const day = Math.floor(current / DAY) * DAY;
-      const visitor = await hashVisitor(visitorNetwork(deps.visitorKey(request)), day, first.apiKey);
+      const visitor = await hashVisitor(visitorNetwork(deps.visitorKey(request)), day, env.GEMINI_API_KEY || env.ADAPTION_API_KEY || "briefready");
       checkBudget(budget);
       const minuteAllowed = await deps.counter.take(`visitor-minute:${visitor}`, minute, cap(env.VISITOR_MINUTE_CAP, VISITOR_MINUTE_CAP), minute + MINUTE);
       checkBudget(budget);

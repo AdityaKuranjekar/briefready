@@ -5,6 +5,8 @@ import { mask } from "../src/privacy/mask";
 import { visibleText } from "../src/privacy/readable";
 
 export { changeNote };
+/** The address of a tab is kept in the browser history, so private details never go in it. */
+export const linkText = (text) => mask(visibleText(text)).text.slice(0, 6_000);
 export { checkText as check } from "../src/server/mcp";
 
 // Only what the owner confirmed is pinned. Each point keeps its first quote.

@@ -60,10 +60,11 @@ function target(input: TaskInput): { url: string; headers: Record<string, string
     result: (raw) => { const page = raw as { id?: string; url?: string }; if (!page.url) throw fail("service-error", 502); return { id: page.id ?? "", url: page.url }; },
   };
   const host = input.workspace ?? "";
+  if (!/^[A-Z][A-Z0-9_]{1,30}$/i.test(input.project ?? "")) throw fail("invalid", 400);
   if (!/^[a-z0-9][a-z0-9-]*\.atlassian\.net$/i.test(host)) throw fail("invalid", 400);
   return {
     url: `https://${host}/rest/api/3/issue`, headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: { fields: { project: { key: input.project ?? "" }, summary: input.title, description: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: input.brief }] }, ...(input.checklist.length ? [{ type: "bulletList", content: input.checklist.map((line) => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: line }] }] })) }] : [])], issuetype: { name: "Task" } } } },
+    body: { fields: { project: { key: input.project ?? "" }, summary: input.title, description: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: input.brief }] }, ...(input.checklist.length ? [{ type: "bulletList", content: input.checklist.map((line) => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: line }] }] })) }] : [])] }, issuetype: { name: "Task" } } },
     result: (raw) => { const item = raw as { key?: string; self?: string }; if (!item.key) throw fail("service-error", 502); return { id: item.key, url: `https://${host}/browse/${encodeURIComponent(item.key)}` }; },
   };
 }

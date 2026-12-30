@@ -12,8 +12,7 @@ import {
   loadEstimate,
   saveEstimate,
   storageKeyFor,
-  type EstimateDraft,
-} from "./estimate";
+  type EstimateDraft, formatRate, parseNonNegative } from "./estimate";
 
 function makeItem(overrides: Partial<Item>): Item {
   return {
@@ -229,4 +228,9 @@ describe("local device persistence", () => {
     clearEstimate(sampleBrief, storage);
     expect(loadEstimate(sampleBrief, storage)).toEqual(emptyDraft());
   });
+});
+
+it("a rate keeps its paise, and a typing slip is not a number", () => {
+  expect([formatRate(12.5), formatRate(1200)]).toEqual(["₹12.50", "₹1,200"]);
+  expect([parseNonNegative("1e21"), parseNonNegative("1200")]).toEqual([null, 1200]);
 });

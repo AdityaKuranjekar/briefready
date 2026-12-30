@@ -32,7 +32,7 @@ mark { background: var(--mark); color: var(--ink); border-radius: 4px; padding: 
 
 /* One filled button per screen. Everything else is a line or an underline. */
 /* A label stays on one line. The client's own words and long answers inside a button may wrap. */
-.button:not(.evidence, .q-text, .quote, .choice, .row-menu) { white-space: nowrap; }
+.button:not(.evidence, .q-text, .quote, .choice, .row-menu, .desk-draft-open) { white-space: nowrap; }
 .button { min-width: 44px; min-height: 44px; border: 0; background: none; transition: transform .2s var(--ease), background-color .2s; }
 .button:active { transform: scale(.97); }
 .button:disabled { cursor: default; opacity: 1; color: var(--soft); }

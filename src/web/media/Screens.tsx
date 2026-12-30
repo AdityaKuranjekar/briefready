@@ -271,7 +271,7 @@ export function Screens({ onText, disabled = false, endpoint = "/api/screens" }:
         const clean = await burnAndRedraw(img, item.boxes, `screen-${index + 1}.png`);
         form.append("files", clean);
       }
-      const response = await fetch(endpoint, { method: "POST", body: form });
+      const response = await fetch(endpoint, { method: "POST", referrerPolicy: "same-origin", body: form });
       const data = await response.json().catch(() => null) as { text?: string; error?: string } | null;
       if (!response.ok || typeof data?.text !== "string") {
         setError(errorMessage(data?.error, response.status));

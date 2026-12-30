@@ -1,3 +1,4 @@
+import { WORD_ID } from "./settings/words";
 import { addUserItem, answerDecision, buildBrief, editItem, removeItem, suggestDecision, withCondition } from "../engine/buildBrief";
 import { DECISIONS } from "../engine/decisions";
 import type { Brief, ExtractedPoint, ItemType, Question, ReadingDetails } from "../engine/types";
@@ -95,12 +96,18 @@ function spent(before: Brief, after: Brief, id: string): boolean {
   return after !== before && [...after.questions, ...after.laterQuestions].some((question) => question.id === id);
 }
 
+const isWord = (id: string | undefined) => Boolean(id?.startsWith(WORD_ID));
+
+/** What the client said about each word added in Settings. */
+export const wordAnswers = (edits: readonly Edit[]): Record<string, string> => Object.fromEntries(edits.flatMap((edit) =>
+  edit.type === "answer" && isWord(edit.id) && edit.value ? [[edit.id, edit.value]] : []));
+
 function openDraft(draft: Draft): State {
   let brief = draft.points === null ? null : buildBrief(draft.message, draft.points, draft.details);
   const answers: State["answers"] = {};
   if (brief) {
     for (const edit of draft.edits) {
-      if (edit.type === "leave" || edit.type === "ask") continue;
+      if (edit.type === "leave" || edit.type === "ask" || (edit.type === "answer" && isWord(edit.id))) continue;
       if (edit.type === "answer") {
         const next = applyAnswer(brief, edit);
         if (edit.mine || spent(brief, next, edit.id)) delete answers[edit.id];
@@ -305,6 +312,9 @@ export function reducer(state: State, action: Action): State {
       if (!draft.edits.length) return state;
       return { ...openDraft({ ...draft, edits: draft.edits.slice(0, -1) }), notice: notices.undone };
     case "answer":
+      // The page adds these questions itself, so only the answer is kept here.
+      if (brief && isWord(action.id)) return !action.value?.trim() ? state
+        : { ...state, draft: { ...draft, edits: [...draft.edits.filter((edit) => !("id" in edit) || edit.id !== action.id), { type: "answer", id: action.id, value: action.value }] } };
       if (!brief?.questions.some(({ id }) => id === action.id) || action.value === "") return state;
       {
         const next = applyAnswer(brief, action);
@@ -362,7 +372,7 @@ function edit(value: unknown): value is Edit {
   if (value.type === "add") return itemType(value.itemType) && typeof value.title === "string";
   if (typeof value.id !== "string") return false;
   switch (value.type) {
-    case "answer": return DECISIONS.some(({ id }) => id === value.id) &&
+    case "answer": return (isWord(value.id) || DECISIONS.some(({ id }) => id === value.id)) &&
       (value.value === null || typeof value.value === "string") &&
       (value.mine === undefined || typeof value.mine === "boolean");
     case "rename": return typeof value.title === "string";

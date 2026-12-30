@@ -1,3 +1,4 @@
+import { hideAll } from "../hidden/store";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Brief } from "../../engine/types";
 import type { Settings } from "../settings/store";
@@ -122,13 +123,14 @@ export function TakeOut({ brief, settings, defaultOpen = false }: TakeOutProps) 
     try {
       const response = await fetch("/api/push", {
         method: "POST",
+        referrerPolicy: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           provider,
           url: target,
-          title: briefTitle(brief),
-          text: waText,
-          questions: brief.questions.map((q) => q.ask),
+          title: hideAll(briefTitle(brief)),
+          text: hideAll(waText),
+          questions: brief.questions.map((q) => hideAll(q.ask)),
         }),
       });
       if (response.ok) {

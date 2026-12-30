@@ -8,7 +8,7 @@
 .next .client-loop { padding: 28px 30px; border-radius: 16px; background: var(--w-paper); box-shadow: 0 16px 44px rgb(43 7 3 / .1); }
 .next .client-loop > h2 { margin-bottom: 14px; }
 .next-more { grid-column: 1 / -1; } .next-more > details { border-top: 1px solid var(--line); } .next-more > details:last-child { border-bottom: 1px solid var(--line); }
-.next-more > details > summary { display: flex; align-items: center; min-height: 72px; font-size: 26px; font-weight: 600; letter-spacing: -.02em; list-style: none; } .next-more > details > summary::after { content: "+"; margin-left: auto; font-weight: 400; } .next-more > details[open] > summary::after { content: "\2212"; }
+.next-more > details > summary { display: flex; align-items: center; min-height: 72px; font-size: 26px; font-weight: 600; letter-spacing: -.02em; list-style: none; } .next-more > details > summary::after { content: "+"; content: "+" / ""; margin-left: auto; font-weight: 400; } .next-more > details[open] > summary::after { content: "\2212"; content: "\2212" / ""; }
 .next-more > details[open] { padding-bottom: 32px; }
 .take-out { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
 @media (max-width: 899px) { .next { grid-template-columns: minmax(0, 1fr); padding: 40px 20px; } .next .client-loop { padding: 20px 16px; } }

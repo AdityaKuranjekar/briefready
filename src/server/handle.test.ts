@@ -86,6 +86,13 @@ describe("API routing and security", () => {
     expect(app.fetch).not.toHaveBeenCalled();
   });
 
+  it("a new key on every call does not reset the visitor's limit", async () => {
+    const app = setup();
+    const codes: number[] = [];
+    for (let i = 0; i < 40; i++) codes.push((await app.post(undefined, { "X-Own-Key": "AIzaSyMadeUp" + String(i).padStart(6, "0"), "X-Own-Provider": "gemini" })).status);
+    expect(codes).toContain(429);
+  });
+
   it("accepts the exact origin and forwards masked text to the configured model", async () => {
     const app = setup();
     const response = await app.post(undefined, { Origin: base, "Sec-Fetch-Site": "same-origin" });

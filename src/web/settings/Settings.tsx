@@ -97,6 +97,7 @@ export function SettingsDialog({ open, settings, tabKey, onSave, onClose, onDele
     try {
       const response = await fetch("/api/test-key", {
         method: "POST",
+        referrerPolicy: "same-origin",
         headers: {
           "X-Own-Key": trimmed,
           "X-Own-Provider": keyDraft.provider,
@@ -129,8 +130,9 @@ export function SettingsDialog({ open, settings, tabKey, onSave, onClose, onDele
   function handleDeleteAll() {
     deleteEverythingOnDevice();
     applyTheme(DEFAULT_SETTINGS.theme);
-    onSave({ settings: { ...DEFAULT_SETTINGS, extraUnclear: [] }, tabKey: { ...DEFAULT_TAB_KEY } });
-    onDeleteAll?.();
+    // Saving again here would write back what was just deleted.
+    if (onDeleteAll) onDeleteAll();
+    else onSave({ settings: { ...DEFAULT_SETTINGS, extraUnclear: [] }, tabKey: { ...DEFAULT_TAB_KEY } });
     onClose();
   }
 

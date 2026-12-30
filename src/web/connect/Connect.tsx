@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Brief } from "../../engine/types";
-import { mask } from "../../privacy/mask";
+import { hideAll } from "../hidden/store";
 import { briefText, checklistText } from "../../reply";
 import { Button } from "../Buttons";
 import "./connect.css";
@@ -25,9 +25,9 @@ export function Connect({ brief }: { brief: Brief }) {
   const [place, setPlace] = useState("");
   const [project, setProject] = useState("");
   const [state, setState] = useState<{ busy?: boolean; url?: string; problem?: string }>({});
-  const title = mask(brief.summary || "Client brief").text.slice(0, 150);
-  const body = mask(briefText(brief)).text.slice(0, 9_500);
-  const checklist = mask(checklistText(brief)).text.split("\n").map((line) => line.replace(/^[\s\-*[\]x☐☑]+/i, "").trim()).filter(Boolean).slice(0, 60).map((line) => line.slice(0, 900));
+  const title = hideAll(brief.summary || "Client brief").slice(0, 150);
+  const body = hideAll(briefText(brief)).slice(0, 9_500);
+  const checklist = hideAll(checklistText(brief)).split("\n").map((line) => line.replace(/^[\s\-*[\]x☐☑]+/i, "").trim()).filter(Boolean).slice(0, 60).map((line) => line.slice(0, 900));
 
   function pick(next: Tool) {
     setTool(next); setToken(saved(next)); setPlace(""); setProject(""); setState({});

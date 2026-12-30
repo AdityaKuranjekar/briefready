@@ -1,3 +1,4 @@
+import { dropLink, keepLink, linkFor, localLinks, markOf, readLinks, type SavedLink } from "./links";
 import { useEffect, useState } from "react";
 import type { Brief } from "../../engine/types";
 import { type EmailDraft, type OwnerAction, type OwnerView, type Proposal, type Rules, type Snapshot } from "../../loop/types";
@@ -199,28 +200,19 @@ export function OwnerDashboard({ view, clientLink, busy, onAction, onDelete }: D
   );
 }
 
-interface Saved { id: string; ownerKey: string; clientKey?: string }
-const STORE = "briefready.loop";
 
-function restore(): Saved | null {
+function restore(source?: string): SavedLink | null {
   const link = typeof location === "undefined" ? null : parseLoopLink(location.hash, "p");
-  let saved: Saved | null = null;
-  try { saved = JSON.parse(localStorage.getItem(STORE) ?? "null") as Saved | null; } catch { /* A private window starts empty. */ }
-  if (!link) return saved;
-  return saved?.id === link.id ? { ...saved, ownerKey: link.key } : { id: link.id, ownerKey: link.key };
+  if (!link) return source === undefined ? null : linkFor(readLinks(localLinks()), source);
+  const saved = readLinks(localLinks()).find(({ id }) => id === link.id);
+  return { ...saved, id: link.id, ownerKey: link.key };
 }
 
-function remember(saved: Saved | null) {
-  try {
-    if (saved) localStorage.setItem(STORE, JSON.stringify(saved));
-    else localStorage.removeItem(STORE);
-  } catch { /* The project still works until the page closes. */ }
-}
 
 const defaultApi = createLoopApi();
 
 export function LoopPanel({ brief, api = defaultApi, onAccept }: { brief?: Brief; api?: LoopApi; onAccept?(proposal: Proposal): void }) {
-  const [saved, setSaved] = useState(restore);
+  const [saved, setSaved] = useState(() => restore(brief?.source));
   const [view, setView] = useState<OwnerView>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -231,7 +223,7 @@ export function LoopPanel({ brief, api = defaultApi, onAccept }: { brief?: Brief
   const text = JSON.stringify(snapshot);
   const changed = !!snapshot && !!view && JSON.stringify({ ...view.snapshot, version: undefined }) !== text;
 
-  const forget = () => { remember(null); setSaved(null); setView(undefined); setGone(false); setProblem(""); setAgreed(""); };
+  const forget = () => { if (saved) dropLink(localLinks(), saved.id); setSaved(null); setView(undefined); setGone(false); setProblem(""); setAgreed(""); };
 
   async function run(task: () => Promise<void>) {
     setBusy(true);
@@ -253,8 +245,8 @@ export function LoopPanel({ brief, api = defaultApi, onAccept }: { brief?: Brief
 
   const create = () => run(async () => {
     const made = await api.create(snapshot!);
-    const next = { id: made.id, ownerKey: made.ownerKey, clientKey: made.clientKey };
-    remember(next);
+    const next: SavedLink = { id: made.id, ownerKey: made.ownerKey, clientKey: made.clientKey, message: markOf(brief!.source) };
+    keepLink(localLinks(), next);
     setSaved(next);
     setView(made.view);
     setAgreed("");

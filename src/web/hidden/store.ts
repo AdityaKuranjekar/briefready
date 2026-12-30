@@ -1,3 +1,4 @@
+import { mask } from "../../privacy/mask";
 import { hideExtra, unhideExtra } from "./Hidden";
 
 const KEY = "briefready.hide.v1";
@@ -22,4 +23,9 @@ export function putBack<T>(value: T, entries: Parameters<typeof unhideExtra>[1])
 export async function withHidden<T>(text: string, words: string, ask: (text: string) => Promise<T>): Promise<T> {
   const { text: safe, entries } = hideExtra(text, words);
   return putBack(await ask(safe), entries);
+}
+
+/** For text that leaves this device for good: private details and the chosen words are both hidden. */
+export function hideAll(text: string, words = loadExtra()): string {
+  return hideExtra(mask(text).text, words).text.replace(/\[HIDDEN_\d+\]/g, "[hidden]");
 }

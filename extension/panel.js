@@ -1,4 +1,4 @@
-import { changeNote, check, compare, pinnedFrom } from "./engine.js";
+import { changeNote, check, compare, linkText, pinnedFrom } from "./engine.js";
 
 const SITE = "https://briefready.briefready.workers.dev";
 const at = (id) => document.getElementById(id);
@@ -104,7 +104,7 @@ at("copy-reply").addEventListener("click", async () => {
 });
 
 // After "#", the text stays in the browser and never reaches a server log.
-at("open").addEventListener("click", () => chrome.tabs.create({ url: `${SITE}/#t=${encodeURIComponent(source)}` }));
+at("open").addEventListener("click", () => chrome.tabs.create({ url: `${SITE}/#t=${encodeURIComponent(linkText(source))}` }));
 
 chrome.storage.session.onChanged.addListener((changes) => {
   if (changes.pinned) renderPinned(changes.pinned.newValue);

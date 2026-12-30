@@ -49,7 +49,8 @@ export function parseNonNegative(raw: string): number | null {
   const clean = raw.trim();
   if (!clean) return null;
   const value = Number(clean);
-  if (!Number.isFinite(value) || value < 0) return null;
+  // Past this the number is a typing slip, and the total would stop being readable.
+  if (!Number.isFinite(value) || value < 0 || value > 1_000_000) return null;
   return value;
 }
 
@@ -79,6 +80,12 @@ export function formatIndianDigits(value: number): string {
 
 export function formatRupees(amount: number): string {
   return `₹${formatIndianDigits(amount)}`;
+}
+
+/** A rate keeps its paise, so the lines and the total agree. */
+export function formatRate(rate: number): string {
+  const paise = Math.round((rate % 1) * 100);
+  return paise ? `₹${formatIndianDigits(Math.trunc(rate))}.${String(paise).padStart(2, "0")}` : formatRupees(rate);
 }
 
 export function formatRupeeRange(low: number, high: number): string {
@@ -167,7 +174,7 @@ export function formatEstimateText(brief: Brief, summary: EstimateSummary): stri
   const lines: string[] = [];
   const heading = brief.summary?.trim();
   lines.push(heading ? `Price sheet: ${heading}` : "Price sheet");
-  lines.push(summary.rate !== null ? `Rate: ${formatRupees(summary.rate)} per hour` : "Rate: not set");
+  lines.push(summary.rate !== null ? `Rate: ${formatRate(summary.rate)} per hour` : "Rate: not set");
   lines.push("");
 
   for (const row of summary.rows) {
