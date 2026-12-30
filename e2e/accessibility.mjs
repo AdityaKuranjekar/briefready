@@ -4,7 +4,9 @@ export function auditLayout() {
   const controls = [...document.querySelectorAll("button:not(.l-word), input, textarea, a[href], select, summary, [role=button]:not(.quote), [role=tab]")];
   const smallTargets = controls.filter((element) => {
     if (!element.checkVisibility({ visibilityProperty: true })) return false;
-    const { width, height } = element.getBoundingClientRect();
+    // Clicking anywhere on its label ticks a box, so the label is the target.
+    const target = element.matches("[type=checkbox], [type=radio]") && element.closest("label") || element;
+    const { width, height } = target.getBoundingClientRect();
     return width < 44 || height < 44;
   }).map((element) => element.getAttribute("aria-label") || element.textContent || element.outerHTML);
   return { width: innerWidth, scrollWidth: root.scrollWidth, clientWidth: root.clientWidth, smallTargets };
@@ -46,18 +48,26 @@ export function auditContrast() {
   const failures = [];
   for (const [element, text] of samples) {
     if (!element.checkVisibility({ visibilityProperty: true })) continue;
+    // Under a gradient, text is held to its worst stop: every colour between two stops lies between them.
+    let backgrounds = [[1, 1, 1]];
     const layers = [];
     for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
       const style = getComputedStyle(ancestor);
-      if (style.backgroundImage !== "none" || style.opacity !== "1") {
+      const stops = /^linear-gradient\(.+\)$/.test(style.backgroundImage) ? style.backgroundImage.match(/(?:rgba?|color)\([^)]+\)/g) : null;
+      if ((style.backgroundImage !== "none" && !stops) || style.opacity !== "1") {
         throw new Error("Contrast audit needs a sampler for the background or opacity of " + text);
       }
-      layers.unshift(rgba(style.backgroundColor));
+      layers.unshift({ color: rgba(style.backgroundColor), stops: stops?.map(rgba) });
     }
-    const background = layers.reduce((base, layer) => over(layer, base), [1, 1, 1]);
-    const foreground = over(rgba(getComputedStyle(element).color), background);
-    const light = [luminance(background), luminance(foreground)].sort((a, b) => b - a);
-    const ratio = (light[0] + 0.05) / (light[1] + 0.05);
+    for (const { color, stops } of layers) {
+      backgrounds = backgrounds.map((base) => over(color, base));
+      if (stops) backgrounds = backgrounds.flatMap((base) => stops.map((stop) => over(stop, base)));
+    }
+    const ratio = Math.min(...backgrounds.map((background) => {
+      const foreground = over(rgba(getComputedStyle(element).color), background);
+      const light = [luminance(background), luminance(foreground)].sort((a, b) => b - a);
+      return (light[0] + 0.05) / (light[1] + 0.05);
+    }));
     lowest = Math.min(lowest, ratio);
     count++;
     if (ratio < 4.5) failures.push({ text, ratio });

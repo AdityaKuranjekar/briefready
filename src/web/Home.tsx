@@ -43,7 +43,7 @@ export function Home(props: PasteProps) {
     <header className="l-top"><span className="wordmark">{copy.brand}</span>
       <nav aria-label="Page"><a href="#how">How it works</a><a href="#loop">Client link</a><a href="#private">Privacy</a><a href="#trust">Accuracy</a><button type="button" onClick={props.onSettings}>Settings</button></nav>
     </header>
-    <div className="l-hero">
+    <section className="l-hero" aria-label={copy.title}>
       <div className="h-first-page">
         <h1>{copy.title}</h1>
         <p className="h-get">{copy.get}</p>
@@ -56,7 +56,7 @@ export function Home(props: PasteProps) {
         </div>}
       </div>
       <Proof />
-    </div>
+    </section>
     <FourWays />
     <Watch />
     <LoopDemo />
