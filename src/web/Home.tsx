@@ -1,44 +1,29 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { DragEvent } from "react";
-import { Edge } from "./home/Edge";
-import { End } from "./home/End";
-import type { Picks } from "./home/graph";
-import { Hood } from "./home/Hood";
-import { Jobs } from "./home/Jobs";
-import { Money } from "./home/Money";
-import type { PasteProps } from "./home/PasteBox";
-import { Reply } from "./home/Reply";
-import { Start } from "./home/Start";
-import { StoryContext, useClock } from "./home/useStory";
+import { Button } from "./Buttons";
+import { close, hero as copy, money } from "./copy";
+import { PasteBox, type PasteProps } from "./home/PasteBox";
+import { PRICE_RANGE } from "./home/prices";
+import { FourWays } from "./landing/FourWays";
+import { Private, Reach } from "./landing/Later";
+import { LoopDemo } from "./landing/LoopDemo";
+import { Proof } from "./landing/Proof";
+import { Watch } from "./landing/Watch";
 import { trades, type Trade } from "./trades";
 import "./home/world.css";
 import "./home/home.css";
-import "./home/scenes.css";
-import "./home/later.css";
+import "./landing/landing.css";
 
-const NONE: Picks = [null, null, null];
 const names = Object.keys(trades) as Trade[];
-/** The first visit paints over the words already in index.html. Only a return fades in. */
-let visited = false;
 const files = (event: DragEvent) => event.dataTransfer.types.includes("Files");
+const toBox = () => {
+  scrollTo({ top: 0 });
+  document.getElementById("message")?.focus({ preventScroll: true });
+};
 
-/** One story told by one client message, on a stage that stays put while scrolling moves it along. */
 export function Home(props: PasteProps) {
-  const track = useRef<HTMLDivElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const clock = useClock(track, stage);
-  const [picked, setPicked] = useState<Trade>("Logo");
-  const [answered, setAnswered] = useState<{ trade: Trade; picks: Picks }>({ trade: "Logo", picks: NONE });
-  const example = names.find((name) => trades[name].message === props.message);
-  const trade = example ?? picked;
-  const picks = answered.trade === trade ? answered.picks : NONE;
-  const answer = (phrase: number, reading: number) => setAnswered((before) => ({
-    trade, picks: (before.trade === trade ? before.picks : NONE).map((pick, i) => i === phrase ? reading : pick),
-  }));
-  const own = Boolean(props.message.trim()) && !example;
-  const [back] = useState(() => visited);
-  useEffect(() => { visited = true; }, []);
   const [dropping, setDropping] = useState(false);
+  const own = Boolean(props.message.trim()) && !names.some((name) => trades[name].message === props.message);
   // A file dropped anywhere on the page is read, instead of the browser leaving the page to open it.
   const over = (event: DragEvent) => {
     if (!files(event)) return;
@@ -51,30 +36,41 @@ export function Home(props: PasteProps) {
     setDropping(false);
     const file = event.dataTransfer.files[0];
     if (!file || props.fileBusy) return;
-    clock.goTo(0);
+    scrollTo({ top: 0 });
     props.onFile(file);
   };
-
-  /** A point of an element on the stage, for a circle to open from. */
-  const from = (selector: string, x = .5, y = .5) => (): [number, number] => {
-    const box = stage.current!.getBoundingClientRect(), at = stage.current!.querySelector(selector)?.getBoundingClientRect();
-    return at ? [(at.left + at.width * x - box.left) / box.width, (at.top + at.height * y - box.top) / box.height] : [.5, .5];
-  };
-
-  return <StoryContext.Provider value={clock}>
-    <main id="home" className={back ? "home back" : "home"} data-drop={dropping || undefined} onDragOver={over} onDrop={drop}
-      onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false); }}>
-      <div className="h-track" ref={track}>
-        <div className="h-stage" ref={stage}>
-          <Start {...props} trade={trade} own={own} dropping={dropping} onTrade={setPicked} />
-          <Jobs trade={trade} picks={picks} centre={from("#h-card")} onPick={answer} />
-          <Reply trade={trade} picks={picks} centre={from(".h-count b")} />
-          <Hood trade={trade} centre={from(".h-letter")} />
-          <Money centre={from(".h-sheet.on")} />
-          <End {...props} centre={from(".h-rows")} />
-          <Edge />
-        </div>
+  return <main id="home" className="home land" data-drop={dropping || undefined} onDragOver={over} onDrop={drop}
+    onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false); }}>
+    <header className="l-top"><span className="wordmark">{copy.brand}</span>
+      <nav aria-label="Page"><a href="#how">How it works</a><a href="#loop">Client link</a><a href="#private">Privacy</a><a href="#trust">Accuracy</a></nav>
+    </header>
+    <div className="l-hero">
+      <div className="h-first-page">
+        <h1>{copy.title}</h1>
+        <p className="h-get">{copy.get}</p>
+        <PasteBox {...props} dropping={dropping} />
+        {/* Hidden once the box holds their own message, so an example can never replace it. */}
+        {!own && <div className="h-chips" role="group" aria-label={copy.examples}>
+          <span aria-hidden="true">{copy.tryOne}</span>
+          {names.map((name) => <Button key={name} className="h-chip" disabled={props.fileBusy} aria-pressed={props.message === trades[name].message}
+            onClick={() => props.onExample(trades[name].message)}>{name}</Button>)}
+        </div>}
       </div>
-    </main>
-  </StoryContext.Provider>;
+      <Proof />
+    </div>
+    <FourWays survey={PRICE_RANGE} source={money.source} />
+    <Watch />
+    <LoopDemo />
+    <Private />
+    <Reach />
+    <section className="l-part l-end" aria-labelledby="end">
+      <h2 id="end">{close.title}</h2>
+      <button type="button" className="l-start" onClick={toBox}>{copy.paste}</button>
+    </section>
+    <footer>
+      <span className="wordmark">{copy.brand}</span>
+      <a href="#trust">Accuracy</a>
+      <details id="privacy"><summary>{close.privacy}</summary><div>{close.privacyText.map((line) => <p key={line}>{line}</p>)}</div></details>
+    </footer>
+  </main>;
 }
