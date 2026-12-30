@@ -226,7 +226,7 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     await page.fill(message, bakery);
     await submit(page);
     await onQuestion(page, 1);
-    const total = await page.evaluate(() => parseInt(document.querySelector(".ask-title p").textContent.split(" of ")[1]));
+    const total = await page.evaluate(() => parseInt(document.querySelector(".ask-title p").textContent.split(" of ")[1], 10));
     for (let number = 1; number <= total; number++) {
       await onQuestion(page, number);
       await page.click(unsure);
