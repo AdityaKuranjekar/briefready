@@ -33,7 +33,7 @@ export function useClock(track: RefObject<HTMLDivElement | null>, stage: RefObje
   story.current ??= { painters: new Set(), wake: () => run.current(), goTo: (...to) => glide.current(...to) };
 
   useEffect(() => {
-    let frame = 0, last = 0, shown: number | null = null;
+    let frame = 0, last = 0, shown: number | null = null, speed = 0;
     let gliding = 0, waiting = 0, idle = 0, finger = false, seen = scrollY, direction = 1;
     const top = () => track.current!.getBoundingClientRect().top + scrollY;
     const unit = () => stage.current!.offsetHeight;
@@ -51,8 +51,9 @@ export function useClock(track: RefObject<HTMLDivElement | null>, stage: RefObje
       const calm = still();
       // Without motion the page rests on whole steps, halves inside "under the hood".
       const goal = !calm ? target : target > 5 && target < 7 ? Math.round(target * 2) / 2 : Math.round(target);
-      shown = calm || shown === null ? goal : follow(shown, goal, last ? Math.min(now - last, 50) : 16.7);
-      if (Math.abs(goal - shown) < .001) shown = goal;
+      if (calm || shown === null) shown = goal;
+      else ({ at: shown, speed } = follow({ at: shown, speed }, goal, last ? Math.min(now - last, 50) : 16.7));
+      if (Math.abs(goal - shown) < .0005 && Math.abs(speed) < .00005) { shown = goal; speed = 0; }
       stage.current!.dataset.at = shown.toFixed(4);
       let again = shown !== goal;
       for (const paint of story.current!.painters) again = paint(shown, now, box) === true || again;
@@ -91,7 +92,8 @@ export function useClock(track: RefObject<HTMLDivElement | null>, stage: RefObje
     }
     const arm = () => {
       clearTimeout(idle);
-      idle = window.setTimeout(settle, 140);
+      // Long enough that it never pulls against a hand still on the wheel.
+      idle = window.setTimeout(settle, 260);
     };
     const scrolled = () => {
       run.current();

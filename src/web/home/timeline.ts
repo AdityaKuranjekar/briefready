@@ -11,7 +11,7 @@ export const smooth = (value: number, from = 0, to = 1) => {
 };
 
 /** When each scene's circle opens: start, forks, reply, money, hood, end. */
-const WIPES = [null, [.12, .88], [3.02, 3.03], [4.4, 4.62], [7.18, 7.82], [8.18, 8.82]] as const;
+const WIPES = [null, [.12, .88], [3.02, 3.03], [4.36, 4.84], [7.18, 7.82], [8.18, 8.82]] as const;
 
 /** How far scene n has opened over the one before it, 0 to 1. Without motion it switches half way. */
 export function reveal(scene: number, at: number, still = false): number {

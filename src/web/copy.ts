@@ -310,3 +310,12 @@ export const ask = {
   useDate: "Use this date",
   by: (day: string) => "by " + day,
 };
+
+/** The picture beside the paste box. */
+export const side = {
+  tags: { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing" },
+  brief: "What they really told you",
+  briefNote: "Don’t price it yet. Ask first.",
+  readings: "Three phrases, 27 possible jobs",
+  readingsNote: "Each one could mean three different things.",
+};

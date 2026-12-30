@@ -1,5 +1,5 @@
 import { branchFits, type Picks } from "./graph";
-import { pen } from "./pen";
+import { along, pen } from "./pen";
 import { clamp, mix, smooth } from "./timeline";
 import { boxY, curve, endY, jobAt, unsureY, type Layout, type Point } from "./tree";
 
@@ -27,7 +27,7 @@ export function drawJobs(cx: CanvasRenderingContext2D, frame: JobsFrame) {
     const strength = (answers: Picks) => ends.some((end) => branchFits(jobAt(phrase, end), answers)) ? .85 : .12;
     return mix(strength(frame.before), strength(picks), frame.since);
   };
-  const reveal = (from: number, to: number) => clamp((frame.grow - from) / (to - from));
+  const reveal = (from: number, to: number) => smooth(frame.grow, from, to);
   for (let choice = 0; choice < 3; choice++) {
     const y = boxY(layout, choice), first = choice * 9;
     const ends = Array.from({ length: 9 }, (_, i) => first + i);
@@ -42,12 +42,12 @@ export function drawJobs(cx: CanvasRenderingContext2D, frame: JobsFrame) {
       line(curve([boxX + boxW, y], mid), shade(three), reveal(.35, .7));
       for (const end of three) {
         const tip: Point = [endX, endY(layout, end)];
-        const points = curve(mid, tip, 10);
+        const points = curve(mid, tip, 16);
         line(points, shade([end]), reveal(.65, 1));
-        if (frame.grow >= 1) dot(tip, 2.4, shade([end]));
+        dot(tip, 2.4 * smooth(frame.grow, .9, 1), shade([end]));
         if (!frame.calm && frame.grow >= 1 && end % 3 === 0 && shade([end]) > .5) {
-          const along = (frame.now / 2600 + end * .137) % 1;
-          dot(points[Math.floor(along * points.length)]!, 1.8, .8, "#fff");
+          const way = (frame.now / 2600 + end * .137) % 1;
+          dot(along(points, way * (points.length - 1)), 1.8, .8 * smooth(way, 0, .15) * (1 - smooth(way, .85, 1)), "#fff");
         }
       }
     }
