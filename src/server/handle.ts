@@ -292,8 +292,9 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
     return error(log, "forbidden-origin");
   }
 
-  const method = path === "/api/health" ? "GET" : "POST";
-  if (request.method !== method) return error(log, "method-not-allowed", { Allow: method });
+  // Uptime checkers ask with HEAD: the same answer without a body.
+  const allowed = path === "/api/health" ? ["GET", "HEAD"] : ["POST"];
+  if (!allowed.includes(request.method)) return error(log, "method-not-allowed", { Allow: allowed.join(", ") });
   const readers = path === "/api/readers";
   // Readers run at a higher temperature, so they try the cheaper provider first.
   // A visitor's own key pays for its own reading. It is used for this request only and never logged or kept.
@@ -312,7 +313,8 @@ async function route(request: Request, env: Env, deps: Dependencies, log: Reques
       cached = { until: current + HEALTH_CACHE_MS, body: health(env, deps, current) };
       if (deps.cache) deps.cache.health = cached;
     }
-    return json(await cached.body);
+    const answer = json(await cached.body);
+    return request.method === "HEAD" ? new Response(null, answer) : answer;
   }
 
   if (origin === null) return error(log, "forbidden-origin");

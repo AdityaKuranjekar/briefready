@@ -65,13 +65,19 @@ describe("API routing and security", () => {
   });
 
   it.each([
-    ["/api/health", "POST", "GET"],
+    ["/api/health", "POST", "GET, HEAD"],
     ["/api/extract", "GET", "POST"],
     ["/api/extract", "OPTIONS", "POST"],
   ])("returns 405 with Allow for %s using %s", async (path, method, allowed) => {
     const response = await setup().send(path, { method });
     expect(response.headers.get("allow")).toBe(allowed);
     await expectError(response, 405, "method-not-allowed");
+  });
+
+  it("answers an uptime checker's HEAD on health, with no body", async () => {
+    const response = await setup().send("/api/health", { method: "HEAD" });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("");
   });
 
   it.each<Record<string, string>>([
