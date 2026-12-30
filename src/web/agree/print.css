@@ -1,0 +1,324 @@
+.agree-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+.agree-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+
+.agree-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.agree-date-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.agree-date-field label {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.agree-date-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--w-paper, #fff);
+  color: var(--ink);
+  font-size: 17px;
+}
+
+.agree-status {
+  margin: 0;
+  font-size: 16px;
+  color: var(--soft);
+}
+
+.agree-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--w-paper, #fff);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.agree-head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.agree-kicker {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.agree-head h2 {
+  margin-top: 4px;
+  font-size: 26px;
+  line-height: 1.15;
+}
+
+.agree-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agree-section h3 {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.agree-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.agree-item {
+  padding-left: 12px;
+  border-left: 3px solid var(--edge);
+}
+
+.agree-item.t-confirmed {
+  border-left-color: var(--q);
+}
+
+.agree-item.t-unclear,
+.agree-item.t-missing {
+  border-left-color: var(--q);
+}
+
+.agree-item-title {
+  font-weight: 600;
+}
+
+.agree-badge {
+  margin-left: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.agree-quote {
+  margin-top: 2px;
+  font-size: 17px;
+  color: var(--soft);
+}
+
+.agree-note {
+  margin-top: 2px;
+  font-size: 16px;
+  color: var(--soft);
+}
+
+.agree-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--wash);
+}
+
+.agree-questions h4 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.agree-questions ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.agree-rule {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--wash);
+}
+
+.agree-rule p {
+  margin-top: 4px;
+  font-size: 17px;
+}
+
+.agree-signatures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 24px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.agree-sig {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.agree-sig h4 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.agree-line {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 15px;
+  color: var(--soft);
+}
+
+.agree-line span {
+  display: block;
+  min-height: 24px;
+  border-bottom: 1px solid var(--edge);
+}
+
+@media (max-width: 520px) {
+  .agree-sheet {
+    padding: 16px;
+  }
+
+  .agree-head h2 {
+    font-size: 22px;
+  }
+
+  .agree-signatures {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  @page {
+    size: auto;
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Print only the scope agreement sheet and nothing else on the page. */
+  body :not(.agree-sheet):not(.agree-sheet *):not(:has(.agree-sheet)) {
+    display: none !important;
+  }
+
+  .agree-no-print {
+    display: none !important;
+  }
+
+  body :has(.agree-sheet) {
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    max-width: none !important;
+    width: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  .agree-sheet {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    color: #111 !important;
+    box-shadow: none !important;
+    font-size: 11pt !important;
+    line-height: 1.4 !important;
+  }
+
+  .agree-head {
+    padding-bottom: 8px !important;
+    border-bottom-color: #bbb !important;
+  }
+
+  .agree-head h2 {
+    font-size: 16pt !important;
+  }
+
+  .agree-section {
+    gap: 5px !important;
+    break-inside: avoid;
+  }
+
+  .agree-section h3 {
+    font-size: 12pt !important;
+  }
+
+  .agree-kicker,
+  .agree-badge,
+  .agree-quote,
+  .agree-note,
+  .agree-line {
+    color: #444 !important;
+    font-size: 10pt !important;
+  }
+
+  .agree-item {
+    border-left-color: #777 !important;
+  }
+
+  .agree-questions,
+  .agree-rule {
+    background: #f7f7f7 !important;
+    border-color: #ccc !important;
+    padding: 8px 10px !important;
+  }
+
+  .agree-signatures {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 16px 24px !important;
+    border-top-color: #bbb !important;
+    break-inside: avoid;
+  }
+
+  .agree-line span {
+    border-bottom-color: #555 !important;
+  }
+}
