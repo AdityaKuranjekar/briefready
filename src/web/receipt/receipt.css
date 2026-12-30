@@ -1,0 +1,44 @@
+.receipt {
+  width: min(760px, 100%);
+  min-height: 100svh;
+  margin-inline: auto;
+  padding: 0 20px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+html:has(main.receipt) { background: var(--w-cream); }
+
+.receipt-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 64px;
+  gap: 16px;
+}
+
+.receipt h1 { font-size: clamp(32px, 5vw, 44px); }
+.receipt h2 { font-size: 24px; line-height: 1.2; }
+.receipt h3 { font-size: 18px; }
+
+.receipt-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.receipt-drop label { display: flex; flex-direction: column; gap: 6px; }
+.receipt-drop input { min-height: 44px; max-width: 100%; }
+.receipt-drop textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font-size: 16px;
+}
+.receipt-drop .button { align-self: flex-start; }
