@@ -7,6 +7,7 @@ import { Button } from "./Buttons";
 import { Tabs } from "./Tabs";
 import { Know } from "./Question";
 import { MESSAGE_LIMIT, NO_GUESS, composedReply, replyChoices, toggleLine, withTicks, type Action, type ReplyLine, type State } from "./state";
+import { whyMoved } from "./learn/order";
 import { know as knowCopy, notices, reply as copy, result } from "./copy";
 
 export type Doc = "Brief" | "Checklist";
@@ -44,6 +45,7 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
   const suggested = !doc && !editing && draft.reply === null;
   const { added } = replyChoices(draft.edits);
   const current = composed.questions.findIndex(({ id }) => id === active);
+  const moved = whyMoved(brief, composed.questions.map(({ id }) => id), draft.learn?.kind ?? "other");
 
   useEffect(() => () => {
     clearTimeout(timer.current);
@@ -224,6 +226,7 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
         : draft.reply !== null ? <div className="own" dir="auto">{draft.reply}</div>
         : <div className="letter-text">{letter()}</div>}
     </div>
+    {suggested && moved && <p className="quiet">{moved}</p>}
     {saved !== null && <div className="edited">
       <p>{!doc && stale ? copy.stale : copy.saved}
         <Button className="txt" aria-expanded={replace} onClick={() => setReplace(!replace)}>{copy.useSuggested(name)}</Button></p>

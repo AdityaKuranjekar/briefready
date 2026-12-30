@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { forgetLearned } from "../learn/order";
 import {
   DEFAULT_SETTINGS,
   DEFAULT_TAB_KEY,
@@ -22,11 +23,12 @@ export interface SettingsDialogProps {
   onSave: (next: { settings: Settings; tabKey: TabKey }) => void;
   onClose: () => void;
   onDeleteAll?: () => void;
+  onForgetOrder?: () => void;
 }
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function SettingsDialog({ open, settings, tabKey, onSave, onClose, onDeleteAll }: SettingsDialogProps) {
+export function SettingsDialog({ open, settings, tabKey, onSave, onClose, onDeleteAll, onForgetOrder }: SettingsDialogProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const returnToRef = useRef<HTMLElement | null>(null);
@@ -38,6 +40,7 @@ export function SettingsDialog({ open, settings, tabKey, onSave, onClose, onDele
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [forgot, setForgot] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -125,6 +128,12 @@ export function SettingsDialog({ open, settings, tabKey, onSave, onClose, onDele
     applyTheme(savedSettings.theme);
     onSave({ settings: savedSettings, tabKey: savedKey });
     onClose();
+  }
+
+  function handleForgetOrder() {
+    forgetLearned();
+    onForgetOrder?.();
+    setForgot(true);
   }
 
   function handleDeleteAll() {
@@ -303,6 +312,11 @@ export function SettingsDialog({ open, settings, tabKey, onSave, onClose, onDele
 
           <fieldset className="br-group br-danger">
             <legend>This device</legend>
+            <p className="quiet">Questions you usually ask move up. Only counts are kept here, never message text.</p>
+            <div className="br-row">
+              <button type="button" className="button line" onClick={handleForgetOrder}>Forget my question order</button>
+              {forgot && <span role="status">Question order forgotten.</span>}
+            </div>
             {!confirmDelete ? (
               <button type="button" className="button line br-danger-btn" onClick={() => setConfirmDelete(true)}>
                 Delete everything on this device
