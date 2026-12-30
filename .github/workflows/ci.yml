@@ -47,6 +47,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
+      - run: npm run doc:links
 
   browser:
     name: Build and browser tests
@@ -64,6 +65,9 @@ jobs:
       # Builds the site, then drives it in the runner's Chrome.
       - run: npm run e2e
       - run: npm run budget
+      - run: npm run bundle:check
+      - run: node ops/build-extension.mjs
+      - run: npm run extension:check
       # Bundles the Worker and checks wrangler.jsonc. Uploads nothing.
       - run: npx wrangler deploy --dry-run
         env:
