@@ -239,25 +239,23 @@ function isAbortError(error: unknown): boolean {
   );
 }
 
-async function requestGeminiText(
-  endpoint: string,
-  apiKey: string,
-  body: string,
-  fetchFn: FetchLike,
+/** One question to a model, the same for every provider. */
+export interface Ask {
+  system: string;
+  user: string;
+  schema: object;
+  temperature?: number;
+}
+
+/** The provider's HTTP call, with the waits, the retries and the error codes that every provider shares. */
+export async function requestText(
+  send: () => Promise<Response>,
+  pick: (envelope: unknown) => string | null,
   budget: ExtractionBudget,
   retry: { left: number },
 ): Promise<string> {
   checkBudget(budget);
   let response: Response;
-  const send = () => fetchFn(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": apiKey,
-    },
-    body,
-    signal: budget.signal,
-  });
   try {
     response = await send();
     // A busy service usually clears quickly, so the second wait is longer than the first.
@@ -296,11 +294,68 @@ async function requestGeminiText(
   }
 
   checkBudget(budget);
-  const text = extractGeminiText(envelope);
+  const text = pick(envelope);
   if (text === null) {
     throw new ExtractionError("bad-response", "Model response did not include generated text.");
   }
   return text;
+}
+
+export function askGemini(
+  { apiKey, model, fetch }: { apiKey: string; model: string; fetch: FetchLike },
+  { system, user, schema, temperature }: Ask,
+  budget: ExtractionBudget,
+  retry = { left: 0 },
+): Promise<string> {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts: [{ text: user }] }],
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseSchema: schema,
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
+      ...(temperature === undefined ? {} : { temperature }),
+    },
+  });
+  return requestText(() => fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+    body,
+    signal: budget.signal,
+  }), extractGeminiText, budget, retry);
+}
+
+/** Reads a model's answer into points and details. Every provider goes through this. */
+export async function readDetailed(
+  ask: (retry: { left: number }) => Promise<string>,
+  budget: ExtractionBudget,
+  retryBusy = false,
+): Promise<DetailedResult> {
+  let parsed: unknown;
+  const retry = { left: retryBusy ? BUSY_RETRIES : 0 };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const text = await ask(retry);
+    try {
+      parsed = JSON.parse(text);
+      break;
+    } catch {
+      checkBudget(budget);
+      if (attempt === 1 || budget.deadline - budget.now() < MIN_RETRY_MS) {
+        throw new ExtractionError("bad-response", "Model returned invalid JSON.");
+      }
+    }
+  }
+
+  // The older answer was the point list alone.
+  const list = isPlainObject(parsed) ? parsed.points : parsed;
+  if (!Array.isArray(list)) {
+    throw new ExtractionError("bad-response", "Model response JSON had no point list.");
+  }
+
+  const result = { ...parsePoints(list), details: parseDetails(parsed) };
+  checkBudget(budget);
+  return result;
 }
 
 export function createGeminiExtractor(options: GeminiExtractorOptions): Extractor & {
@@ -311,48 +366,13 @@ export function createGeminiExtractor(options: GeminiExtractorOptions): Extracto
   const fetchFn: FetchLike = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const now = options.now ?? Date.now;
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
   async function extractDetailed(maskedText: string, budget: ExtractionBudget): Promise<DetailedResult> {
     if (apiKey.trim().length === 0) {
       throw new ExtractionError("unavailable", "Model API key is missing.");
     }
-
-    const { system, user } = buildPrompt(maskedText);
-    const body = JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: "user", parts: [{ text: user }] }],
-      generationConfig: {
-        responseMimeType: "application/json",
-        responseSchema: ANSWER_SCHEMA,
-        maxOutputTokens: MAX_OUTPUT_TOKENS,
-      },
-    });
-
-    let parsed: unknown;
-    const retry = { left: options.retryBusy ? BUSY_RETRIES : 0 };
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const text = await requestGeminiText(endpoint, apiKey, body, fetchFn, budget, retry);
-      try {
-        parsed = JSON.parse(text);
-        break;
-      } catch {
-        checkBudget(budget);
-        if (attempt === 1 || budget.deadline - budget.now() < MIN_RETRY_MS) {
-          throw new ExtractionError("bad-response", "Model returned invalid JSON.");
-        }
-      }
-    }
-
-    // The older answer was the point list alone.
-    const list = isPlainObject(parsed) ? parsed.points : parsed;
-    if (!Array.isArray(list)) {
-      throw new ExtractionError("bad-response", "Model response JSON had no point list.");
-    }
-
-    const result = { ...parsePoints(list), details: parseDetails(parsed) };
-    checkBudget(budget);
-    return result;
+    const question = { ...buildPrompt(maskedText), schema: ANSWER_SCHEMA };
+    return readDetailed((retry) => askGemini({ apiKey, model, fetch: fetchFn }, question, budget, retry), budget, options.retryBusy);
   }
 
   return {

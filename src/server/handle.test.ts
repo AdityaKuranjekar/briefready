@@ -427,7 +427,7 @@ describe("extraction safeguards", () => {
     expect(logger).toHaveBeenCalledOnce();
     const line = logger.mock.calls[0]![0];
     expect(JSON.parse(line)).toEqual({
-      requestId: expect.any(String), outcome: "ok", ms: expect.any(Number), attempts: 1,
+      requestId: expect.any(String), outcome: "ok", provider: "gemini", ms: expect.any(Number), attempts: 1,
       characters: text.length, pointsKept: 1, pointsDropped: { "invalid-type": 2 },
       model: "test-model", promptVersion: PROMPT_VERSION,
     });
