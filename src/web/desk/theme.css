@@ -1,0 +1,222 @@
+/* Dark theme overrides for src/web/styles.css tokens. Contrast >= 4.5:1 across all text/surface pairs. */
+:root[data-theme="dark"],
+[data-theme="dark"] {
+  color-scheme: dark;
+  --w-cream: #12131a;
+  --w-ink: #f5f2ed;
+  --w-paper: #1b1d27;
+  --ink: #f5f2ed;
+  --soft: #b8bcc9;
+  --line: #323646;
+  --edge: #5c6278;
+  --accent: #f5f2ed;
+  --mark: #5c4314;
+  --warn: #ff8a80;
+  --wash: #1f2230;
+  --night: #0a0a12;
+  --glow: #7cf5c4;
+  background: var(--w-cream);
+  color: var(--ink);
+}
+
+[data-theme="dark"] .primary {
+  background: var(--accent);
+  color: #12131a;
+}
+
+[data-theme="dark"] .primary:disabled {
+  background: var(--edge);
+  color: #12131a;
+}
+
+[data-theme="dark"] .line,
+[data-theme="dark"] .choice,
+[data-theme="dark"] input,
+[data-theme="dark"] .letter,
+[data-theme="dark"] .refusal section {
+  background: var(--w-paper);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+[data-theme="dark"] .choice[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #12131a;
+}
+
+[data-theme="dark"] .unsent,
+[data-theme="dark"] .tag b {
+  background: var(--w-paper);
+}
+
+[data-theme="dark"] .leave:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+
+/* Desk panels: drafts, command menu, readiness summary */
+.desk-heading {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.desk-drafts,
+.desk-ready {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--w-paper, #fff);
+  color: var(--ink);
+}
+
+.desk-undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--wash);
+}
+
+.desk-draft-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.desk-draft-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.desk-draft-row:last-child {
+  border-bottom: 0;
+}
+
+.desk-draft-open {
+  flex: 1 1 180px;
+  text-align: left;
+  font-weight: 500;
+  white-space: normal;
+}
+
+.desk-draft-open[aria-current="true"] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.desk-draft-actions,
+.desk-rename-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.desk-rename-form {
+  flex: 1 1 100%;
+}
+
+.desk-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: start center;
+  padding: 12vh 16px 24px;
+  background: rgb(10 10 18 / 0.6);
+}
+
+.desk-menu {
+  width: min(560px, 100%);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--w-paper, #fff);
+  color: var(--ink);
+  overflow: hidden;
+}
+
+.desk-menu-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.desk-menu-bar input {
+  border: 0;
+  background: transparent;
+  min-height: 44px;
+}
+
+.desk-menu-list {
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.desk-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.desk-menu-item.active {
+  background: var(--wash);
+}
+
+.desk-menu-item kbd {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+.desk-menu-empty {
+  padding: 14px 12px;
+}
+
+.desk-ready-verdict {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.desk-ready-count {
+  margin-top: 4px;
+  color: var(--soft);
+}
+
+.desk-ready-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.desk-ready-reasons li {
+  padding-left: 12px;
+  border-left: 3px solid var(--edge);
+}
+
+.desk-ready-reasons li[data-kind="clash"],
+.desk-ready-reasons li[data-kind="price"] {
+  border-left-color: var(--warn);
+}
