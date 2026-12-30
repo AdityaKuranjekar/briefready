@@ -1,0 +1,111 @@
+.br-terms-panel,
+.br-risks {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line, rgb(23 23 26 / 0.16));
+  border-radius: 16px;
+  background: var(--w-cream, #fbf7f0);
+  color: var(--w-ink, #17171a);
+}
+
+.br-terms-head,
+.br-risks-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.br-terms-head h3,
+.br-risks-head h3 {
+  font-size: 18px;
+  margin: 0;
+}
+
+.br-terms-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.br-terms-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 15px;
+}
+
+.br-terms-field span {
+  font-weight: 600;
+}
+
+.br-terms-field textarea {
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 12px;
+  border: 1px solid var(--line, rgb(23 23 26 / 0.2));
+  border-radius: 12px;
+  background: var(--w-paper, #fff);
+  color: var(--w-ink, #17171a);
+  font: inherit;
+  resize: vertical;
+}
+
+.br-terms-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.br-terms-status {
+  color: #0d7f5c;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+[data-theme="dark"] .br-terms-status {
+  color: #7cf5c4;
+}
+
+.br-risks-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.br-risk-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--warn, #a3231a);
+  border-radius: 10px;
+  background: var(--w-paper, #fff);
+}
+
+.br-risk-label {
+  margin: 0;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.br-risk-quote {
+  margin: 0;
+  font-style: italic;
+  font-size: 15px;
+}
+
+.br-risk-ask {
+  margin: 0;
+  font-size: 15px;
+}
+
+.br-risk-btn {
+  align-self: flex-start;
+  margin-top: 2px;
+}
