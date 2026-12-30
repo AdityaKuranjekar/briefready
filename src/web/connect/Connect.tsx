@@ -12,9 +12,9 @@ const tools: Record<Tool, { name: string; steps: string; where: string; token: s
   jira: { name: "Jira", steps: "Make an API token in your Atlassian account.", where: "Your site, like team.atlassian.net", token: "Your email, a colon, then the token" },
 };
 const problems: Record<string, string> = {
-  invalid: "Something is missing or in the wrong form. Check the boxes and try again.",
-  "service-error": "It said no. Check the token and where the task should go.",
-  "too-many-requests": "That was quick. Wait a minute and try again.",
+  invalid: "Something is missing or looks wrong. Check the boxes and try again.",
+  "service-error": "That tool rejected it. Check your key and where the task should go.",
+  "too-many-requests": "Too many tries. Wait a minute and try again.",
 };
 // Each tool keeps its own token, so one tool's token can never reach another. It goes when the tab closes.
 const saved = (tool: Tool) => { try { return sessionStorage.getItem("briefready.task." + tool) ?? ""; } catch { return ""; } };

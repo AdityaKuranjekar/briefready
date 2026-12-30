@@ -138,7 +138,7 @@ export function TakeOut({ brief, settings, defaultOpen = false }: TakeOutProps) 
         setPushStatus({
           ok: false,
           message: body.error === "invalid-webhook"
-            ? "Check that the address is a valid Slack or Discord webhook."
+            ? "Check that this is a valid Slack or Discord address."
             : "Could not send right now.",
         });
       }
@@ -190,7 +190,7 @@ export function TakeOut({ brief, settings, defaultOpen = false }: TakeOutProps) 
 
             <section className="br-group">
               <h3>Copy or download</h3>
-              <div className="br-row" role="group" aria-label="Export format">
+              <div className="br-row" role="group" aria-label="Format">
                 {FORMATS.map((item) => (
                   <button
                     key={item.id}
@@ -209,10 +209,10 @@ export function TakeOut({ brief, settings, defaultOpen = false }: TakeOutProps) 
               <pre className="br-preview">{active.content}</pre>
               <div className="br-row">
                 <button type="button" className="button primary" onClick={() => void copySelected()}>
-                  Copy
+                  Copy text
                 </button>
                 <button type="button" className="button line" onClick={downloadSelected}>
-                  Download
+                  Download file
                 </button>
                 {notice && <span role="status" className="br-ok">{notice}</span>}
               </div>
@@ -264,7 +264,7 @@ export function TakeOut({ brief, settings, defaultOpen = false }: TakeOutProps) 
               <div className="br-input-row">
                 <input
                   type="url"
-                  aria-label="Slack webhook address"
+                  aria-label="Slack address"
                   value={slackUrl}
                   onChange={(event) => setSlackUrl(event.target.value)}
                   placeholder="https://hooks.slack.com/services/..."
@@ -275,13 +275,13 @@ export function TakeOut({ brief, settings, defaultOpen = false }: TakeOutProps) 
                   disabled={pushing !== null || !slackUrl.trim()}
                   onClick={() => void sendWebhook("slack")}
                 >
-                  {pushing === "slack" ? "Sending..." : "Slack"}
+                  {pushing === "slack" ? "Sending..." : "Send to Slack"}
                 </button>
               </div>
               <div className="br-input-row">
                 <input
                   type="url"
-                  aria-label="Discord webhook address"
+                  aria-label="Discord address"
                   value={discordUrl}
                   onChange={(event) => setDiscordUrl(event.target.value)}
                   placeholder="https://discord.com/api/webhooks/..."
@@ -292,7 +292,7 @@ export function TakeOut({ brief, settings, defaultOpen = false }: TakeOutProps) 
                   disabled={pushing !== null || !discordUrl.trim()}
                   onClick={() => void sendWebhook("discord")}
                 >
-                  {pushing === "discord" ? "Sending..." : "Discord"}
+                  {pushing === "discord" ? "Sending..." : "Send to Discord"}
                 </button>
               </div>
               {pushStatus && (

@@ -43,9 +43,9 @@ export function Consent({ projectId, screen = "home", onChange }: ConsentProps) 
 
   if (choice !== null && !editing) {
     return (
-      <div className="clarity-bar clarity-bar--compact" role="region" aria-label="Analytics settings">
+      <div className="clarity-bar clarity-bar--compact" role="region" aria-label="Home page usage settings">
         <span className="clarity-status">
-          Landing page analytics: {choice === "allow" ? "On" : "Off"}
+          Home page usage: {choice === "allow" ? "On" : "Off"}
         </span>
         <button type="button" className="clarity-link" onClick={() => setEditing(true)}>
           Change
@@ -55,9 +55,9 @@ export function Consent({ projectId, screen = "home", onChange }: ConsentProps) 
   }
 
   return (
-    <div className="clarity-bar" role="region" aria-label="Analytics consent">
+    <div className="clarity-bar" role="region" aria-label="Home page usage">
       <p className="clarity-text">
-        Allow landing page analytics? We never record messages you type or paste.
+        Allow us to see how this home page is used? We never record messages you type or paste.
       </p>
       <div className="clarity-actions">
         <button type="button" className="clarity-btn" onClick={() => pick("allow")}>

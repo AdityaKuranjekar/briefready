@@ -11,7 +11,7 @@ export function Ready({ brief }: ReadyProps) {
   return (
     <section className="desk-ready" aria-labelledby="desk-ready-title">
       <h2 id="desk-ready-title" className="desk-heading">
-        Can I quote this?
+        Can I price this?
       </h2>
       <p className="desk-ready-verdict" data-verdict={result.verdict}>
         {result.label}

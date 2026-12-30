@@ -103,7 +103,7 @@ describe("Ready component", () => {
     ];
     const brief = buildBrief(source, points);
     const html = renderToStaticMarkup(createElement(Ready, { brief }));
-    expect(html).toContain("Can I quote this?");
+    expect(html).toContain("Can I price this?");
     expect(html).toContain("Not yet");
     expect(html).toMatch(/\d+ of \d+ decisions settled/);
     expect(html).not.toContain("%");

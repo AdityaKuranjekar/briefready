@@ -159,7 +159,7 @@ export function SettingsDialog({ open, settings, tabKey, onSave, onClose, onDele
         <form onSubmit={handleSave} className="br-settings-form">
           <fieldset className="br-group">
             <legend>Own AI key</legend>
-            <p className="quiet">Kept in this tab only. Gone when you close the tab.</p>
+            <p className="quiet">Kept only in this tab. It clears when you close the tab.</p>
             <div className="br-row">
               {(["gemini", "adaption"] as OwnProvider[]).map((provider) => (
                 <button
@@ -177,7 +177,7 @@ export function SettingsDialog({ open, settings, tabKey, onSave, onClose, onDele
               ))}
             </div>
             <label className="br-field">
-              <span>API key</span>
+              <span>AI key</span>
               <div className="br-input-row">
                 <input
                   type={showKey ? "text" : "password"}
@@ -260,7 +260,7 @@ export function SettingsDialog({ open, settings, tabKey, onSave, onClose, onDele
 
           <fieldset className="br-group">
             <legend>Slack and Discord</legend>
-            <p className="quiet">Saved on this device only. Never logged by our server.</p>
+            <p className="quiet">Saved only on this device. Our server never logs it.</p>
             <label className="br-field">
               <span>Slack address</span>
               <input
@@ -308,7 +308,7 @@ export function SettingsDialog({ open, settings, tabKey, onSave, onClose, onDele
               <div className="br-row">
                 <span className="error">This removes all drafts, settings, and keys here.</span>
                 <button type="button" className="button line br-danger-btn" onClick={handleDeleteAll}>
-                  Confirm delete
+                  Yes, delete everything
                 </button>
                 <button type="button" className="button txt" onClick={() => setConfirmDelete(false)}>
                   Cancel

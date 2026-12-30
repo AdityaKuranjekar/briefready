@@ -47,7 +47,7 @@ export function assessReadiness(brief: Brief): Readiness {
       settled,
       total,
       summary,
-      reasons: [{ kind: "open", text: "This message does not ask for work to quote." }],
+      reasons: [{ kind: "open", text: "This message does not ask for work to price." }],
     };
   }
 
@@ -58,7 +58,7 @@ export function assessReadiness(brief: Brief): Readiness {
       settled,
       total,
       summary,
-      reasons: [{ kind: "open", text: "No work items are in this brief yet." }],
+      reasons: [{ kind: "open", text: "No points are in this brief yet." }],
     };
   }
 

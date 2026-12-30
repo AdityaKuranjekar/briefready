@@ -126,9 +126,9 @@ export function Dictate({ disabled, onText, initialAsk = false }: DictateProps) 
       setInterim(draft.trim());
     };
     recognition.onerror = (event) => {
-      if (event.error === "not-allowed") setError("Microphone access was blocked.");
+      if (event.error === "not-allowed") setError("Your browser blocked the microphone.");
       else if (event.error === "no-speech") setError("No voice heard. Try again.");
-      else if (event.error !== "aborted") setError("Voice input stopped. Try again.");
+      else if (event.error !== "aborted") setError("Listening stopped. Try again.");
       setListening(false);
       setInterim("");
     };
@@ -145,7 +145,7 @@ export function Dictate({ disabled, onText, initialAsk = false }: DictateProps) 
     } catch {
       active.current = null;
       setListening(false);
-      setError("Could not start voice input.");
+      setError("Could not start the microphone.");
     }
   }
 
@@ -188,7 +188,7 @@ export function Dictate({ disabled, onText, initialAsk = false }: DictateProps) 
         ))}
       </span>
       {askFirst && (
-        <div className="bi-notice" role="region" aria-label="Voice input notice">
+        <div className="bi-notice" role="region" aria-label="Microphone notice">
           <p>{DICTATE_NOTICE}</p>
           <div className="bi-actions">
             <Button variant="primary" onClick={() => start(lang)}>
