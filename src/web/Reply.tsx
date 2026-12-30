@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import type { Brief, Question } from "../engine/types";
 import { replyChecks, type ReplyCheck } from "../assist/index";
 import { briefText, checklistText, unsupportedFacts } from "../reply";
@@ -7,17 +7,21 @@ import { Button } from "./Buttons";
 import { Tabs } from "./Tabs";
 import { Know } from "./Question";
 import { MESSAGE_LIMIT, NO_GUESS, composedReply, replyChoices, toggleLine, withTicks, type Action, type ReplyLine, type State } from "./state";
-import { know as knowCopy, notices, reply as copy, result } from "./copy";
+import { changes as changesCopy, know as knowCopy, notices, reply as copy, result } from "./copy";
 
 export type Doc = "Brief" | "Checklist";
+export type View = Doc | "Changes";
 const docNames = { Brief: copy.brief, Checklist: copy.checklist } as const;
 
-export function Reply({ state, brief, composed, stale, active, onSelect, doc, onDoc, dispatch, focus, onFollowUp, hot, onHot, unmentioned, tones, onUndo }: {
+export function Reply({ state, brief, composed, stale, active, onSelect, view, onView, changes, dispatch, focus, onFollowUp, hot, onHot, unmentioned, tones, onUndo }: {
   state: State; brief: Brief; composed: ReturnType<typeof composedReply>; stale: boolean; active: string;
-  onSelect: (id: string) => void; doc: Doc | null; onDoc: (doc: Doc | null) => void; dispatch: (action: Action) => void;
+  onSelect: (id: string) => void; view: View | null; onView: (view: View | null) => void;
+  /** Given only after a follow-up, when there is an earlier draft to compare with. */
+  changes?: ReactNode; dispatch: (action: Action) => void;
   focus: (id: string) => void; onFollowUp: (text: string) => void;
   hot: number | null; onHot: (question: number | null) => void; unmentioned: boolean[]; tones: string[]; onUndo: () => void;
 }) {
+  const doc = view === "Changes" ? null : view;
   const [going, setGoing] = useState("");
   const [nudged, setNudged] = useState("");
   const { draft, answers, notice } = state;
@@ -100,8 +104,8 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
     }
     onFollowUp(text);
   }
-  function open(next: Doc | null) {
-    onDoc(next);
+  function open(next: View | null) {
+    onView(next);
     setCopy(null);
     setKnow("");
     setAdding(false);
@@ -209,13 +213,23 @@ export function Reply({ state, brief, composed, stale, active, onSelect, doc, on
     </div>;
   }
 
+  const noted = notice && <div className="noted"><p className="notice" role="status">{notice}</p>
+    {notice === notices.leftOut && <Button className="txt" onClick={onUndo}>{copy.putBack}</Button>}</div>;
+  const tabNames = ["Reply", "Brief", "Checklist", ...(changes ? ["Changes" as const] : [])] as const;
+  const tabs = <div className="docs">
+    <Tabs id="doc" label={copy.docsLabel} values={tabNames} value={view ?? "Reply"} onChange={(tab) => open(tab === "Reply" ? null : tab)}
+      name={(tab) => tab === "Reply" ? copy.replyTab : tab === "Changes" ? changesCopy.tab : docNames[tab]} />
+  </div>;
+  if (view === "Changes") {
+    return <section className="reply" aria-label={copy.label}>
+      {noted}{tabs}
+      <div id="doc-panel" role="tabpanel" aria-labelledby="doc-tab-Changes" className="sheet">{changes}</div>
+    </section>;
+  }
+
   return <section className="reply" aria-label={copy.label}>
-    {notice && <div className="noted"><p className="notice" role="status">{notice}</p>
-      {notice === notices.leftOut && <Button className="txt" onClick={onUndo}>{copy.putBack}</Button>}</div>}
-    <div className="docs">
-      <Tabs id="doc" label={copy.docsLabel} values={["Reply", "Brief", "Checklist"] as const} value={doc ?? "Reply"}
-        onChange={(tab) => open(tab === "Reply" ? null : tab)} name={(tab) => tab === "Reply" ? copy.replyTab : docNames[tab]} />
-    </div>
+    {noted}
+    {tabs}
     <div id="doc-panel" role="tabpanel" aria-labelledby={"doc-tab-" + (doc ?? "Reply")} className={doc ? "sheet" : "letter"}>
       {!doc && <span className="unsent">{copy.unsent}</span>}
       {textarea ? <textarea ref={field} dir="auto" aria-label={doc ? docNames[doc] : copy.editor} rows={12}

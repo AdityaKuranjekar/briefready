@@ -290,6 +290,21 @@ export const notices = {
   isOpen: " It’s open again.",
 };
 
+/** The fourth tab, after a follow-up. */
+export const changes = {
+  tab: "What changed",
+  heading: "What changed since their last message.",
+  kinds: { added: "Added", changed: "Changed", dropped: "Dropped", unchanged: "Unchanged" },
+  was: "Before: ",
+  now: "Now: ",
+  none: "Nothing changed. Their new words ask for the same work.",
+  check: "We compare their words with simple rules, so read their reply once too.",
+  note: "Change note to send before you price",
+  copy: "Copy change note",
+  copied: "Copied. Now send it.",
+  manual: "We couldn’t copy it for you. The text is selected, so copy it yourself.",
+};
+
 /** The questions for the freelancer, between reading and the reply. */
 export const ask = {
   step: (at: number, of: number) => "Question " + at + " of " + of,

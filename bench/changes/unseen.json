@@ -1,0 +1,10 @@
+[
+  {"id":"u01","before":"We need a website with home, about and contact pages. Budget: Rs 18,000.","later":"No need for the about page after all.","expect":[{"change":"dropped","type":"pages","has":"about"}]},
+  {"id":"u02","before":"Need a site for my studio, one home page and a gallery page, by 12 March.","later":"Can we push it to March 26? Also throw in a contact form.","expect":[{"change":"changed","type":"deadline","has":"26"},{"change":"added","type":"form","has":"form"}]},
+  {"id":"u03","before":"Budget 10k. I want a logo by 2 May.","later":"I can stretch to 12k if it is ready by 28 April.","expect":[{"change":"changed","type":"budget","has":"12k"},{"change":"changed","type":"deadline","has":"28 April"}]},
+  {"id":"u04","before":"Mujhe website chahiye, home page aur services page. Budget 20 hazaar.","later":"Services page hata do, uski jagah portfolio page rakho. Budget 18 hazaar hi hai.","expect":[{"change":"dropped","type":"pages","has":"services"},{"change":"added","type":"pages","has":"portfolio"},{"change":"changed","type":"budget","has":"18"}]},
+  {"id":"u05","before":"We want a home page and a blog page. Budget is Rs 15000.","later":"The blog can wait, skip it for now. No problem with the budget.","expect":[{"change":"dropped","type":"pages","has":"blog"}]},
+  {"id":"u06","before":"Please make 5 posts for Instagram, budget Rs 4000, by 9 June.","later":"Yes, 4000 is our budget and the ninth of June works.","expect":[]},
+  {"id":"u07","before":"I need a website with a menu page by next Friday.","later":"Actually next Monday is fine.","expect":[{"change":"changed","type":"deadline","has":"Monday"}]},
+  {"id":"u08","before":"Home page and contact page needed. Budget Rs 22000, deadline 1 July.","later":"Don't worry, the contact page stays as discussed. Nothing else changes.","expect":[]}
+]
