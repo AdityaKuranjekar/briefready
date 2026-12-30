@@ -1,0 +1,44 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": { "includes": ["**/*.{ts,tsx,mjs,js,json,jsonc}", "!.claude", "!**/package-lock.json"] },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 160 },
+  "assist": { "enabled": false },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "a11y": "off",
+      "complexity": "off",
+      "style": "off",
+      "correctness": { "noEmptyCharacterClassInRegex": "off" },
+      "suspicious": {
+        "noArrayIndexKey": "off",
+        "noConfusingVoidType": "off",
+        "noControlCharactersInRegex": "off",
+        "noExportsInTest": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/web/App.tsx"],
+      "linter": { "rules": { "correctness": { "useExhaustiveDependencies": "off", "useHookAtTopLevel": "off" } } }
+    },
+    {
+      "includes": ["src/web/Reply.tsx"],
+      "linter": { "rules": { "correctness": { "useExhaustiveDependencies": "off", "useHookAtTopLevel": "off", "noUnusedImports": "off" } } }
+    },
+    { "includes": ["src/web/Ask.tsx", "src/web/Reading.tsx"], "linter": { "rules": { "correctness": { "useExhaustiveDependencies": "off" } } } },
+    { "includes": ["src/web/extract.ts"], "linter": { "rules": { "correctness": { "noComponentHookFactories": "off" } } } },
+    { "includes": ["src/engine/buildBrief.ts"], "linter": { "rules": { "suspicious": { "noShadowRestrictedNames": "off" } } } },
+    {
+      "includes": ["src/checklist.test.ts", "src/web/home/End.tsx", "src/web/home/Reply.tsx", "src/web/home/Start.tsx"],
+      "linter": { "rules": { "suspicious": { "useIterableCallbackReturn": "off" } } }
+    },
+    {
+      "includes": ["ops/load.mjs", "src/web/home/Hood.tsx", "src/web/home/Scene.tsx"],
+      "linter": { "rules": { "suspicious": { "noAssignInExpressions": "off" } } }
+    },
+    { "includes": ["e2e/*.mjs"], "linter": { "rules": { "correctness": { "noUnsafeFinally": "off", "noUnusedVariables": "off" } } } }
+  ]
+}

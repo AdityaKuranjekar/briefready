@@ -13,9 +13,16 @@
     "e2e": "npm run build && node --test e2e/browser.test.mjs",
     "drills": "node ops/drills.mjs",
     "load": "node ops/load.mjs",
-    "scan": "node ops/secret-scan.mjs"
+    "scan": "node ops/secret-scan.mjs",
+    "lint": "biome lint --error-on-warnings",
+    "format:check": "biome format biome.json infra ops/budget.mjs ops/licences.mjs ops/weight.mjs ops/smoke.mjs ops/platform.test.mjs",
+    "test:ops": "node --test ops/platform.test.mjs infra/aws/server.test.mjs",
+    "budget": "node ops/budget.mjs",
+    "licences": "node ops/licences.mjs",
+    "smoke": "node ops/smoke.mjs"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
