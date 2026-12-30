@@ -307,7 +307,7 @@ export function App() {
   ];
   return <>
     {(!pending || pending.landing) && screen}
-    {!pending && brief && !home && !asking && (!brief.reading || brief.reading.kind === "request") && <Safe key={brief.source} what="The next steps"><Suspense fallback={null}>
+    {!pending && brief && !home && !asking && (!brief.reading || brief.reading.kind === "request") && <Safe key={"next " + brief.source} what="The next steps"><Suspense fallback={null}>
       <div className="next"><div className="next-side"><Desk brief={brief} commands={commands} />
         {mine.settings.workKind !== "general" && <div><h2>Also check for this kind of work</h2><ul>{kindHints(mine.settings.workKind).map((hint) => <li key={hint}>{hint}</li>)}</ul></div>}
         <Readers key={brief.source} brief={brief} /><Connect brief={brief} /><div className="take-out"><TakeOut brief={brief} settings={mine.settings} /><Button className="txt" onClick={() => setSettingUp(true)}>Settings</Button></div></div>
