@@ -7,7 +7,26 @@ const ENTITIES: Record<string, string> = {
   nbsp: " ",
 };
 
+// Until a part's charset is known, the mail is held as a "byte string": one character per byte.
+function toByteString(bytes: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return out;
+}
+
+function fromByteString(text: string): Uint8Array {
+  return Uint8Array.from(text, (char) => char.charCodeAt(0));
+}
+
 function decodeBytes(bytes: Uint8Array, charset: string): string {
+  // Mail apps often send UTF-8 or Windows-1252 while naming neither, or naming us-ascii.
+  if (/^(?:utf-?8|us-ascii)?$/i.test(charset)) {
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      return new TextDecoder("windows-1252").decode(bytes);
+    }
+  }
   try {
     return new TextDecoder(charset).decode(bytes);
   } catch {
@@ -16,11 +35,9 @@ function decodeBytes(bytes: Uint8Array, charset: string): string {
 }
 
 function decodeBase64(text: string, charset: string): string {
-  const clean = text.replace(/\s+/g, "");
-  const binary = atob(clean);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return decodeBytes(bytes, charset);
+  const clean = text.replace(/[^a-z0-9+/]+/gi, "");
+  // A single character left over holds no whole byte, and atob refuses it.
+  return decodeBytes(fromByteString(atob(clean.length % 4 === 1 ? clean.slice(0, -1) : clean)), charset);
 }
 
 function decodeQuotedPrintable(text: string, charset: string): string {
@@ -56,7 +73,7 @@ function parseHeaders(block: string): Record<string, string> {
     if (colon <= 0) continue;
     const key = line.slice(0, colon).trim().toLowerCase();
     const val = line.slice(colon + 1).trim();
-    headers[key] = val;
+    headers[key] = decodeBytes(fromByteString(val), "");
   }
   return headers;
 }
@@ -74,16 +91,22 @@ function decodeBody(raw: string, encoding: string, charset: string): string {
   } catch {
     // Fall back to raw text if transfer decoding fails.
   }
-  return raw;
+  return decodeBytes(fromByteString(raw), charset);
 }
 
 function htmlToText(html: string): string {
   const stripped = html
     .replace(/<(style|script|head)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<\/t[dh]\s*>\s*<t[dh]\b[^<>]*>/gi, "\u0001")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(?:p|div|li|tr|h[1-6]|blockquote)>/gi, "\n")
     .replace(/<[^>]+>/g, "");
-  return stripped.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (whole, name: string) => {
+  const celled = stripped
+    .split("\u0001")
+    .map((cell) => cell.trim())
+    .filter(Boolean)
+    .join(" | ");
+  return celled.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (whole, name: string) => {
     if (name[0] !== "#") return ENTITIES[name.toLowerCase()] ?? whole;
     const code = name[1] === "x" || name[1] === "X" ? parseInt(name.slice(2), 16) : Number(name.slice(1));
     return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
@@ -92,7 +115,7 @@ function htmlToText(html: string): string {
 
 function extractEntityText(raw: string): { plain: string | null; html: string | null; subject: string } {
   const split = raw.indexOf("\n\n");
-  if (split < 0) return { plain: raw.trim(), html: null, subject: "" };
+  if (split < 0) return { plain: decodeBytes(fromByteString(raw), "").trim(), html: null, subject: "" };
 
   const headers = parseHeaders(raw.slice(0, split));
   const body = raw.slice(split + 2);
@@ -170,10 +193,11 @@ function stripHistoryAndSignature(body: string): string {
 }
 
 /** Extracts readable text from a .eml file with quoted history and signatures removed. */
-export function parseEml(raw: string): string {
-  const normalized = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+export function parseEml(raw: string | Uint8Array): string {
+  const bytes = typeof raw === "string" ? new TextEncoder().encode(raw) : raw;
+  const normalized = toByteString(bytes).replace(/^\xEF\xBB\xBF/, "").replace(/\r\n?/g, "\n");
   const { plain, html, subject } = extractEntityText(normalized);
-  const body = stripHistoryAndSignature(plain ?? html ?? "");
+  const body = stripHistoryAndSignature(plain ?? "") || stripHistoryAndSignature(html ?? "");
   if (!body) return "";
   const cleanSubject = subject.replace(/^(?:(?:re|fwd|fw)\s*:\s*)+/i, "").trim();
   if (!cleanSubject) return body;

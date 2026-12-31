@@ -11,6 +11,7 @@ const CHAT_UNPACKED_LIMIT = 5 * 1024 * 1024;
 /** An error whose message is written for the person who chose the file. */
 class FileProblem extends Error {}
 
+const NOT_TEXT = "This is not plain text. Save it as a UTF-8 .txt file, or paste the message.";
 const EMPTY = "This file is empty. Choose another file, or paste the message.";
 const NO_TEXT = "This file has no text in it. Choose another file, or paste the message.";
 const TOO_LONG = `This file has more than ${MESSAGE_LIMIT.toLocaleString("en-US")} characters. Copy the part you need and paste it.`;
@@ -35,7 +36,10 @@ export async function readMessageFile(file: File): Promise<ReadFileResult> {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (kind === "zip") return await readChatZip(bytes);
     if (kind === "eml") {
-      const text = tidy(parseEml(readPlain(bytes)));
+      // A mail names a charset per part, so only UTF-16 and binary files are settled here.
+      const utf16 = (bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff);
+      if (!utf16 && bytes.includes(0)) throw new FileProblem(NOT_TEXT);
+      const text = tidy(parseEml(utf16 ? readPlain(bytes) : bytes));
       if (!text) throw new FileProblem(NO_TEXT);
       if (text.length > MESSAGE_LIMIT) throw new FileProblem(TOO_LONG);
       return { text };
@@ -103,7 +107,7 @@ function readPlain(bytes: Uint8Array): string {
   } catch {
     // Not valid text: reported below.
   }
-  throw new FileProblem("This is not plain text. Save it as a UTF-8 .txt file, or paste the message.");
+  throw new FileProblem(NOT_TEXT);
 }
 
 async function readDocx(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
@@ -135,17 +139,24 @@ function decodeEntities(text: string): string {
 
 function documentText(xml: string): string {
   // One pass with no look-ahead, so a hostile file cannot make this slow.
-  const tokens = /<w:t(?:\s[^<>]*)?(?<!\/)>([^<]*)<\/w:t>|<(\/?)(w:tabs|w:moveFrom|mc:Fallback)(?:\s[^<>]*)?(?<!\/)>|<w:(tab|br|cr|noBreakHyphen)(?:\s[^<>]*)?\/>|<\/w:p>|<w:p(?:\s[^<>]*)?\/>/g;
-  let text = "";
+  const tokens = /<w:t(?:\s[^<>]*)?(?<!\/)>([^<]*)<\/w:t>|<(\/?)(w:tabs|w:moveFrom|mc:Fallback)(?:\s[^<>]*)?(?<!\/)>|<w:(tab|br|cr|noBreakHyphen)(?:\s[^<>]*)?\/>|<\/(w:p|w:tc|w:tr)>|<w:p(?:\s[^<>]*)?\/>/g;
+  const parts: string[] = [];
   // Inside tab stop settings, moved-away text or the old-Word copy of a text box, nothing counts.
   let skipped = 0;
-  for (const [, run, closing, hidden, mark] of xml.matchAll(tokens)) {
+  for (const [, run, closing, hidden, mark, end] of xml.matchAll(tokens)) {
     if (hidden) skipped += closing ? -1 : 1;
     else if (skipped > 0) continue;
-    else if (run !== undefined) text += decodeEntities(run);
-    else text += mark === "tab" ? "\t" : mark === "noBreakHyphen" ? "-" : "\n";
+    else if (run !== undefined) parts.push(decodeEntities(run));
+    else if (end === "w:tc") {
+      // A cell's last line break becomes the divider, so a table row reads as one line.
+      if (parts.at(-1) === "\n") parts.pop();
+      parts.push(" | ");
+    } else if (end === "w:tr") {
+      while (parts.at(-1) === " | ") parts.pop();
+      parts.push("\n");
+    } else parts.push(mark === "tab" ? "\t" : mark === "noBreakHyphen" ? "-" : "\n");
   }
-  return text;
+  return parts.join("");
 }
 
 /** pdf.js is large, so it is only downloaded when someone picks a PDF. The worker comes from our own site. */
@@ -177,7 +188,7 @@ async function readPdf(bytes: Uint8Array): Promise<string> {
       if (tidy(text).length > MESSAGE_LIMIT) return text;
       text += "\n\n";
     }
-    if (!text.trim()) throw new FileProblem("This PDF has no text to read. It may be a scan or a photo. Type or paste the message.");
+    if (!text.trim()) throw new FileProblem("This PDF has no text to read. It may be a scan or a photo. Add a screenshot or picture of the page instead, or type the message.");
     return text;
   } catch (problem) {
     if (problem instanceof FileProblem) throw problem;

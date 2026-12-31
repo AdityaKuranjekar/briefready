@@ -98,3 +98,30 @@ describe("parseEml", () => {
     expect(text).not.toContain("Signature");
   });
 });
+
+describe("parseEml with awkward bodies", () => {
+  const mail = (type: string, encoding: string, body: string) => `Content-Type: ${type}\nContent-Transfer-Encoding: ${encoding}\n\n${body}`;
+
+  it("uses the html body when the plain part is only a signature or quote", () => {
+    for (const plain of ["-- \nAsha", "> old line", "Sent from my iPhone"]) {
+      const raw = `Content-Type: multipart/alternative; boundary=b\n\n--b\nContent-Type: text/plain\n\n${plain}\n--b\nContent-Type: text/html\n\n<p>Need a menu page.</p>\n--b--`;
+      expect(parseEml(raw)).toBe("Need a menu page.");
+    }
+  });
+
+  it("keeps unencoded non-ASCII in quoted-printable", () => {
+    expect(parseEml(mail("text/plain; charset=utf-8", "quoted-printable", "Budget ₹15,000 =E2=82=B9"))).toBe("Budget ₹15,000 ₹");
+  });
+
+  it("decodes base64 with missing padding or stray characters", () => {
+    const encoded = Buffer.from("We need a site!!", "utf8").toString("base64").replace(/=+$/, "");
+    for (const body of [encoded, `${encoded.slice(0, 4)}!${encoded.slice(4)}`, `${encoded}==\n*`]) {
+      expect(parseEml(mail("text/plain", "base64", body))).toBe("We need a site!!");
+    }
+  });
+
+  it("keeps html table cells apart and rows on their own lines", () => {
+    const html = "<table>\n<tr>\n  <td><p>Logo</p></td>\n  <td>₹15,000</td>\n</tr><tr><th>Site</th><td> </td><td>₹30,000</td></tr></table>";
+    expect(parseEml(mail("text/html", "8bit", html)).replace(/\n+/g, "\n").replace(/ *\n */g, "\n")).toBe("Logo | ₹15,000\nSite | ₹30,000");
+  });
+});

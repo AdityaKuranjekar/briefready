@@ -85,16 +85,18 @@ export function parseWhatsApp(raw: string): ChatExport | null {
   let current: RawLine | null = null;
   let stamped = 0;
   let droppedMedia = 0;
+  // A message with no words of its own is kept only if caption lines follow it.
+  const keep = () => {
+    if (current?.text) collected.push(current);
+    current = null;
+  };
 
   for (const rawRow of rows) {
     const line = cleanLine(rawRow);
     const match = IPHONE_LINE.exec(line) ?? ANDROID_LINE.exec(line);
     if (match) {
       stamped++;
-      if (current) {
-        collected.push(current);
-        current = null;
-      }
+      keep();
       const date: [number, number, number] = [Number(match[1]), Number(match[2]), Number(match[3])];
       const rest = match[4]!.trim();
       const split = SPEAKER_SPLIT.exec(rest);
@@ -107,6 +109,7 @@ export function parseWhatsApp(raw: string): ChatExport | null {
       if (!body) continue;
       if (MEDIA_PLACEHOLDER.test(body)) {
         droppedMedia++;
+        current = { date, speaker, text: "" };
         continue;
       }
       if (SYSTEM_PLACEHOLDER.test(body)) continue;
@@ -119,10 +122,10 @@ export function parseWhatsApp(raw: string): ChatExport | null {
         continue;
       }
       if (SYSTEM_PLACEHOLDER.test(trimmed)) continue;
-      current.text += "\n" + trimmed;
+      current.text += (current.text ? "\n" : "") + trimmed;
     }
   }
-  if (current) collected.push(current);
+  keep();
 
   if (stamped === 0) return null;
   const order = resolveDateOrder(collected.map((item) => item.date));

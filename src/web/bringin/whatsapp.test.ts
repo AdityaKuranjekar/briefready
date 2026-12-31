@@ -120,3 +120,16 @@ describe("ChatPicker", () => {
     expect(html).toMatch(/newest/i);
   });
 });
+
+describe("captions under media lines", () => {
+  it("keeps a caption written on the lines after a media line", () => {
+    const chat = parseWhatsApp(
+      ["12/01/2026, 09:15 am - Asha: <Media omitted>", "Use this colour for the logo.", "12/01/2026, 09:16 am - Ravi: image omitted", "12/01/2026, 09:17 am - Ravi: ok"].join("\n"),
+    )!;
+    expect(chat.droppedMedia).toBe(2);
+    expect(chat.lines.map((line) => [line.speaker, line.text])).toEqual([
+      ["Asha", "Use this colour for the logo."],
+      ["Ravi", "ok"],
+    ]);
+  });
+});

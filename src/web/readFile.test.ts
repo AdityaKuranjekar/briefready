@@ -187,7 +187,7 @@ describe("PDF files", () => {
   });
 
   it("says a scanned PDF has no text to read", async () => {
-    expect(await errorFor(file("scan.pdf", pdf(["", ""])))).toMatch(/scan.*paste/i);
+    expect(await errorFor(file("scan.pdf", pdf(["", ""])))).toMatch(/scan.*(screenshot|picture)/i);
   });
 
   it("says a password-protected PDF needs the password removed", async () => {
@@ -257,5 +257,37 @@ describe("WhatsApp exports and email files", () => {
     expect(result.text).toContain("We need a landing page with a contact form.");
     expect(result.text).not.toContain("Meera Rao");
     expect(result.text).not.toContain("Old quoted line");
+  });
+});
+
+describe("layout and encoding in real files", () => {
+  const latin = (text: string) => new Uint8Array(Array.from(text, (char) => char.charCodeAt(0)));
+
+  it.each(["windows-1252", "iso-8859-1"])("reads an 8-bit %s .eml", async (charset) => {
+    const eml = `Subject: Caf\xe9\nContent-Type: text/plain; charset=${charset}\nContent-Transfer-Encoding: 8bit\n\nR\xe9sum\xe9 page needed.`;
+    await expect(readMessageFile(file("a.eml", latin(eml)))).resolves.toEqual({ text: "Subject: Café\n\nRésumé page needed." });
+  });
+
+  it("reads an 8-bit UTF-8 .eml, even when labelled us-ascii", async () => {
+    for (const charset of ["utf-8", "us-ascii"]) {
+      const eml = `Subject: ₹\nContent-Type: text/plain; charset=${charset}\n\nBudget ₹15,000`;
+      await expect(readMessageFile(file("a.eml", eml))).resolves.toEqual({ text: "Subject: ₹\n\nBudget ₹15,000" });
+    }
+  });
+
+  it("still refuses a binary .eml", async () => {
+    expect(await errorFor(file("a.eml", new Uint8Array([1, 0, 2, 3])))).toMatch(/plain text/i);
+  });
+
+  it("keeps the cells of a Word table row on one line", async () => {
+    const cell = (text: string) => `<w:tc>${text ? paragraph(text) : "<w:p/>"}</w:tc>`;
+    const body = `<w:tbl><w:tr>${cell("Logo")}${cell("₹15,000")}</w:tr><w:tr>${cell("Site")}${cell("")}</w:tr></w:tbl>${paragraph("End")}`;
+    await expect(readMessageFile(docx(body))).resolves.toEqual({ text: "Logo | ₹15,000\nSite\nEnd" });
+  });
+
+  it("puts a space in a PDF line only where there is a real gap", async () => {
+    const input = pdf(["Logo) Tj 200 0 Td (15000", "Hel) Tj 18 0 Td (lo"]);
+    const result = await readMessageFile(file("a.pdf", input));
+    expect(result).toEqual({ text: expect.stringMatching(/^Logo 15000\s+Hello$/) });
   });
 });
