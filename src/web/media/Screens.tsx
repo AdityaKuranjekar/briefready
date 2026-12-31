@@ -22,6 +22,7 @@ export interface ScreensProps {
   /** Pictures pasted, dropped or chosen elsewhere. Each new list is added once. */
   incoming?: File[];
   onTaken?: () => void;
+  onClose?: () => void;
 }
 
 const STEP = 0.05;
@@ -91,7 +92,7 @@ function drawPreview(
   }
 }
 
-export function Screens({ onText, disabled = false, endpoint = "/api/screens", incoming, onTaken }: ScreensProps) {
+export function Screens({ onText, disabled = false, endpoint = "/api/screens", incoming, onTaken, onClose }: ScreensProps) {
   const panelRef = useRef<HTMLElement>(null);
   const takenRef = useRef<File[] | null>(null);
   const [items, setItems] = useState<ScreenItem[]>([]);
@@ -161,7 +162,6 @@ export function Screens({ onText, disabled = false, endpoint = "/api/screens", i
     takenRef.current = incoming;
     addFiles(incoming);
     panelRef.current?.focus({ preventScroll: true });
-    panelRef.current?.scrollIntoView({ block: "nearest" });
     onTaken?.();
   }, [incoming]);
 
@@ -307,9 +307,9 @@ export function Screens({ onText, disabled = false, endpoint = "/api/screens", i
     <section className="media-box" aria-label="Screenshots" ref={panelRef} tabIndex={-1}>
       <div className="media-head">
         <div>
-          <h3>Read screenshots</h3>
+          <h3>Read text from pictures</h3>
           <p className="quiet">
-            Add 1 to 4 PNG, JPEG, or WebP screenshots, up to 4 MB each.
+            Up to 4 PNG, JPEG or WebP pictures, 4 MB each.
           </p>
         </div>
         <Button
@@ -317,8 +317,9 @@ export function Screens({ onText, disabled = false, endpoint = "/api/screens", i
           disabled={disabled || busy || items.length >= MAX_SCREENS}
           onClick={() => pickerRef.current?.click()}
         >
-          Add screenshots
+          {items.length ? "Add another" : "Choose pictures"}
         </Button>
+        {onClose && <Button className="txt" onClick={onClose}>Close</Button>}
         <input
           ref={pickerRef}
           type="file"
@@ -345,12 +346,12 @@ export function Screens({ onText, disabled = false, endpoint = "/api/screens", i
                 {index + 1}. {item.file.name} ({item.boxes.length} hidden)
               </button>
               <div className="media-row-actions">
-                <Button className="txt" disabled={busy || index === 0} onClick={() => reorder(index, -1)}>
+                {items.length > 1 && <Button className="txt" disabled={busy || index === 0} onClick={() => reorder(index, -1)}>
                   Move up
-                </Button>
-                <Button className="txt" disabled={busy || index === items.length - 1} onClick={() => reorder(index, 1)}>
+                </Button>}
+                {items.length > 1 && <Button className="txt" disabled={busy || index === items.length - 1} onClick={() => reorder(index, 1)}>
                   Move down
-                </Button>
+                </Button>}
                 <Button className="txt" disabled={busy} onClick={() => removeScreen(item.id)}>
                   Remove
                 </Button>

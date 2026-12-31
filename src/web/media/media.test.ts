@@ -101,7 +101,7 @@ describe("hide boxes and pixel burning", () => {
 describe("Screens component", () => {
   it("renders add control and an explicit Send these to AI to read button", () => {
     const html = renderToStaticMarkup(h(Screens, { onText: () => {} }));
-    expect(html).toContain("Add screenshots");
+    expect(html).toContain("Choose pictures");
     expect(html).toContain("Send these to AI to read");
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Send these to AI to read/);
   });

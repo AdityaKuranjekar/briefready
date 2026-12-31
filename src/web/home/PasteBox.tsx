@@ -84,7 +84,7 @@ export function PasteBox({ message, error, file, fileBusy, fileError, notice, un
           <Button className="txt" aria-label={copy.removeFile} disabled={fileBusy} onClick={onRemoveFile}>{copy.remove}</Button>
         </span> : <Button className={"txt" + (fileBusy ? " h-busy" : "")} disabled={fileBusy} onClick={() => picker.current?.click()}>
           {fileBusy ? copy.opening : copy.addFile}</Button>}
-        <Button className="txt" disabled={fileBusy} aria-expanded={shots} onClick={() => setShots(!shots)}>{copy.addScreens}</Button>
+        <Button className="txt" disabled={fileBusy} aria-haspopup="dialog" onClick={() => setShots(true)}>{copy.addScreens}</Button>
         <Dictate disabled={fileBusy} onText={(spoken) => onChange(appendDictated(message, spoken))} />
         <span className="h-send"><span className="h-hint">{copy.orEnter}</span><ReadButton disabled={fileBusy} busy={sent === message && !error} /></span>
       </div>
@@ -101,7 +101,12 @@ export function PasteBox({ message, error, file, fileBusy, fileError, notice, un
       }} />
     </form>
     {chat && <ChatPicker chat={chat} onUse={(text) => { onChange(text); onChatDone(); }} onCancel={onChatDone} />}
-    {shots && <Suspense fallback={null}><Screens disabled={fileBusy} incoming={incoming} onTaken={() => setIncoming(undefined)} onText={(text) => { onChange(message ? message + "\n\n" + text : text); setShots(false); }} /></Suspense>}
+    {/* A pop-up, because the page behind moves on to its next scene when it is scrolled. */}
+    {shots && <dialog className="media-pop" aria-label="Read text from pictures" ref={(pop) => { if (pop && !pop.open) pop.showModal(); }}
+      onClose={() => setShots(false)}
+      onPaste={(event) => { const pictures = pastedImages(event.clipboardData); if (pictures.length) show(pictures); }}>
+      <Suspense fallback={null}><Screens onClose={() => setShots(false)} disabled={fileBusy} incoming={incoming} onTaken={() => setIncoming(undefined)} onText={(text) => { onChange(message ? message + "\n\n" + text : text); setShots(false); }} /></Suspense>
+    </dialog>}
     {error && <p id="message-error" className="error" role="alert">{error.text}</p>}
     {error?.retry && <Button className="txt" onClick={() => onRead()}>{copy.tryAgain}</Button>}
     {fileError && <div className="file-error"><p className="error" role="alert">{fileError}</p>

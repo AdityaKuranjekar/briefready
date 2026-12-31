@@ -765,6 +765,30 @@ test("BriefReady in Chrome", { timeout: 150_000 }, async (suite) => {
     assert.equal(await page.value(message), before);
   });
 
+  await scenario("a pasted picture opens in its panel, keeps its shape and leaves the send button in reach", async (page) => {
+    await page.viewport(390, 844);
+    await page.evaluate(async () => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 1080, height: 1400 });
+      canvas.getContext("2d").fillRect(0, 0, 1080, 1400);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      const data = new DataTransfer();
+      data.items.add(new File([blob], "image.png", { type: "image/png" }));
+      document.querySelector("#message").dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await until(() => page.evaluate(() => document.querySelector(".media-canvas")?.width === 1080), "the picture to load");
+    const seen = await page.evaluate(() => {
+      const send = [...document.querySelectorAll(".media-foot button")].at(-1);
+      const pop = send.closest("dialog");
+      pop.scrollTop = pop.scrollHeight;
+      const at = send.getBoundingClientRect();
+      const picture = document.querySelector(".media-canvas").getBoundingClientRect();
+      const top = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+      return { reach: send.contains(top), shape: picture.height / picture.width };
+    });
+    assert.ok(seen.reach, "something covers the send button");
+    assert.ok(Math.abs(seen.shape - 1400 / 1080) < 0.02, `the picture is stretched to ${seen.shape}`);
+  });
+
   for (const [index, source] of samples.entries()) {
     await scenario("message " + (index + 1) + " fits at 390px with Copy reply always in reach", async (page) => {
       await page.viewport(390, 844);
