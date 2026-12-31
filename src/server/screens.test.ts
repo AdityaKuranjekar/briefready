@@ -199,6 +199,25 @@ describe("handleScreens", () => {
     expect(calls.some((c) => c.url.includes("adaptionlabs") && c.body.includes("qwen4-35b-a3b"))).toBe(true);
   });
 
+  it("says a blank picture has no text, and does not ask the second AI", async () => {
+    for (const content of [{}, { parts: [{ text: "" }] }]) {
+      const fetch = vi.fn(async () => Response.json({ candidates: [{ finishReason: "STOP", content }] }));
+      const app = setup({ fetch });
+      const response = await handleScreens(makeFormRequest([new File([PNG_BYTES], "a.png", { type: "image/png" })]), app.env, app.deps);
+      expect(response.status).toBe(422);
+      expect(await response.json()).toEqual({ error: "no-text" });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("tries Gemini again when it is busy for a moment", async () => {
+    let calls = 0;
+    const app = setup({ fetch: vi.fn(async () => ++calls === 1 ? new Response(null, { status: 503 }) : geminiOk("Need a logo")) });
+    const response = await handleScreens(makeFormRequest([new File([PNG_BYTES], "a.png", { type: "image/png" })]), app.env, app.deps);
+    expect(await response.json()).toMatchObject({ text: "Need a logo", provider: "gemini" });
+    expect(calls).toBe(2);
+  });
+
   it("enforces Counter rate limits and spend ceiling", async () => {
     const { env, deps } = setup();
     const png = new File([PNG_BYTES], "a.png", { type: "image/png" });

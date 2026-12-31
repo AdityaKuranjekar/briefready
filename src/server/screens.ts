@@ -142,11 +142,12 @@ function providersOf(env: ScreensEnv): VisionProvider[] {
 }
 
 function pickGeminiText(envelope: unknown): string | null {
-  const parts = (envelope as { candidates?: { content?: { parts?: { text?: unknown }[] } }[] } | null)
-    ?.candidates?.[0]?.content?.parts;
-  if (!Array.isArray(parts)) return null;
+  const candidate = (envelope as { candidates?: { finishReason?: unknown; content?: { parts?: { text?: unknown }[] } }[] } | null)?.candidates?.[0];
+  const parts = candidate?.content?.parts, finish = candidate?.finishReason;
+  // A picture with no words ends normally and has no text. That is an answer, not a fault.
+  if (!Array.isArray(parts)) return finish === "STOP" ? "" : null;
   const text = parts.filter((part) => typeof part?.text === "string").map((part) => part.text as string).join("");
-  return text.length ? text : null;
+  return text.length || finish === "STOP" ? text : null;
 }
 
 function pickAdaptionText(envelope: unknown): string | null {
@@ -178,7 +179,7 @@ function askVision(
       headers: { "Content-Type": "application/json", "x-goog-api-key": provider.apiKey },
       body,
       signal: budget.signal,
-    }), pickGeminiText, budget, { left: 0 });
+    }), pickGeminiText, budget, { left: 2 });
   }
 
   const body = JSON.stringify({
@@ -198,7 +199,7 @@ function askVision(
   });
   return requestText(() => fetchFn(ADAPTION_ENDPOINT, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${provider.apiKey}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${provider.apiKey}`, "User-Agent": "BriefReady/1.0" },
     body,
     signal: budget.signal,
   }), pickAdaptionText, budget, { left: 0 });
@@ -301,8 +302,8 @@ export async function handleScreens(request: Request, env: ScreensEnv, deps: Scr
       counter: deps.counter,
       model: provider.model,
       price: provider.price,
-      // Well above what a picture costs on these models, plus the instructions.
-      inputTokens: images.length * 3_000 + 1_000,
+      // One picture per request. Well above what it costs on these models, plus the instructions.
+      inputTokens: 4_000,
       day,
       ceiling,
       fetch: (input, init) => (deps.fetch ? deps.fetch(input, init) : globalThis.fetch(input, init)),
@@ -316,13 +317,12 @@ export async function handleScreens(request: Request, env: ScreensEnv, deps: Scr
     });
 
     const pages = await withinExtractionBudget(started + TIMEOUT_MS, now, request.signal, async (budget) => {
-      const texts: string[] = [];
-      for (const image of images) {
-        let pageText: string | undefined;
+      // All at once, so the fourth picture has as much time as the first.
+      return Promise.all(images.map(async (image) => {
         for (const [index, provider] of providers.entries()) {
           const last = index === providers.length - 1;
           try {
-            pageText = last
+            const pageText = last
               ? await askVision(provider, metered(provider), image, budget)
               : await withinExtractionBudget(
                 budget.deadline - SECOND_TRY_MS, now, budget.signal,
@@ -330,15 +330,14 @@ export async function handleScreens(request: Request, env: ScreensEnv, deps: Scr
               );
             usedProvider = provider.name;
             usedModel = provider.model;
-            break;
+            return pageText;
           } catch (cause) {
             checkBudget(budget);
             if (last || cause instanceof SpendError) throw cause;
           }
         }
-        texts.push(pageText ?? "");
-      }
-      return texts;
+        return "";
+      }));
     });
 
     const text = joinScreens(pages);
