@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DICTATE_LANGS, DICTATE_NOTICE, Dictate, appendDictated, speechSupported } from "./Dictate";
+import { DICTATE_LANGS, DICTATE_NOTICE, Dictate, appendDictated, dictateError, speechSupported, wire } from "./Dictate";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -40,5 +40,47 @@ describe("Dictate", () => {
     expect(appendDictated("Hi there.", "We need a logo")).toBe("Hi there. We need a logo");
     expect(appendDictated("Hi there.\n", "  We need a logo  ")).toBe("Hi there.\nWe need a logo");
     expect(appendDictated("Hi there.", "   ")).toBe("Hi there.");
+  });
+});
+
+describe("listening handlers", () => {
+  const setup = () => {
+    const recognition = { onresult: null, onerror: null, onend: null } as unknown as Parameters<typeof wire>[0];
+    const active: { current: unknown } = { current: recognition };
+    const ui = { text: vi.fn(), interim: vi.fn(), error: vi.fn(), ended: vi.fn() };
+    wire(recognition, active as Parameters<typeof wire>[1], ui);
+    return { recognition, active, ui };
+  };
+
+  it("ignores a replaced listener ending or failing", () => {
+    const { recognition, active, ui } = setup();
+    active.current = {};
+    recognition.onerror?.({ error: "network" });
+    recognition.onend?.();
+    expect(ui.ended).not.toHaveBeenCalled();
+    expect(ui.error).not.toHaveBeenCalled();
+  });
+
+  it("still adds final words that arrive after stop", () => {
+    const { recognition, active, ui } = setup();
+    active.current = null;
+    recognition.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: "a logo" } }] });
+    expect(ui.text).toHaveBeenCalledWith("a logo");
+    expect(ui.interim).not.toHaveBeenCalled();
+  });
+
+  it("ends the current listener", () => {
+    const { recognition, active, ui } = setup();
+    recognition.onend?.();
+    expect(ui.ended).toHaveBeenCalled();
+    expect(active.current).toBeNull();
+  });
+
+  it("names each problem plainly", () => {
+    expect(dictateError("audio-capture")).toMatch(/no microphone/i);
+    expect(dictateError("network")).toMatch(/connection/i);
+    expect(dictateError("service-not-allowed")).toMatch(/not allow/i);
+    expect(dictateError("language-not-supported")).toMatch(/language/i);
+    expect(dictateError("aborted")).toBe("");
   });
 });

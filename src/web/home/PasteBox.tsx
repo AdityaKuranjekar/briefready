@@ -1,4 +1,4 @@
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { later } from "../later";
 import type { FormEvent, KeyboardEvent } from "react";
 import { Button } from "../Buttons";
@@ -6,6 +6,7 @@ import { close, hero as copy, result } from "../copy";
 import { ChatPicker, Dictate, appendDictated, type ChatExport } from "../bringin";
 import { MESSAGE_LIMIT } from "../state";
 import { still } from "./motion";
+import { pastedImages, splitFiles } from "../media/boxes";
 
 const Screens = later(() => import("../media/Screens").then((part) => part.Screens));
 
@@ -15,6 +16,8 @@ export interface PasteProps {
   onRead: (event?: FormEvent<HTMLFormElement>) => void;
   onChange: (value: string) => void; onExample: (value: string) => void;
   onFile: (file: File) => void; onRemoveFile: () => void;
+  /** Pictures dropped on the page, waiting for the screenshot panel. */
+  images?: File[]; onImagesTaken?: () => void;
   chat?: ChatExport | null; onChatDone: () => void; onSettings: () => void; onGuide: () => void;
 }
 
@@ -45,13 +48,21 @@ function talk(message: string, fileBusy: boolean) {
   return message.length < 60 ? copy.talk.short : copy.talk.present;
 }
 
-export function PasteBox({ message, error, file, fileBusy, fileError, notice, undo, dropping, onRead, onChange, onFile, onRemoveFile, chat, onChatDone }: PasteProps & { dropping: boolean }) {
+export function PasteBox({ message, error, file, fileBusy, fileError, notice, undo, dropping, onRead, onChange, onFile, onRemoveFile, chat, onChatDone, images, onImagesTaken }: PasteProps & { dropping: boolean }) {
   const picker = useRef<HTMLInputElement>(null);
   const tooLong = message.length > MESSAGE_LIMIT;
   const says = dropping ? copy.talk.drop : talk(message, fileBusy);
   // The message that was just sent. A refusal brings an error, which ends the busy look.
   const [shots, setShots] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
+  const [incoming, setIncoming] = useState<File[]>();
+  const show = (pictures: File[]) => { setIncoming(pictures); setShots(true); };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only new pictures should run this.
+  useEffect(() => {
+    if (!images?.length) return;
+    show(images);
+    onImagesTaken?.();
+  }, [images]);
   return <div className="h-paste">
     {(notice || undo) && <div className="draft-notice"><span role="status">{notice}</span>
       {undo && <Button id="undo" className="txt" onClick={undo} disabled={fileBusy}>{result.undo}</Button>}
@@ -61,7 +72,13 @@ export function PasteBox({ message, error, file, fileBusy, fileError, notice, un
       <textarea id="message" rows={2} value={message} readOnly={fileBusy} aria-label={copy.field} placeholder={copy.placeholder}
         aria-invalid={Boolean(error || tooLong)} aria-describedby={error ? "message-error" : tooLong ? "message-count" : undefined}
         onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => enter(event, fileBusy)} />
+        onKeyDown={(event) => enter(event, fileBusy)}
+        onPaste={(event) => {
+          const pictures = fileBusy ? [] : pastedImages(event.clipboardData);
+          if (!pictures.length) return;
+          event.preventDefault();
+          show(pictures);
+        }} />
       <div className="paste-actions">
         {file ? <span className="file-chip"><span title={file}>{file}</span>
           <Button className="txt" aria-label={copy.removeFile} disabled={fileBusy} onClick={onRemoveFile}>{copy.remove}</Button>
@@ -76,14 +93,15 @@ export function PasteBox({ message, error, file, fileBusy, fileError, notice, un
         <summary><span>{copy.safe} <u>{copy.safeMore}</u></span></summary>
         {close.privacyText.map((line) => <p key={line}>{line}</p>)}
       </details>
-      <input type="file" ref={picker} hidden accept=".docx,.doc,.pdf,.txt,.zip,.eml" onChange={(event) => {
-        const chosen = event.target.files?.[0];
+      <input type="file" ref={picker} hidden multiple accept=".docx,.doc,.pdf,.txt,.zip,.eml,.png,.jpg,.jpeg,.webp" onChange={(event) => {
+        const { images: pictures, others } = splitFiles(event.target.files ?? []);
         event.target.value = "";
-        if (chosen) onFile(chosen);
+        if (pictures.length) show(pictures);
+        if (others[0]) onFile(others[0]);
       }} />
     </form>
     {chat && <ChatPicker chat={chat} onUse={(text) => { onChange(text); onChatDone(); }} onCancel={onChatDone} />}
-    {shots && <Suspense fallback={null}><Screens disabled={fileBusy} onText={(text) => { onChange(message ? message + "\n\n" + text : text); setShots(false); }} /></Suspense>}
+    {shots && <Suspense fallback={null}><Screens disabled={fileBusy} incoming={incoming} onTaken={() => setIncoming(undefined)} onText={(text) => { onChange(message ? message + "\n\n" + text : text); setShots(false); }} /></Suspense>}
     {error && <p id="message-error" className="error" role="alert">{error.text}</p>}
     {error?.retry && <Button className="txt" onClick={() => onRead()}>{copy.tryAgain}</Button>}
     {fileError && <div className="file-error"><p className="error" role="alert">{fileError}</p>

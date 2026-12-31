@@ -27,6 +27,17 @@ export function validateScreenFile(
   return null;
 }
 
+/** Pictures go to the screenshot panel; every other file is read as a document. */
+export function splitFiles(files: ArrayLike<File>): { images: File[]; others: File[] } {
+  const all = Array.from(files);
+  return { images: all.filter((file) => file.type.startsWith("image/")), others: all.filter((file) => !file.type.startsWith("image/")) };
+}
+
+/** Word and Excel put a picture of the text on the clipboard too, so any text wins. */
+export function pastedImages(data: { files: ArrayLike<File>; getData: (type: string) => string }): File[] {
+  return data.getData("text/plain").trim() ? [] : splitFiles(data.files).images;
+}
+
 export function moveScreen<T>(items: readonly T[], index: number, delta: -1 | 1): T[] {
   const target = index + delta;
   if (index < 0 || index >= items.length || target < 0 || target >= items.length) return [...items];

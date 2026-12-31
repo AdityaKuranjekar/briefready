@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import { mask, type MaskEntry } from "../../privacy/mask";
 import {
   addPresetBox, burnAndRedraw, clampBox, MAX_SCREEN_BYTES, MAX_SCREENS, moveScreen, nudgeBox, resizeBox,
-  validateScreenFile, type HideBox,
+  pastedImages, splitFiles, validateScreenFile, type HideBox,
 } from "./boxes";
 import { applyVisibility, canShowKind, HiddenList, LOCKED_KINDS } from "./HiddenList";
-import { Screens } from "./Screens";
+import { errorMessage, Screens } from "./Screens";
 
 describe("screen validation and ordering", () => {
   it("accepts PNG, JPEG and WebP up to 4 MB and up to 4 files", () => {
@@ -162,5 +162,30 @@ describe("HiddenList", () => {
 
   it("renders nothing when mask() found no private items", () => {
     expect(renderToStaticMarkup(h(HiddenList, { entries: [], shown: new Set<string>(), onToggle: () => {} }))).toBe("");
+  });
+});
+
+describe("pictures from paste, drop and the file picker", () => {
+  const png = new File(["x"], "image.png", { type: "image/png" });
+  const doc = new File(["x"], "brief.docx");
+
+  it("splits pictures from other files", () => {
+    expect(splitFiles([doc, png, png])).toEqual({ images: [png, png], others: [doc] });
+  });
+
+  it("takes pasted pictures only when the paste has no text", () => {
+    expect(pastedImages({ files: [png], getData: () => "" })).toEqual([png]);
+    expect(pastedImages({ files: [png], getData: () => "cell from Excel" })).toEqual([]);
+    expect(pastedImages({ files: [doc], getData: () => "" })).toEqual([]);
+  });
+
+  it("warns that Google's AI reads the pictures before anything is sent", () => {
+    const html = renderToStaticMarkup(h(Screens, { onText: () => {} }));
+    expect(html).toContain("Google’s AI reads the text in your pictures. Cover private details first.");
+    expect(html).toContain("We store nothing.");
+  });
+
+  it("says when no text was found", () => {
+    expect(errorMessage("no-text", 422)).toMatch(/no readable text/i);
   });
 });

@@ -11,3 +11,4 @@
 .media-tag { padding: 2px 10px; border-radius: 12px; background: var(--wash); font-size: 15px; font-weight: 600; }
 .media-val { font-size: 16px; word-break: break-word; }
 .media-locked { font-size: 15px; color: var(--soft); font-weight: 500; }
+.media-note { font-size: 16px; font-weight: 600; }

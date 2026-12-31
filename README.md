@@ -41,7 +41,7 @@ The [live site](https://briefready.briefready.workers.dev) runs this version sin
 | Client loop: private link, answers, sign off, changes | `src/loop`, `src/server/projects.ts`, `src/web/loop` |
 | Email to the client (needs Resend) | `src/server/mail.ts` |
 | Bring in a file, email, WhatsApp export or dictation | `src/web/bringin`, `src/web/readFile.ts` |
-| Screenshots, with areas you can hide | `src/web/media`, `src/server/screens.ts` |
+| Pictures you paste, drop or choose, with areas you can hide | `src/web/media`, `src/server/screens.ts` |
 | Copy or export to WhatsApp, email, Markdown, Jira, Linear, Notion | `src/web/takeout` |
 | Send to a Slack or Discord webhook | `src/server/push.ts` |
 | Your own AI key and other settings | `src/web/settings`, `src/server/ownkey.ts` |

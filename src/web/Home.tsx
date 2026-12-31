@@ -11,6 +11,7 @@ import { Reply } from "./home/Reply";
 import { Start } from "./home/Start";
 import { StoryContext, useClock } from "./home/useStory";
 import { trades, type Trade } from "./trades";
+import { splitFiles } from "./media/boxes";
 import "./home/world.css";
 import "./home/home.css";
 import "./home/scenes.css";
@@ -39,6 +40,7 @@ export function Home(props: PasteProps) {
   const [back] = useState(() => visited);
   useEffect(() => { visited = true; }, []);
   const [dropping, setDropping] = useState(false);
+  const [images, setImages] = useState<File[]>();
   // A file dropped anywhere on the page is read, instead of the browser leaving the page to open it.
   const over = (event: DragEvent) => {
     if (!files(event)) return;
@@ -49,10 +51,11 @@ export function Home(props: PasteProps) {
     if (!files(event)) return;
     event.preventDefault();
     setDropping(false);
-    const file = event.dataTransfer.files[0];
-    if (!file || props.fileBusy) return;
+    const { images: pictures, others } = splitFiles(event.dataTransfer.files);
+    if ((!pictures.length && !others.length) || props.fileBusy) return;
     clock.goTo(0);
-    props.onFile(file);
+    if (pictures.length) setImages(pictures);
+    if (others[0]) props.onFile(others[0]);
   };
 
   /** A point of an element on the stage, for a circle to open from. */
@@ -66,7 +69,7 @@ export function Home(props: PasteProps) {
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false); }}>
       <div className="h-track" ref={track}>
         <div className="h-stage" ref={stage}>
-          <Start {...props} trade={trade} own={own} dropping={dropping} onTrade={setPicked} />
+          <Start {...props} images={images} onImagesTaken={() => setImages(undefined)} trade={trade} own={own} dropping={dropping} onTrade={setPicked} />
           <Jobs trade={trade} picks={picks} centre={from("#h-card")} onPick={answer} />
           <Reply trade={trade} picks={picks} centre={from(".h-count b")} />
           <Hood trade={trade} centre={from(".h-letter")} />

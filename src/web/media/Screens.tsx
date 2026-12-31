@@ -19,6 +19,9 @@ export interface ScreensProps {
   onText: (text: string) => void;
   disabled?: boolean;
   endpoint?: string;
+  /** Pictures pasted, dropped or chosen elsewhere. Each new list is added once. */
+  incoming?: File[];
+  onTaken?: () => void;
 }
 
 const STEP = 0.05;
@@ -36,10 +39,10 @@ function nextId(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
-function errorMessage(code: string | undefined, status: number): string {
+export function errorMessage(code: string | undefined, status: number): string {
   if (code === "too-many-requests") return "Too many screenshot reads right now. Wait a minute and try again.";
   if (code === "spend-ceiling" || code === "ai-off") return "AI screenshot reading is paused right now.";
-  if (code === "no-text") return "We found no readable text in these screenshots.";
+  if (code === "no-text") return "We found no readable text in these pictures. Try a clearer one, or type the message.";
   if (code === "unsupported-media-type") return "Use PNG, JPEG, or WebP screenshots.";
   if (code === "body-too-large") return "Screenshots are too large. Keep each under 4 MB.";
   if (status === 0) return "Could not reach the server. Check your connection.";
@@ -88,7 +91,9 @@ function drawPreview(
   }
 }
 
-export function Screens({ onText, disabled = false, endpoint = "/api/screens" }: ScreensProps) {
+export function Screens({ onText, disabled = false, endpoint = "/api/screens", incoming, onTaken }: ScreensProps) {
+  const panelRef = useRef<HTMLElement>(null);
+  const takenRef = useRef<File[] | null>(null);
   const [items, setItems] = useState<ScreenItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draftBox, setDraftBox] = useState<HideBox | null>(null);
@@ -130,7 +135,7 @@ export function Screens({ onText, disabled = false, endpoint = "/api/screens" }:
     if (boxes && loaded && loaded.url === url) drawPreview(canvasRef.current, loaded.img, boxes, selectedBoxId, draftBox);
   }, [loaded, url, boxes, selectedBoxId, draftBox]);
 
-  function addFiles(chosen: FileList | null) {
+  function addFiles(chosen: ArrayLike<File> | null) {
     if (!chosen || !chosen.length) return;
     setError("");
     const added: ScreenItem[] = [];
@@ -149,6 +154,16 @@ export function Screens({ onText, disabled = false, endpoint = "/api/screens" }:
       setActiveId((prev) => prev ?? added[0]!.id);
     }
   }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new list of pictures should run this.
+  useEffect(() => {
+    if (!incoming?.length || takenRef.current === incoming) return;
+    takenRef.current = incoming;
+    addFiles(incoming);
+    panelRef.current?.focus({ preventScroll: true });
+    panelRef.current?.scrollIntoView({ block: "nearest" });
+    onTaken?.();
+  }, [incoming]);
 
   function updateActive(change: (item: ScreenItem) => ScreenItem) {
     if (!active) return;
@@ -289,12 +304,12 @@ export function Screens({ onText, disabled = false, endpoint = "/api/screens" }:
   }
 
   return (
-    <section className="media-box" aria-label="Screenshots">
+    <section className="media-box" aria-label="Screenshots" ref={panelRef} tabIndex={-1}>
       <div className="media-head">
         <div>
           <h3>Read screenshots</h3>
           <p className="quiet">
-            Add 1 to 4 PNG, JPEG, or WebP screenshots, up to 4 MB each. Cover private details with black boxes before sending.
+            Add 1 to 4 PNG, JPEG, or WebP screenshots, up to 4 MB each.
           </p>
         </div>
         <Button
@@ -385,6 +400,8 @@ export function Screens({ onText, disabled = false, endpoint = "/api/screens" }:
           </div>
         </div>
       )}
+
+      <p className="media-note">Google’s AI reads the text in your pictures. Cover private details first.</p>
 
       <div className="media-foot">
         <p className="quiet">

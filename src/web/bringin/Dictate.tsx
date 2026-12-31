@@ -72,6 +72,49 @@ function markSeen() {
   }
 }
 
+const PROBLEMS: Record<string, string> = {
+  "not-allowed": "Your browser blocked the microphone.",
+  "no-speech": "No voice heard. Try again.",
+  "audio-capture": "No microphone found. Plug one in and try again.",
+  network: "Voice typing needs a connection. Check it and try again.",
+  "service-not-allowed": "Your browser does not allow voice typing here. Type the message instead.",
+  "language-not-supported": "Your browser can't take dictation in this language. Try the other one.",
+};
+
+export function dictateError(code: string): string {
+  return code === "aborted" ? "" : (PROBLEMS[code] ?? "Listening stopped. Try again.");
+}
+
+/** A replaced listener still ends and fails later, so only the current one may change what is on screen. */
+export function wire(
+  recognition: SpeechRecognitionInstance,
+  active: { current: SpeechRecognitionInstance | null },
+  ui: { text: (words: string) => void; interim: (words: string) => void; error: (message: string) => void; ended: () => void },
+) {
+  recognition.onresult = (event) => {
+    let draft = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const res = event.results[i];
+      const words = res?.[0]?.transcript ?? "";
+      // Final words are kept even after Stop.
+      if (res?.isFinal) ui.text(words);
+      else draft += words;
+    }
+    if (active.current === recognition) ui.interim(draft.trim());
+  };
+  recognition.onerror = (event) => {
+    if (active.current !== recognition) return;
+    const message = dictateError(event.error);
+    if (message) ui.error(message);
+    ui.ended();
+  };
+  recognition.onend = () => {
+    if (active.current !== recognition) return;
+    active.current = null;
+    ui.ended();
+  };
+}
+
 export interface DictateProps {
   disabled?: boolean;
   onText: (spoken: string) => void;
@@ -115,28 +158,12 @@ export function Dictate({ disabled, onText, initialAsk = false }: DictateProps) 
     recognition.lang = targetLang;
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.onresult = (event) => {
-      let draft = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const res = event.results[i];
-        const words = res?.[0]?.transcript ?? "";
-        if (res?.isFinal) onTextRef.current(words);
-        else draft += words;
-      }
-      setInterim(draft.trim());
-    };
-    recognition.onerror = (event) => {
-      if (event.error === "not-allowed") setError("Your browser blocked the microphone.");
-      else if (event.error === "no-speech") setError("No voice heard. Try again.");
-      else if (event.error !== "aborted") setError("Listening stopped. Try again.");
-      setListening(false);
-      setInterim("");
-    };
-    recognition.onend = () => {
-      if (active.current === recognition) active.current = null;
-      setListening(false);
-      setInterim("");
-    };
+    wire(recognition, active, {
+      text: (words) => onTextRef.current(words),
+      interim: setInterim,
+      error: setError,
+      ended: () => { setListening(false); setInterim(""); },
+    });
 
     active.current = recognition;
     setListening(true);
